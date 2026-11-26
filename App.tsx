@@ -2934,7 +2934,7 @@ function App() {
     if (!vanillaWorkbenchActive || !isHudWorkbench) return;
     window.requestAnimationFrame(() => fitVanillaHudTextureToView());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vanillaWorkbenchActive, isHudWorkbench, canvasWidth, canvasHeight]);
+  }, [vanillaWorkbenchActive, isHudWorkbench, canvasWidth, canvasHeight, selectedHudTexturePath]);
 
   const canvasOverlayGeometry = (() => {
     const canvas = canvasRef.current;
