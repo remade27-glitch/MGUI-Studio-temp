@@ -1,0 +1,3538 @@
+import {
+  useEffect,
+  useRef,
+  useState,
+  type PointerEvent as ReactPointerEvent,
+  type WheelEvent as ReactWheelEvent,
+  type ChangeEvent,
+} from "react";
+import "./App.css";
+
+type Mode = "vanilla" | "custom";
+type ShapeTool = "line" | "rectangle" | "ellipse";
+type Tool = "select" | "move" | "pencil" | "eraser" | "fill" | "eyedropper" | ShapeTool;
+type Point = { x: number; y: number };
+type HoverCanvasGeometry = { left: number; top: number; scaleX: number; scaleY: number };
+type Rect = { x: number; y: number; width: number; height: number };
+type LayerMeta = { id: number; name: string; visible: boolean; locked: boolean; alphaLocked: boolean; opacity: number };
+type LayerSnapshot = { meta: LayerMeta; png: string };
+type HistorySnapshot = { width: number; height: number; activeLayerId: number; layers: LayerSnapshot[] };
+type ShapePreview = { tool: ShapeTool; start: Point; end: Point };
+type MovePreview = { canvas: HTMLCanvasElement; baseCanvas: HTMLCanvasElement; layerId: number; sourceRect: Rect; x: number; y: number; width: number; height: number; startPoint: Point };
+type PixelPerfectStroke = {
+  layerId: number;
+  originalCanvas: HTMLCanvasElement;
+  points: Point[];
+  color: string;
+  opacity: number;
+  alphaLocked: boolean;
+};
+type SelectionResizeHandle = "nw" | "n" | "ne" | "e" | "se" | "s" | "sw" | "w";
+type SelectionResizePreview = { canvas: HTMLCanvasElement; handle: SelectionResizeHandle; startSelection: Rect; startClient: Point; scaleX: number; scaleY: number; rect: Rect };
+type LayerClipboard = { canvas: HTMLCanvasElement; x: number; y: number; opacity: number };
+type ArchiveKind = "jar" | "zip";
+type ArchiveSelection = { name: string; path: string; data: Uint8Array };
+type RendererArchiveApi = { selectMinecraftArchive: (kind: ArchiveKind) => Promise<ArchiveSelection | null> };
+
+type ImportedTexture = {
+  id: string;
+  name: string;              // ZIP 안의 원본 영문 파일명
+  path: string;              // ZIP 안의 원본 영문 경로
+  category: string;          // 화면 표시용 한글 분류
+  displayName: string;       // 화면 표시용 한글 이름
+  searchText: string;        // 한글 이름 + 영문 원본 경로 + 영어 별칭
+  width: number;
+  height: number;
+  dataUrl: string;
+};
+type VanillaWorkbenchRegion = {
+  texturePath: string;
+  x: number;
+  y: number;
+  drawWidth: number;
+  drawHeight: number;
+  sourceWidth: number;
+  sourceHeight: number;
+  scale: number;
+};
+type ZipEntry = {
+  name: string;
+  flags: number;
+  method: number;
+  crc32: number;
+  compressedSize: number;
+  uncompressedSize: number;
+  localHeaderOffset: number;
+};
+
+const MAX_ARCHIVE_FILE_SIZE = 512 * 1024 * 1024;
+const MAX_ARCHIVE_TEXTURES = 800;
+const MAX_ARCHIVE_TEXTURE_BYTES = 96 * 1024 * 1024;
+const MAX_ARCHIVE_ENTRY_BYTES = 12 * 1024 * 1024;
+const INITIAL_WIDTH = 800;
+const INITIAL_HEIGHT = 800;
+const MAX_CANVAS_SIDE = 2048;
+const MIN_ZOOM = 50;
+const MAX_ZOOM = 50000;
+const MAX_BRUSH_SIZE = 32;
+const MAX_PALETTE_COLORS = 32;
+const PALETTE_STORAGE_KEY = "mgui-studio-color-palette-v1";
+const DEFAULT_PALETTE = [
+  "#171717", "#3A3A3A", "#666666", "#999999",
+  "#CCCCCC", "#FFFFFF", "#7A2626", "#C74440",
+  "#D87935", "#E6B84A", "#7E9B45", "#397B50",
+  "#3B8C91", "#426FAD", "#6655A5", "#A85C91",
+];
+
+const CRC32_TABLE = (() => {
+  const table = new Uint32Array(256);
+  for (let index = 0; index < 256; index += 1) {
+    let value = index;
+    for (let bit = 0; bit < 8; bit += 1) value = (value & 1) ? (0xedb88320 ^ (value >>> 1)) : (value >>> 1);
+    table[index] = value >>> 0;
+  }
+  return table;
+})();
+
+function calculateCrc32(bytes: Uint8Array): number {
+  let crc = 0xffffffff;
+  for (let index = 0; index < bytes.length; index += 1) crc = CRC32_TABLE[(crc ^ bytes[index]) & 0xff] ^ (crc >>> 8);
+  return (crc ^ 0xffffffff) >>> 0;
+}
+
+function readZipDirectory(buffer: ArrayBuffer): ZipEntry[] {
+  if (buffer.byteLength < 22) {
+    throw new Error("파일 크기가 너무 작아 ZIP 구조를 확인할 수 없습니다.");
+  }
+
+  const view = new DataView(buffer);
+  const minimumEocdSize = 22;
+  const searchStart = Math.max(0, buffer.byteLength - minimumEocdSize - 0xffff);
+  let eocdOffset: number | null = null;
+
+  // ZIP 파일 끝에서 EOCD 레코드를 역방향으로 찾습니다.
+  let offset = buffer.byteLength - minimumEocdSize;
+  while (offset >= searchStart) {
+    const signature = view.getUint32(offset, true);
+
+    if (signature === 0x06054b50) {
+      const commentLength = view.getUint16(offset + 20, true);
+      const recordEnd = offset + minimumEocdSize + commentLength;
+
+      if (recordEnd <= buffer.byteLength) {
+        eocdOffset = offset;
+        break;
+      }
+    }
+
+    offset -= 1;
+  }
+
+  if (eocdOffset === null) {
+    throw new Error("ZIP 구조를 확인할 수 없습니다. .jar 또는 .zip 파일인지 확인해 주세요.");
+  }
+
+  const diskNumber = view.getUint16(eocdOffset + 4, true);
+  const centralDirectoryDisk = view.getUint16(eocdOffset + 6, true);
+  const entriesOnDisk = view.getUint16(eocdOffset + 8, true);
+  const totalEntries = view.getUint16(eocdOffset + 10, true);
+  const centralDirectorySize = view.getUint32(eocdOffset + 12, true);
+  const centralDirectoryOffset = view.getUint32(eocdOffset + 16, true);
+
+  if (diskNumber !== 0 || centralDirectoryDisk !== 0 || entriesOnDisk !== totalEntries) {
+    throw new Error("여러 디스크로 분할된 ZIP 파일은 지원하지 않습니다.");
+  }
+
+  if (
+    totalEntries === 0xffff ||
+    centralDirectorySize === 0xffffffff ||
+    centralDirectoryOffset === 0xffffffff
+  ) {
+    throw new Error("ZIP64 형식은 아직 지원하지 않습니다. 일반적인 Minecraft JAR/리소스팩 ZIP을 사용해 주세요.");
+  }
+
+  if (totalEntries > 200000) {
+    throw new Error("압축 파일 내부 항목이 너무 많습니다.");
+  }
+
+  if (centralDirectoryOffset + centralDirectorySize > buffer.byteLength) {
+    throw new Error("ZIP 목차가 파일 범위를 벗어났습니다.");
+  }
+
+  const decoder = new TextDecoder("utf-8");
+  const entries: ZipEntry[] = [];
+  let cursor = centralDirectoryOffset;
+
+  for (let index = 0; index < totalEntries; index += 1) {
+    if (cursor + 46 > buffer.byteLength || view.getUint32(cursor, true) !== 0x02014b50) {
+      throw new Error("ZIP 파일 목차가 손상되었습니다.");
+    }
+
+    const flags = view.getUint16(cursor + 8, true);
+    const method = view.getUint16(cursor + 10, true);
+    const crc32 = view.getUint32(cursor + 16, true);
+    const compressedSize = view.getUint32(cursor + 20, true);
+    const uncompressedSize = view.getUint32(cursor + 24, true);
+    const nameLength = view.getUint16(cursor + 28, true);
+    const extraLength = view.getUint16(cursor + 30, true);
+    const commentLength = view.getUint16(cursor + 32, true);
+    const localHeaderOffset = view.getUint32(cursor + 42, true);
+
+    const nameStart = cursor + 46;
+    const nameEnd = nameStart + nameLength;
+    const nextCursor = nameEnd + extraLength + commentLength;
+
+    if (nameEnd > buffer.byteLength || nextCursor > buffer.byteLength) {
+      throw new Error("ZIP 파일 경로 정보가 손상되었습니다.");
+    }
+
+    const name = decoder.decode(new Uint8Array(buffer, nameStart, nameLength)).replace(/\\/g, "/");
+
+    if (
+      compressedSize === 0xffffffff ||
+      uncompressedSize === 0xffffffff ||
+      localHeaderOffset === 0xffffffff
+    ) {
+      throw new Error("ZIP64 항목은 아직 지원하지 않습니다.");
+    }
+
+    entries.push({
+      name,
+      flags,
+      method,
+      crc32,
+      compressedSize,
+      uncompressedSize,
+      localHeaderOffset,
+    });
+
+    cursor = nextCursor;
+  }
+
+  return entries;
+}
+
+async function extractZipEntry(buffer: ArrayBuffer, entry: ZipEntry): Promise<Uint8Array> {
+  if (entry.flags & 0x0001) throw new Error(`암호화된 파일은 불러올 수 없습니다: ${entry.name}`);
+  if (entry.uncompressedSize > MAX_ARCHIVE_ENTRY_BYTES) throw new Error(`이미지 파일 크기 제한을 초과했습니다: ${entry.name}`);
+  const view = new DataView(buffer);
+  const localOffset = entry.localHeaderOffset;
+  if (localOffset + 30 > buffer.byteLength || view.getUint32(localOffset, true) !== 0x04034b50) {
+    throw new Error(`압축 파일 항목이 손상되었습니다: ${entry.name}`);
+  }
+
+  const localNameLength = view.getUint16(localOffset + 26, true);
+  const localExtraLength = view.getUint16(localOffset + 28, true);
+  const dataStart = localOffset + 30 + localNameLength + localExtraLength;
+  const dataEnd = dataStart + entry.compressedSize;
+  if (dataStart < 0 || dataEnd > buffer.byteLength || dataEnd < dataStart) throw new Error(`압축 파일 데이터가 손상되었습니다: ${entry.name}`);
+
+  const compressedBuffer = buffer.slice(dataStart, dataEnd);
+  let outputBuffer: ArrayBuffer;
+  if (entry.method === 0) {
+    outputBuffer = compressedBuffer;
+  } else if (entry.method === 8) {
+    if (typeof DecompressionStream === "undefined") throw new Error("현재 Electron 환경에서 ZIP 압축 해제를 지원하지 않습니다. Electron을 업데이트해 주세요.");
+    const compressedBlob = new Blob([compressedBuffer], { type: "application/octet-stream" });
+    const decompressed = compressedBlob.stream().pipeThrough(new DecompressionStream("deflate-raw"));
+    outputBuffer = await new Response(decompressed).arrayBuffer();
+  } else {
+    throw new Error(`지원하지 않는 ZIP 압축 방식(${entry.method})입니다: ${entry.name}`);
+  }
+
+  const bytes = new Uint8Array(outputBuffer);
+  if (bytes.byteLength !== entry.uncompressedSize) throw new Error(`압축 해제된 파일 크기가 일치하지 않습니다: ${entry.name}`);
+  if (calculateCrc32(bytes) !== entry.crc32) throw new Error(`파일 무결성 검사에 실패했습니다: ${entry.name}`);
+  return bytes;
+}
+
+function isUiTexturePath(path: string, onlyMinecraftNamespace: boolean): boolean {
+  const normalized = path.replace(/\\/g, "/").toLowerCase();
+  const namespaceMatch = normalized.match(/(?:^|\/)assets\/([^/]+)\/textures\//);
+  if (!namespaceMatch) return false;
+  if (onlyMinecraftNamespace && namespaceMatch[1] !== "minecraft") return false;
+  return (
+    /(?:^|\/)assets\/[^/]+\/textures\/gui\/.+\.png$/i.test(normalized) ||
+    /(?:^|\/)assets\/[^/]+\/textures\/misc\/(?:pumpkinblur|vignette|underwater|spyglass_scope|powder_snow_outline)\.png$/i.test(normalized)
+  );
+}
+
+function classifyUiTexture(path: string): string {
+  const value = path.toLowerCase();
+  if (/icons\.png$|crosshair|hotbar|heart|armor|food|air_meter|experience_bar|jump_bar|vehicle_health|\/hud\//.test(value)) return "HUD 아이콘";
+  if (/inventory|player_inventory/.test(value)) return "인벤토리";
+  if (/generic_54|generic_27|generic_9|chest|shulker|barrel|hopper/.test(value)) return "상자 및 보관함";
+  if (/crafting|crafting_table|cartography_table|loom|stonecutter/.test(value)) return "작업대";
+  if (/furnace|blast_furnace|smoker/.test(value)) return "화로";
+  if (/anvil|grindstone/.test(value)) return "모루 및 숫돌";
+  if (/smithing/.test(value)) return "대장장이 작업대";
+  if (/brewing/.test(value)) return "양조기";
+  if (/widgets|widget|button|slider|tab|recipe_book/.test(value)) return "위젯";
+  if (/\/sprites\/.*icon|\/icons\//.test(value)) return "아이콘";
+  if (/pumpkinblur|vignette|underwater|spyglass_scope|powder_snow_outline/.test(value)) return "화면 효과";
+  return "기타 UI";
+}
+
+const EXACT_TEXTURE_NAMES: Record<string, string> = {
+  "inventory": "인벤토리",
+  "player_inventory": "플레이어 인벤토리",
+  "generic_54": "대형 상자 (54칸)",
+  "generic_27": "보관함 (27칸)",
+  "generic_9": "소형 보관함 (9칸)",
+  "crafting_table": "작업대",
+  "furnace": "화로",
+  "blast_furnace": "용광로",
+  "smoker": "훈연기",
+  "anvil": "모루",
+  "smithing": "대장장이 작업대",
+  "brewing_stand": "양조기",
+  "hopper": "호퍼",
+  "dispenser": "발사기",
+  "dropper": "발사기 보조 장치",
+  "enchanting_table": "마법 부여대",
+  "beacon": "신호기",
+  "horse": "말 인벤토리",
+  "villager2": "주민 거래창",
+  "merchant": "주민 거래창",
+  "loom": "베틀",
+  "cartography_table": "지도 제작대",
+  "grindstone": "숫돌",
+  "stonecutter": "돌절단기",
+  "shulker_box": "셜커 상자",
+  "barrel": "통 보관함",
+  "widgets": "버튼 및 UI 위젯",
+  "spectator_widgets": "관전자 위젯",
+  "icons": "HUD 아이콘",
+  "recipe_book": "제작법 책",
+  "recipe_button": "제작법 버튼",
+  "advancements": "발전 과제",
+  "book": "책 UI",
+  "background": "배경 이미지",
+  "options_background": "설정 화면 배경",
+  "title": "타이틀 화면",
+  "pumpkinblur": "호박 머리 시야 효과",
+  "vignette": "화면 가장자리 효과",
+  "underwater": "수중 시야 효과",
+  "spyglass_scope": "망원경 조준 화면",
+  "powder_snow_outline": "눈 속 외곽선 효과",
+};
+
+const TEXTURE_WORDS: Record<string, string> = {
+  gui: "GUI", ui: "UI", inventory: "인벤토리", player: "플레이어", generic: "일반",
+  container: "보관함", chest: "상자", shulker: "셜커", barrel: "통", hopper: "호퍼",
+  crafting: "제작", table: "대", furnace: "화로", blast: "용광로", smoker: "훈연기",
+  anvil: "모루", smithing: "대장장이", brewing: "양조", stand: "대", dispenser: "발사기",
+  dropper: "공급기", enchanting: "마법 부여", beacon: "신호기", horse: "말", villager: "주민",
+  merchant: "거래", loom: "베틀", cartography: "지도 제작", grindstone: "숫돌", stonecutter: "돌절단기",
+  widgets: "위젯", widget: "위젯", spectator: "관전자", icons: "아이콘", icon: "아이콘",
+  recipe: "제작법", book: "책", button: "버튼", background: "배경", advancements: "발전 과제",
+  advancement: "발전 과제", stats: "통계", options: "설정", tab: "탭", slot: "슬롯", slots: "슬롯",
+  crosshair: "조준점", hotbar: "핫바", heart: "체력", armor: "방어구", food: "허기", air: "공기",
+  experience: "경험치", health: "체력", jump: "점프", vehicle: "탈것", powder: "파우더", snow: "눈",
+  pumpkin: "호박", blur: "흐림", vignette: "가장자리 효과", underwater: "수중", spyglass: "망원경",
+  scope: "조준경", outline: "외곽선", menu: "메뉴", pause: "일시 정지", world: "세계",
+  multiplayer: "멀티플레이", server: "서버", game: "게임", logo: "로고", loading: "로딩",
+  save: "저장", search: "검색", status: "상태", effect: "효과", progress: "진행", toast: "알림",
+};
+
+function getTextureDisplayName(path: string, category: string, fallbackNumber: number): string {
+  const fileName = path.replace(/\\/g, "/").split("/").pop() ?? path;
+  const baseName = fileName.replace(/\.png$/i, "").toLowerCase();
+  const exact = EXACT_TEXTURE_NAMES[baseName];
+  if (exact) return exact;
+  const genericMatch = baseName.match(/^generic_(\d+)$/);
+  if (genericMatch) return `일반 보관함 (${genericMatch[1]}칸)`;
+
+  const translated = baseName.split(/[_-]+/).map((word) => TEXTURE_WORDS[word]).filter(Boolean);
+  if (translated.length > 0) return translated.join(" ");
+  return `${category} 텍스처 ${fallbackNumber}`;
+}
+
+function getTextureEnglishAliases(path: string): string[] {
+  const value = path.toLowerCase();
+  const aliases: string[] = [];
+  if (/generic_54|chest|shulker|barrel/.test(value)) aliases.push("chest", "large chest", "container", "storage");
+  if (/inventory/.test(value)) aliases.push("inventory", "player inventory");
+  if (/crafting_table|crafting/.test(value)) aliases.push("crafting table", "workbench", "crafting");
+  if (/furnace|blast_furnace|smoker/.test(value)) aliases.push("furnace", "blast furnace", "smoker");
+  if (/anvil/.test(value)) aliases.push("anvil");
+  if (/smithing/.test(value)) aliases.push("smithing table");
+  if (/brewing/.test(value)) aliases.push("brewing stand");
+  if (/widgets|widget/.test(value)) aliases.push("widgets", "ui widget", "button");
+  if (/icons\.png|crosshair|hotbar|heart|armor|food|air_meter/.test(value)) aliases.push("hud", "icons", "status bar");
+  if (/recipe/.test(value)) aliases.push("recipe book", "recipe button");
+  return aliases;
+}
+
+function createTextureSearchText(path: string, name: string, category: string, displayName: string): string {
+  return [path, name, category, displayName, ...getTextureEnglishAliases(path)]
+    .join(" ")
+    .toLocaleLowerCase();
+}
+
+
+// 각 바닐라 GUI 화면에 실제로 사용되는 텍스처를 파일 경로와 이름으로 연결합니다.
+// 버전별로 파일이 통합/분리되어 있기 때문에 폴더명과 텍스처 이름을 함께 검사합니다.
+function matchesVanillaPage(texture: ImportedTexture, page: string): boolean {
+  const path = texture.path.replace(/\\/g, "/").toLowerCase();
+  switch (page) {
+    case "HUD":
+      return /(?:^|\/)(?:icons|widgets|bars)\.png$|(?:^|\/)hud(?:\/|$)|crosshair|hotbar|heart|armor|food|air_meter|experience_bar|jump_bar|vehicle_health|mount_health/.test(path);
+    case "인벤토리":
+      return /inventory|player_inventory/.test(path);
+    case "상자":
+      return /generic_(?:9|27|54)|chest|shulker|barrel|hopper|dispenser|dropper/.test(path);
+    case "작업대":
+      return /crafting|cartography|loom|stonecutter|recipe_book|recipe_button/.test(path);
+    case "화로":
+      return /furnace|blast_furnace|smoker/.test(path);
+    case "모루":
+      return /anvil|grindstone/.test(path);
+    case "대장장이 작업대":
+      return /smithing/.test(path);
+    case "양조기":
+      return /brewing/.test(path);
+    case "위젯":
+      return /widgets?\.png$|(?:^|\/)widget(?:s)?\/|button|slider|tab|spectator_widgets/.test(path);
+    default:
+      return false;
+  }
+}
+
+function findTextureBySuffix(textures: ImportedTexture[], ...suffixes: string[]): ImportedTexture | undefined {
+  return textures.find((texture) => {
+    const path = texture.path.replace(/\\/g, "/").toLowerCase();
+    return suffixes.some((suffix) => path.endsWith(suffix.toLowerCase()));
+  });
+}
+
+function blobToDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onerror = () => reject(new Error("이미지 미리보기를 생성하지 못했습니다."));
+    reader.onload = () => {
+      if (typeof reader.result === "string") resolve(reader.result);
+      else reject(new Error("이미지 미리보기 데이터가 올바르지 않습니다."));
+    };
+    reader.readAsDataURL(blob);
+  });
+}
+
+function parseStoredPalette(value: string | null): string[] | null {
+  if (!value) return null;
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!Array.isArray(parsed)) return null;
+    const valid = parsed.filter((item): item is string => typeof item === "string" && /^#[0-9a-fA-F]{6}$/.test(item));
+    const unique = Array.from(new Set(valid.map((item) => item.toUpperCase())));
+    return unique.length > 0 ? unique.slice(0, MAX_PALETTE_COLORS) : null;
+  } catch {
+    return null;
+  }
+}
+
+const vanillaItems = ["인벤토리", "상자", "작업대", "화로", "모루", "대장장이 작업대", "양조기", "위젯", "HUD"];
+const customPages = ["메인 메뉴", "상점", "퀘스트", "워프", "스탯"];
+const toolItems: [Tool, string, string][] = [
+  ["select", "선택", "V"], ["move", "이동", "M"], ["pencil", "연필", "B"],
+  ["eraser", "지우개", "E"], ["fill", "채우기", "G"], ["eyedropper", "스포이드", "I"],
+  ["line", "직선", "L"], ["rectangle", "사각형", "R"], ["ellipse", "타원", "O"],
+];
+
+function hexToRgb(hex: string): [number, number, number] {
+  const value = hex.replace("#", "");
+  return [Number.parseInt(value.slice(0, 2), 16), Number.parseInt(value.slice(2, 4), 16), Number.parseInt(value.slice(4, 6), 16)];
+}
+
+function normalizeRect(a: Point, b: Point): Rect {
+  return { x: Math.min(a.x, b.x), y: Math.min(a.y, b.y), width: Math.abs(a.x - b.x) + 1, height: Math.abs(a.y - b.y) + 1 };
+}
+
+/**
+ * 작은 텍스처일수록 한 픽셀을 충분히 크게 보여 주고,
+ * 256px 이상은 긴 변이 약 896 화면 픽셀에 오도록 기본 배율을 계산한다.
+ * 예: 1px → 12,800%, 256px → 350%, 800px → 약 110%.
+ */
+function calculateRecommendedZoom(width: number, height: number): number {
+  const longestSide = Math.max(1, width, height);
+  const logSize = Math.min(8, Math.max(0, Math.log2(longestSide)));
+  const targetDisplaySize = 128 + (896 - 128) * (logSize / 8);
+  const rawZoom = (targetDisplaySize / longestSide) * 100;
+  return Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, Math.round(rawZoom / 10) * 10));
+}
+
+function getZoomStep(currentZoom: number): number {
+  if (currentZoom >= 10000) return 1000;
+  if (currentZoom >= 5000) return 500;
+  if (currentZoom >= 2000) return 250;
+  if (currentZoom >= 1000) return 100;
+  return 50;
+}
+
+function App() {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const canvasScrollRef = useRef<HTMLDivElement>(null);
+  const importInputRef = useRef<HTMLInputElement>(null);
+  const layerCanvasesRef = useRef<Map<number, HTMLCanvasElement>>(new Map());
+  const isDrawingRef = useRef(false);
+  const isSelectingRef = useRef(false);
+  const isMovingRef = useRef(false);
+  const selectionStartRef = useRef<Point | null>(null);
+  const lastPointRef = useRef<Point | null>(null);
+  const pixelPerfectStrokeRef = useRef<PixelPerfectStroke | null>(null);
+  const selectionRef = useRef<Rect | null>(null);
+  const shapePreviewRef = useRef<ShapePreview | null>(null);
+  const shapePreviewCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  const movePreviewRef = useRef<MovePreview | null>(null);
+  const moveStartPositionRef = useRef<Point | null>(null);
+  const selectionResizePreviewRef = useRef<SelectionResizePreview | null>(null);
+  const layerClipboardRef = useRef<LayerClipboard | null>(null);
+  const historyRef = useRef<HistorySnapshot[]>([]);
+  const historyIndexRef = useRef(-1);
+  const nextLayerIdRef = useRef(2);
+  const layersRef = useRef<LayerMeta[]>([{ id: 1, name: "기본 픽셀 레이어", visible: true, locked: false, alphaLocked: false, opacity: 100 }]);
+  const sizeRef = useRef({ width: INITIAL_WIDTH, height: INITIAL_HEIGHT });
+  const activeLayerRef = useRef(1);
+
+  const [mode, setMode] = useState<Mode>("vanilla");
+  const [selected, setSelected] = useState("인벤토리");
+  const [tool, setTool] = useState<Tool>("pencil");
+  const [zoom, setZoom] = useState(() => calculateRecommendedZoom(INITIAL_WIDTH, INITIAL_HEIGHT));
+  const zoomRef = useRef(zoom);
+  const [activeTab, setActiveTab] = useState("탐색기");
+  const [showVanillaLibrary, setShowVanillaLibrary] = useState(false);
+  const [selectedVanillaPage, setSelectedVanillaPage] = useState("인벤토리");
+  const [vanillaWorkbenchActive, setVanillaWorkbenchActive] = useState(false);
+  const [vanillaWorkbenchRegions, setVanillaWorkbenchRegions] = useState<VanillaWorkbenchRegion[]>([]);
+  const vanillaWorkbenchActiveRef = useRef(false);
+  const vanillaWorkbenchBackupRef = useRef<HistorySnapshot | null>(null);
+  const vanillaWorkbenchRegionsRef = useRef<VanillaWorkbenchRegion[]>([]);
+  const [showGrid, setShowGrid] = useState(true);
+  const [color, setColor] = useState("#252830");
+  const [colorHexDraft, setColorHexDraft] = useState("#252830");
+  const [brushSize, setBrushSize] = useState(1);
+  const [brushOpacity, setBrushOpacity] = useState(100);
+  const [pixelPerfectEnabled, setPixelPerfectEnabled] = useState(false);
+  const [paletteColors, setPaletteColors] = useState<string[]>(DEFAULT_PALETTE);
+  const [selectedPaletteColor, setSelectedPaletteColor] = useState<string | null>(null);
+  const [replaceSourceColor, setReplaceSourceColor] = useState("#FFFFFF");
+  const [replaceTolerance, setReplaceTolerance] = useState(0);
+  const [saved, setSaved] = useState(true);
+  const [historyVersion, setHistoryVersion] = useState(0);
+  const [pointerPosition, setPointerPosition] = useState("X: —  Y: —");
+  const [hoverPoint, setHoverPoint] = useState<Point | null>(null);
+  const [hoverCanvasGeometry, setHoverCanvasGeometry] = useState<HoverCanvasGeometry | null>(null);
+  const [layers, setLayers] = useState<LayerMeta[]>(layersRef.current);
+  const layerOpacityChangePendingRef = useRef(false);
+  const [activeLayerId, setActiveLayerId] = useState(1);
+  const [editingLayerId, setEditingLayerId] = useState<number | null>(null);
+  const [editingLayerName, setEditingLayerName] = useState("");
+  const [hasLayerClipboard, setHasLayerClipboard] = useState(false);
+  const [canvasWidth, setCanvasWidth] = useState(INITIAL_WIDTH);
+  const [canvasHeight, setCanvasHeight] = useState(INITIAL_HEIGHT);
+  const [canvasSizeDraftWidth, setCanvasSizeDraftWidth] = useState(INITIAL_WIDTH);
+  const [canvasSizeDraftHeight, setCanvasSizeDraftHeight] = useState(INITIAL_HEIGHT);
+  const [selectionRect, setSelectionRect] = useState<Rect | null>(null);
+  const [hoverSelectionHandle, setHoverSelectionHandle] = useState<SelectionResizeHandle | null>(null);
+  const [selectionMoveStep, setSelectionMoveStep] = useState<1 | 10>(1);
+  const [importedTextures, setImportedTextures] = useState<ImportedTexture[]>([]);
+  const [importedArchiveName, setImportedArchiveName] = useState("");
+  const [importedArchiveKind, setImportedArchiveKind] = useState<"JAR" | "ZIP" | null>(null);
+  const [importedArchiveSourcePath, setImportedArchiveSourcePath] = useState("");
+  const [textureCategoryFilter, setTextureCategoryFilter] = useState("전체");
+  const [textureSearch, setTextureSearch] = useState("");
+  const [selectedTexturePath, setSelectedTexturePath] = useState<string | null>(null);
+  const [isImportingArchive, setIsImportingArchive] = useState(false);
+  const [notice, setNotice] = useState("준비 완료");
+
+  const items = mode === "vanilla" ? vanillaItems : customPages;
+  const canUndo = historyIndexRef.current > 0;
+  const canRedo = historyIndexRef.current >= 0 && historyIndexRef.current < historyRef.current.length - 1;
+  const activeLayer = layers.find((layer) => layer.id === activeLayerId) ?? null;
+
+  function updateSelection(next: Rect | null) {
+    selectionRef.current = next;
+    setSelectionRect(next);
+    window.requestAnimationFrame(renderComposite);
+  }
+
+  function getLayerCanvas(id: number, width = sizeRef.current.width, height = sizeRef.current.height): HTMLCanvasElement {
+    let layerCanvas = layerCanvasesRef.current.get(id);
+    if (!layerCanvas) {
+      layerCanvas = document.createElement("canvas");
+      layerCanvas.width = width;
+      layerCanvas.height = height;
+      layerCanvasesRef.current.set(id, layerCanvas);
+    }
+    return layerCanvas;
+  }
+
+  function drawShape(context: CanvasRenderingContext2D, preview: ShapePreview, preserveAlpha = false) {
+    const { start, end, tool: shapeTool } = preview;
+    context.save();
+    context.imageSmoothingEnabled = false;
+    context.globalAlpha = brushOpacity / 100;
+    if (preserveAlpha) context.globalCompositeOperation = "source-atop";
+    context.fillStyle = color;
+    const stampPixel = (x: number, y: number) => {
+      const region = vanillaWorkbenchActiveRef.current
+        ? vanillaWorkbenchRegionsRef.current.find((item) => x >= item.x && y >= item.y && x < item.x + item.drawWidth && y < item.y + item.drawHeight)
+        : undefined;
+      const scale = region?.scale ?? 1;
+      const snappedX = region ? region.x + Math.floor((x - region.x) / scale) * scale : x;
+      const snappedY = region ? region.y + Math.floor((y - region.y) / scale) * scale : y;
+      const scaledBrushSize = Math.max(1, brushSize * scale);
+      const offset = Math.floor(scaledBrushSize / 2);
+      context.fillRect(snappedX - offset, snappedY - offset, scaledBrushSize, scaledBrushSize);
+    };
+    const drawPixelLine = (from: Point, to: Point) => {
+      let x = from.x;
+      let y = from.y;
+      const dx = Math.abs(to.x - from.x);
+      const sx = from.x < to.x ? 1 : -1;
+      const dy = -Math.abs(to.y - from.y);
+      const sy = from.y < to.y ? 1 : -1;
+      let error = dx + dy;
+      while (true) {
+        stampPixel(x, y);
+        if (x === to.x && y === to.y) break;
+        const twiceError = 2 * error;
+        if (twiceError >= dy) { error += dy; x += sx; }
+        if (twiceError <= dx) { error += dx; y += sy; }
+      }
+    };
+
+    if (shapeTool === "line") {
+      drawPixelLine(start, end);
+    } else if (shapeTool === "rectangle") {
+      const left = Math.min(start.x, end.x);
+      const right = Math.max(start.x, end.x);
+      const top = Math.min(start.y, end.y);
+      const bottom = Math.max(start.y, end.y);
+      drawPixelLine({ x: left, y: top }, { x: right, y: top });
+      if (bottom !== top) drawPixelLine({ x: left, y: bottom }, { x: right, y: bottom });
+      if (right !== left) {
+        drawPixelLine({ x: left, y: top }, { x: left, y: bottom });
+        drawPixelLine({ x: right, y: top }, { x: right, y: bottom });
+      }
+    } else {
+      const left = Math.min(start.x, end.x);
+      const right = Math.max(start.x, end.x);
+      const top = Math.min(start.y, end.y);
+      const bottom = Math.max(start.y, end.y);
+      const radiusX = (right - left) / 2;
+      const radiusY = (bottom - top) / 2;
+      const centerX = (left + right) / 2;
+      const centerY = (top + bottom) / 2;
+      if (radiusX === 0) {
+        drawPixelLine({ x: left, y: top }, { x: left, y: bottom });
+      } else if (radiusY === 0) {
+        drawPixelLine({ x: left, y: top }, { x: right, y: top });
+      } else {
+        let previousTop: Point | null = null;
+        let previousBottom: Point | null = null;
+        for (let x = left; x <= right; x += 1) {
+          const normalizedX = (x - centerX) / radiusX;
+          const remaining = Math.max(0, 1 - normalizedX * normalizedX);
+          const verticalRadius = radiusY * Math.sqrt(remaining);
+          const topY = Math.round(centerY - verticalRadius);
+          const bottomY = Math.round(centerY + verticalRadius);
+          const currentTop = { x, y: topY };
+          const currentBottom = { x, y: bottomY };
+          if (previousTop) drawPixelLine(previousTop, currentTop);
+          else stampPixel(currentTop.x, currentTop.y);
+          if (previousBottom) drawPixelLine(previousBottom, currentBottom);
+          else if (bottomY !== topY) stampPixel(currentBottom.x, currentBottom.y);
+          previousTop = currentTop;
+          previousBottom = currentBottom;
+        }
+      }
+    }
+    context.restore();
+  }
+
+  function renderComposite() {
+    const display = canvasRef.current;
+    if (!display) return;
+    const { width, height } = sizeRef.current;
+    if (display.width !== width) display.width = width;
+    if (display.height !== height) display.height = height;
+    const context = display.getContext("2d");
+    if (!context) return;
+    context.imageSmoothingEnabled = false;
+    context.clearRect(0, 0, width, height);
+
+    for (const layer of layersRef.current) {
+      if (!layer.visible) continue;
+      const movingPreview = movePreviewRef.current?.layerId === layer.id ? movePreviewRef.current : null;
+      const layerCanvas = movingPreview?.baseCanvas ?? layerCanvasesRef.current.get(layer.id);
+      if (layerCanvas) {
+        context.save();
+        context.globalAlpha = Math.max(0, Math.min(100, layer.opacity ?? 100)) / 100;
+        context.drawImage(layerCanvas, 0, 0);
+        context.restore();
+      }
+
+      // 이동 중에는 실제 레이어를 수정하지 않은 복제본을 표시합니다.
+      // 미리보기는 반투명하게 겹쳐 보여 목적지의 기존 그림도 확인할 수 있습니다.
+      if (movingPreview) {
+        context.save();
+        context.globalAlpha = (Math.max(0, Math.min(100, layer.opacity ?? 100)) / 100) * 0.65;
+        context.imageSmoothingEnabled = false;
+        context.drawImage(movingPreview.canvas, movingPreview.x, movingPreview.y);
+        context.restore();
+      }
+
+      // 크기 조절 미리보기 역시 해당 레이어의 실제 쌓임 순서에 표시합니다.
+      if (layer.id === activeLayerRef.current && selectionResizePreviewRef.current) {
+        const preview = selectionResizePreviewRef.current;
+        context.save();
+        context.imageSmoothingEnabled = false;
+        context.globalAlpha = Math.max(0, Math.min(100, layer.opacity ?? 100)) / 100;
+        context.drawImage(preview.canvas, preview.rect.x, preview.rect.y, preview.rect.width, preview.rect.height);
+        context.restore();
+      }
+    }
+    if (shapePreviewRef.current) {
+      const preview = shapePreviewRef.current;
+      const activeMeta = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
+      const activeCanvas = activeMeta ? layerCanvasesRef.current.get(activeMeta.id) : undefined;
+      if (activeMeta?.alphaLocked && activeCanvas) {
+        let previewCanvas = shapePreviewCanvasRef.current;
+        if (!previewCanvas || previewCanvas.width !== width || previewCanvas.height !== height) {
+          previewCanvas = document.createElement("canvas");
+          previewCanvas.width = width;
+          previewCanvas.height = height;
+          shapePreviewCanvasRef.current = previewCanvas;
+        }
+        const previewContext = previewCanvas.getContext("2d");
+        if (previewContext) {
+          previewContext.clearRect(0, 0, width, height);
+          drawShape(previewContext, preview);
+          previewContext.save();
+          previewContext.globalCompositeOperation = "destination-in";
+          previewContext.drawImage(activeCanvas, 0, 0);
+          previewContext.restore();
+          context.save();
+          context.globalAlpha = Math.max(0, Math.min(100, activeMeta.opacity ?? 100)) / 100;
+          context.drawImage(previewCanvas, 0, 0);
+          context.restore();
+        }
+      } else {
+        drawShape(context, preview);
+      }
+    }
+    const selection = selectionRef.current;
+    if (selection && selection.width > 0 && selection.height > 0) {
+      context.save();
+      context.lineWidth = 1;
+      context.setLineDash([3, 2]);
+      context.strokeStyle = "#ffffff";
+      context.strokeRect(selection.x + 0.5, selection.y + 0.5, Math.max(0, selection.width - 1), Math.max(0, selection.height - 1));
+      context.lineDashOffset = 3;
+      context.strokeStyle = "#242424";
+      context.strokeRect(selection.x + 0.5, selection.y + 0.5, Math.max(0, selection.width - 1), Math.max(0, selection.height - 1));
+      context.restore();
+    }
+  }
+
+  function updateLayers(next: LayerMeta[]) {
+    layersRef.current = next;
+    setLayers(next);
+    window.requestAnimationFrame(renderComposite);
+  }
+
+  function createSnapshot(): HistorySnapshot {
+    return {
+      width: sizeRef.current.width,
+      height: sizeRef.current.height,
+      activeLayerId: activeLayerRef.current,
+      layers: layersRef.current.map((meta) => ({ meta: { ...meta }, png: getLayerCanvas(meta.id).toDataURL("image/png") })),
+    };
+  }
+
+  function commitHistory(message = "변경 사항 있음") {
+    const next = historyRef.current.slice(0, historyIndexRef.current + 1);
+    next.push(createSnapshot());
+    if (next.length > 51) next.shift();
+    historyRef.current = next;
+    historyIndexRef.current = next.length - 1;
+    setHistoryVersion((value) => value + 1);
+    setSaved(false);
+    setNotice(message);
+    // HUD 작업 공간에서는 편집 확정 직후 변경된 텍스처를 오른쪽 미리보기에 반영합니다.
+    if (vanillaWorkbenchActiveRef.current) syncVanillaWorkbenchTextures();
+  }
+
+  useEffect(() => {
+    setColorHexDraft(color);
+  }, [color]);
+
+  useEffect(() => {
+    getLayerCanvas(1);
+    renderComposite();
+    historyRef.current = [createSnapshot()];
+    historyIndexRef.current = 0;
+    setHistoryVersion((value) => value + 1);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => {
+    try {
+      const storedPalette = parseStoredPalette(window.localStorage.getItem(PALETTE_STORAGE_KEY));
+      if (storedPalette) setPaletteColors(storedPalette);
+    } catch (error) {
+      console.warn("Could not load the saved MGUI color palette:", error);
+    }
+  }, []);
+
+  useEffect(() => {
+    renderComposite();
+  }, [layers, canvasWidth, canvasHeight, selectionRect]);
+
+  useEffect(() => {
+    setCanvasSizeDraftWidth(canvasWidth);
+    setCanvasSizeDraftHeight(canvasHeight);
+  }, [canvasWidth, canvasHeight]);
+
+  function resizeAllLayers(width: number, height: number) {
+    for (const meta of layersRef.current) {
+      const oldCanvas = getLayerCanvas(meta.id);
+      if (oldCanvas.width === width && oldCanvas.height === height) continue;
+      const preserved = document.createElement("canvas");
+      preserved.width = oldCanvas.width;
+      preserved.height = oldCanvas.height;
+      const preservedContext = preserved.getContext("2d");
+      if (preservedContext) preservedContext.drawImage(oldCanvas, 0, 0);
+      oldCanvas.width = width;
+      oldCanvas.height = height;
+      const context = oldCanvas.getContext("2d");
+      if (context) {
+        context.imageSmoothingEnabled = false;
+        context.drawImage(preserved, 0, 0);
+      }
+    }
+    sizeRef.current = { width, height };
+    setCanvasWidth(width);
+    setCanvasHeight(height);
+    updateSelection(null);
+    window.requestAnimationFrame(renderComposite);
+  }
+
+  function applyZoom(nextZoom: number): number {
+    const clampedZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.round(nextZoom)));
+    zoomRef.current = clampedZoom;
+    setZoom(clampedZoom);
+    return clampedZoom;
+  }
+
+  function handleCanvasWheel(event: ReactWheelEvent<HTMLDivElement>) {
+    // 캔버스 영역에서 휠을 굴리면 마우스 포인터가 가리키는 픽셀을 기준으로 확대/축소합니다.
+    event.preventDefault();
+    const viewport = event.currentTarget;
+    const canvas = canvasRef.current;
+    if (!canvas || event.deltaY === 0) return;
+
+    const currentZoom = zoomRef.current;
+    const step = getZoomStep(currentZoom);
+    const nextZoom = applyZoom(currentZoom + (event.deltaY < 0 ? step : -step));
+    if (nextZoom === currentZoom) return;
+
+    const viewportBounds = viewport.getBoundingClientRect();
+    const canvasBounds = canvas.getBoundingClientRect();
+    const pointerX = event.clientX - viewportBounds.left - viewport.clientLeft;
+    const pointerY = event.clientY - viewportBounds.top - viewport.clientTop;
+    const { width, height } = sizeRef.current;
+    const currentScaleX = canvasBounds.width > 0 ? canvasBounds.width / width : currentZoom / 100;
+    const currentScaleY = canvasBounds.height > 0 ? canvasBounds.height / height : currentZoom / 100;
+    const anchorCanvasX = (event.clientX - canvasBounds.left) / currentScaleX;
+    const anchorCanvasY = (event.clientY - canvasBounds.top) / currentScaleY;
+    const nextScale = nextZoom / 100;
+
+    window.requestAnimationFrame(() => {
+      // React가 새 캔버스 크기를 적용한 뒤 포인터 아래의 이미지 좌표가 같은 화면 위치에 오도록 스크롤을 보정합니다.
+      if (canvasScrollRef.current !== viewport) return;
+      const targetLeft = anchorCanvasX * nextScale - pointerX;
+      const targetTop = anchorCanvasY * nextScale - pointerY;
+      viewport.scrollLeft = Math.max(0, Math.min(viewport.scrollWidth - viewport.clientWidth, targetLeft));
+      viewport.scrollTop = Math.max(0, Math.min(viewport.scrollHeight - viewport.clientHeight, targetTop));
+    });
+  }
+
+  function fitCanvasToView() {
+    const viewport = canvasScrollRef.current;
+    const { width, height } = sizeRef.current;
+    if (!viewport || viewport.clientWidth <= 0 || viewport.clientHeight <= 0) {
+      const recommended = calculateRecommendedZoom(width, height);
+      applyZoom(recommended);
+      setNotice(`캔버스 권장 배율 ${recommended.toLocaleString()}%로 변경했습니다.`);
+      return;
+    }
+
+    const availableWidth = Math.max(1, viewport.clientWidth - 32);
+    const availableHeight = Math.max(1, viewport.clientHeight - 32);
+    const fitScale = Math.min(availableWidth / width, availableHeight / height);
+    const fittedZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Math.floor(fitScale * 100)));
+    applyZoom(fittedZoom);
+    window.requestAnimationFrame(() => {
+      const currentViewport = canvasScrollRef.current;
+      if (currentViewport) {
+        currentViewport.scrollLeft = 0;
+        currentViewport.scrollTop = 0;
+      }
+    });
+    setNotice(`캔버스를 화면에 맞췄습니다 (${fittedZoom.toLocaleString()}%).`);
+  }
+
+  function setCanvasToActualSize() {
+    applyZoom(100);
+    window.requestAnimationFrame(() => {
+      const viewport = canvasScrollRef.current;
+      if (viewport) {
+        viewport.scrollLeft = 0;
+        viewport.scrollTop = 0;
+      }
+    });
+    setNotice("캔버스를 원본 픽셀 크기인 100%로 표시합니다.");
+  }
+
+  function applyCanvasSizeChange() {
+    const width = Math.round(canvasSizeDraftWidth);
+    const height = Math.round(canvasSizeDraftHeight);
+    if (!Number.isFinite(width) || !Number.isFinite(height) || width < 1 || height < 1) {
+      setNotice("캔버스 너비와 높이는 1px 이상이어야 합니다.");
+      return;
+    }
+    if (width > MAX_CANVAS_SIDE || height > MAX_CANVAS_SIDE) {
+      setNotice(`캔버스 최대 크기는 ${MAX_CANVAS_SIDE} × ${MAX_CANVAS_SIDE}px입니다.`);
+      return;
+    }
+    if (width === sizeRef.current.width && height === sizeRef.current.height) {
+      setNotice("캔버스 크기가 이미 동일합니다.");
+      return;
+    }
+    resizeAllLayers(width, height);
+    commitHistory(`캔버스 크기를 ${width} × ${height}px로 변경했습니다.`);
+    setNotice(`캔버스 크기를 ${width} × ${height}px로 변경했습니다. 왼쪽 위 기준으로 기존 픽셀을 유지했습니다.`);
+  }
+
+  function flipEntireCanvas(direction: "horizontal" | "vertical") {
+    const { width, height } = sizeRef.current;
+    const backups: Array<{ context: CanvasRenderingContext2D; canvas: HTMLCanvasElement }> = [];
+
+    // 실제 레이어를 수정하기 전에 모든 레이어의 복제본과 2D 컨텍스트를 준비합니다.
+    // 중간에 복제에 실패해도 일부 레이어만 뒤집힌 상태로 남지 않게 합니다.
+    for (const layer of layersRef.current) {
+      const sourceCanvas = getLayerCanvas(layer.id);
+      const copy = createLayerCanvasCopy(sourceCanvas);
+      const context = sourceCanvas.getContext("2d");
+      if (!copy || !context) {
+        setNotice("전체 캔버스 반전을 위한 레이어 복제본을 만들지 못했습니다. 원본은 변경하지 않았습니다.");
+        return;
+      }
+      backups.push({ context, canvas: copy });
+    }
+
+    // 표시/숨김 및 잠금 여부와 관계없이 모든 레이어 픽셀을 함께 반전합니다.
+    for (const item of backups) {
+      const context = item.context;
+      context.save();
+      context.setTransform(1, 0, 0, 1, 0, 0);
+      context.clearRect(0, 0, width, height);
+      context.imageSmoothingEnabled = false;
+      if (direction === "horizontal") {
+        context.translate(width, 0);
+        context.scale(-1, 1);
+      } else {
+        context.translate(0, height);
+        context.scale(1, -1);
+      }
+      context.drawImage(item.canvas, 0, 0);
+      context.restore();
+    }
+
+    // 선택 테두리도 뒤집힌 이미지의 같은 위치를 가리키도록 이동합니다.
+    const selection = selectionRef.current;
+    if (selection) {
+      updateSelection(direction === "horizontal"
+        ? { ...selection, x: width - selection.x - selection.width }
+        : { ...selection, y: height - selection.y - selection.height });
+    } else {
+      renderComposite();
+    }
+
+    const message = direction === "horizontal"
+      ? "전체 캔버스와 모든 레이어를 좌우 반전했습니다."
+      : "전체 캔버스와 모든 레이어를 상하 반전했습니다.";
+    commitHistory(message);
+    setNotice(message);
+  }
+
+  function getCanvasPoint(event: ReactPointerEvent<HTMLCanvasElement>): Point {
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const { width, height } = sizeRef.current;
+    if (bounds.width <= 0 || bounds.height <= 0) return { x: 0, y: 0 };
+    return {
+      x: Math.max(0, Math.min(width - 1, Math.floor(((event.clientX - bounds.left) * width) / bounds.width))),
+      y: Math.max(0, Math.min(height - 1, Math.floor(((event.clientY - bounds.top) * height) / bounds.height))),
+    };
+  }
+
+  function getSelectionResizeHandle(event: ReactPointerEvent<HTMLCanvasElement>, selection: Rect | null): SelectionResizeHandle | null {
+    if (!selection) return null;
+    const bounds = event.currentTarget.getBoundingClientRect();
+    const { width, height } = sizeRef.current;
+    if (bounds.width <= 0 || bounds.height <= 0) return null;
+    const scaleX = bounds.width / width;
+    const scaleY = bounds.height / height;
+    const left = bounds.left + selection.x * scaleX;
+    const right = bounds.left + (selection.x + selection.width) * scaleX;
+    const top = bounds.top + selection.y * scaleY;
+    const bottom = bounds.top + (selection.y + selection.height) * scaleY;
+    const middleX = (left + right) / 2;
+    const middleY = (top + bottom) / 2;
+    const handles: Array<{ id: SelectionResizeHandle; x: number; y: number }> = [
+      { id: "nw", x: left, y: top },
+      { id: "n", x: middleX, y: top },
+      { id: "ne", x: right, y: top },
+      { id: "e", x: right, y: middleY },
+      { id: "se", x: right, y: bottom },
+      { id: "s", x: middleX, y: bottom },
+      { id: "sw", x: left, y: bottom },
+      { id: "w", x: left, y: middleY },
+    ];
+    let nearest: SelectionResizeHandle | null = null;
+    let nearestDistance = Number.POSITIVE_INFINITY;
+    for (const handle of handles) {
+      const dx = event.clientX - handle.x;
+      const dy = event.clientY - handle.y;
+      const distance = Math.hypot(dx, dy);
+      if (distance < nearestDistance) {
+        nearestDistance = distance;
+        nearest = handle.id;
+      }
+    }
+    return nearestDistance <= 12 ? nearest : null;
+  }
+
+  function updateHoverCursor(event: ReactPointerEvent<HTMLCanvasElement>, point: Point) {
+    const canvasElement = event.currentTarget;
+    const canvasBounds = canvasElement.getBoundingClientRect();
+    const stageBounds = canvasElement.parentElement?.getBoundingClientRect();
+    const { width, height } = sizeRef.current;
+    const scaleX = canvasBounds.width / width;
+    const scaleY = canvasBounds.height / height;
+    setHoverPoint(point);
+    setHoverSelectionHandle(tool === "select" ? getSelectionResizeHandle(event, selectionRef.current) : null);
+    setHoverCanvasGeometry({
+      left: canvasBounds.left - (stageBounds?.left ?? canvasBounds.left),
+      top: canvasBounds.top - (stageBounds?.top ?? canvasBounds.top),
+      scaleX,
+      scaleY,
+    });
+  }
+
+  function beginPixelPerfectStroke(layerId: number) {
+    const meta = layersRef.current.find((layer) => layer.id === layerId);
+    if (vanillaWorkbenchActiveRef.current || !meta || meta.locked || tool !== "pencil" || !pixelPerfectEnabled || brushSize !== 1) return;
+    const originalCanvas = createLayerCanvasCopy(getLayerCanvas(layerId));
+    if (!originalCanvas) {
+      setNotice("픽셀 퍼펙트 작업을 위한 원본 복사본을 만들지 못해 일반 연필로 그립니다.");
+      return;
+    }
+    pixelPerfectStrokeRef.current = {
+      layerId,
+      originalCanvas,
+      points: [],
+      color,
+      opacity: brushOpacity,
+      alphaLocked: meta.alphaLocked,
+    };
+  }
+
+  function getPixelPerfectPoints(points: Point[]): Point[] {
+    const uniqueConsecutive: Point[] = [];
+    for (const point of points) {
+      const previous = uniqueConsecutive[uniqueConsecutive.length - 1];
+      if (!previous || previous.x !== point.x || previous.y !== point.y) {
+        uniqueConsecutive.push({ x: point.x, y: point.y });
+      }
+    }
+
+    // Aseprite 스타일의 코너 정리: 수평/수직으로 이어진 두 선분이
+    // 직각으로 꺾이는 지점의 가운데 픽셀을 건너뛰어 불필요한 계단 모양을 줄입니다.
+    const cleaned: Point[] = [];
+    let index = 0;
+    while (index < uniqueConsecutive.length) {
+      if (index > 0 && index + 1 < uniqueConsecutive.length) {
+        const previous = uniqueConsecutive[index - 1];
+        const current = uniqueConsecutive[index];
+        const next = uniqueConsecutive[index + 1];
+        const previousIsOrthogonal = previous.x === current.x || previous.y === current.y;
+        const nextIsOrthogonal = next.x === current.x || next.y === current.y;
+        const previousAndNextAreDiagonal = previous.x !== next.x && previous.y !== next.y;
+        if (previousIsOrthogonal && nextIsOrthogonal && previousAndNextAreDiagonal) {
+          cleaned.push(next);
+          index += 2;
+          continue;
+        }
+      }
+      cleaned.push(uniqueConsecutive[index]);
+      index += 1;
+    }
+    return cleaned;
+  }
+
+  function finishPixelPerfectStroke(): boolean {
+    const stroke = pixelPerfectStrokeRef.current;
+    if (!stroke) return false;
+    pixelPerfectStrokeRef.current = null;
+    const layerCanvas = layerCanvasesRef.current.get(stroke.layerId);
+    const context = layerCanvas?.getContext("2d");
+    if (!layerCanvas || !context) return false;
+
+    // 드래그 중 임시로 표시했던 일반 스트로크를 원본으로 되돌린 다음,
+    // 정리된 픽셀 경로만 다시 적용합니다.
+    context.clearRect(0, 0, layerCanvas.width, layerCanvas.height);
+    context.drawImage(stroke.originalCanvas, 0, 0);
+    const points = getPixelPerfectPoints(stroke.points);
+    context.save();
+    context.imageSmoothingEnabled = false;
+    context.globalAlpha = Math.max(0, Math.min(100, stroke.opacity)) / 100;
+    if (stroke.alphaLocked) context.globalCompositeOperation = "source-atop";
+    context.fillStyle = stroke.color;
+    for (const point of points) context.fillRect(point.x, point.y, 1, 1);
+    context.restore();
+    renderComposite();
+    setNotice(`픽셀 퍼펙트 연필로 ${points.length.toLocaleString()}개 경로 픽셀을 정리했습니다.`);
+    return true;
+  }
+
+  function cancelPixelPerfectStroke() {
+    const stroke = pixelPerfectStrokeRef.current;
+    if (!stroke) return false;
+    pixelPerfectStrokeRef.current = null;
+    const layerCanvas = layerCanvasesRef.current.get(stroke.layerId);
+    const context = layerCanvas?.getContext("2d");
+    if (context) {
+      context.clearRect(0, 0, stroke.originalCanvas.width, stroke.originalCanvas.height);
+      context.drawImage(stroke.originalCanvas, 0, 0);
+    }
+    isDrawingRef.current = false;
+    lastPointRef.current = null;
+    renderComposite();
+    setNotice("픽셀 퍼펙트 그리기를 취소했습니다. 원본 그림을 유지했습니다.");
+    return true;
+  }
+
+  function paintPoint(point: Point) {
+    const meta = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
+    if (!meta || meta.locked) return;
+    const pixelPerfectStroke = pixelPerfectStrokeRef.current;
+    if (pixelPerfectStroke && pixelPerfectStroke.layerId === meta.id && tool === "pencil") {
+      const previous = pixelPerfectStroke.points[pixelPerfectStroke.points.length - 1];
+      if (!previous || previous.x !== point.x || previous.y !== point.y) {
+        pixelPerfectStroke.points.push({ x: point.x, y: point.y });
+      }
+    }
+    const layerCanvas = getLayerCanvas(meta.id);
+    const context = layerCanvas.getContext("2d");
+    if (!context) return;
+    context.imageSmoothingEnabled = false;
+    const region = vanillaWorkbenchActiveRef.current
+      ? vanillaWorkbenchRegionsRef.current.find((item) => point.x >= item.x && point.y >= item.y && point.x < item.x + item.drawWidth && point.y < item.y + item.drawHeight)
+      : undefined;
+    const scale = region?.scale ?? 1;
+    const paintX = region ? region.x + Math.floor((point.x - region.x) / scale) * scale : point.x;
+    const paintY = region ? region.y + Math.floor((point.y - region.y) / scale) * scale : point.y;
+    const scaledBrushSize = Math.max(1, brushSize * scale);
+    const offset = Math.floor(scaledBrushSize / 2);
+    if (tool === "eraser") {
+      context.clearRect(paintX - offset, paintY - offset, scaledBrushSize, scaledBrushSize);
+    } else {
+      context.save();
+      context.globalAlpha = brushOpacity / 100;
+      if (meta.alphaLocked) context.globalCompositeOperation = "source-atop";
+      context.fillStyle = color;
+      context.fillRect(paintX - offset, paintY - offset, scaledBrushSize, scaledBrushSize);
+      context.restore();
+    }
+    renderComposite();
+  }
+
+  function paintLine(from: Point, to: Point) {
+    let x = from.x;
+    let y = from.y;
+    const dx = Math.abs(to.x - from.x);
+    const sx = from.x < to.x ? 1 : -1;
+    const dy = -Math.abs(to.y - from.y);
+    const sy = from.y < to.y ? 1 : -1;
+    let error = dx + dy;
+    while (true) {
+      paintPoint({ x, y });
+      if (x === to.x && y === to.y) break;
+      const twiceError = 2 * error;
+      if (twiceError >= dy) { error += dy; x += sx; }
+      if (twiceError <= dx) { error += dx; y += sy; }
+    }
+  }
+
+  function floodFill(start: Point) {
+    const meta = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
+    if (!meta || meta.locked) return;
+    const layerCanvas = getLayerCanvas(meta.id);
+    const context = layerCanvas.getContext("2d", { willReadFrequently: true });
+    if (!context) return;
+    const { width, height } = sizeRef.current;
+    const fillRegion = vanillaWorkbenchActiveRef.current
+      ? vanillaWorkbenchRegionsRef.current.find((item) => start.x >= item.x && start.y >= item.y && start.x < item.x + item.drawWidth && start.y < item.y + item.drawHeight)
+      : undefined;
+    if (vanillaWorkbenchActiveRef.current && !fillRegion) {
+      setNotice("한 캔버스에서는 각 텍스처 이미지 안쪽에서만 색을 채울 수 있습니다.");
+      return;
+    }
+    const bounds = fillRegion
+      ? { left: fillRegion.x, top: fillRegion.y, right: fillRegion.x + fillRegion.drawWidth - 1, bottom: fillRegion.y + fillRegion.drawHeight - 1 }
+      : { left: 0, top: 0, right: width - 1, bottom: height - 1 };
+    const image = context.getImageData(0, 0, width, height);
+    const data = image.data;
+    const startIndex = (start.y * width + start.x) * 4;
+    const target = [data[startIndex], data[startIndex + 1], data[startIndex + 2], data[startIndex + 3]];
+    if (meta.alphaLocked && target[3] === 0) {
+      setNotice("투명 픽셀 잠금이 켜져 있어 투명한 영역에는 색을 채울 수 없습니다.");
+      return;
+    }
+    const [red, green, blue] = hexToRgb(color);
+    const fillOpacity = brushOpacity / 100;
+    if (target[0] === red && target[1] === green && target[2] === blue && target[3] === 255 && fillOpacity === 1) return;
+    const visited = new Uint8Array(width * height);
+    const stack = [start.y * width + start.x];
+    while (stack.length) {
+      const pixel = stack.pop()!;
+      if (visited[pixel]) continue;
+      visited[pixel] = 1;
+      const offset = pixel * 4;
+      if (data[offset] !== target[0] || data[offset + 1] !== target[1] || data[offset + 2] !== target[2] || data[offset + 3] !== target[3]) continue;
+      const destinationAlpha = data[offset + 3] / 255;
+      if (meta.alphaLocked) {
+        // 투명 픽셀은 시작 지점 검사와 RGBA 경계 검사로 제외되고, 기존 알파값은 그대로 보존합니다.
+        data[offset] = Math.round(red * fillOpacity + data[offset] * (1 - fillOpacity));
+        data[offset + 1] = Math.round(green * fillOpacity + data[offset + 1] * (1 - fillOpacity));
+        data[offset + 2] = Math.round(blue * fillOpacity + data[offset + 2] * (1 - fillOpacity));
+      } else {
+        const outputAlpha = fillOpacity + destinationAlpha * (1 - fillOpacity);
+        if (outputAlpha > 0) {
+          data[offset] = Math.round((red * fillOpacity + data[offset] * destinationAlpha * (1 - fillOpacity)) / outputAlpha);
+          data[offset + 1] = Math.round((green * fillOpacity + data[offset + 1] * destinationAlpha * (1 - fillOpacity)) / outputAlpha);
+          data[offset + 2] = Math.round((blue * fillOpacity + data[offset + 2] * destinationAlpha * (1 - fillOpacity)) / outputAlpha);
+          data[offset + 3] = Math.round(outputAlpha * 255);
+        }
+      }
+      const x = pixel % width;
+      const y = Math.floor(pixel / width);
+      if (x > bounds.left) stack.push(pixel - 1);
+      if (x < bounds.right) stack.push(pixel + 1);
+      if (y > bounds.top) stack.push(pixel - width);
+      if (y < bounds.bottom) stack.push(pixel + width);
+    }
+    context.putImageData(image, 0, 0);
+    renderComposite();
+  }
+
+  function drawSelectedShape(preview: ShapePreview) {
+    const meta = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
+    if (!meta || meta.locked) { setNotice("선택한 레이어가 잠겨 있습니다."); return false; }
+    const context = getLayerCanvas(meta.id).getContext("2d");
+    if (!context) return false;
+    drawShape(context, preview, meta.alphaLocked);
+    return true;
+  }
+
+  function startResizingSelection(event: ReactPointerEvent<HTMLCanvasElement>, handle: SelectionResizeHandle): boolean {
+    const selection = selectionRef.current;
+    if (!selection) return false;
+    const meta = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
+    if (!meta || meta.locked) {
+      setNotice("선택한 레이어가 잠겨 있어 이미지 크기를 조절할 수 없습니다.");
+      return true;
+    }
+
+    const sourceCanvas = getLayerCanvas(meta.id);
+    const floatingCanvas = document.createElement("canvas");
+    floatingCanvas.width = selection.width;
+    floatingCanvas.height = selection.height;
+    const floatingContext = floatingCanvas.getContext("2d");
+    if (!floatingContext) {
+      setNotice("크기를 조절할 임시 이미지를 만들지 못했습니다.");
+      return true;
+    }
+    floatingContext.imageSmoothingEnabled = false;
+    floatingContext.drawImage(sourceCanvas, selection.x, selection.y, selection.width, selection.height, 0, 0, selection.width, selection.height);
+    sourceCanvas.getContext("2d")?.clearRect(selection.x, selection.y, selection.width, selection.height);
+
+    const startSelection = { ...selection };
+    const canvasBounds = event.currentTarget.getBoundingClientRect();
+    const { width: canvasWidth, height: canvasHeight } = sizeRef.current;
+    const scaleX = canvasBounds.width / canvasWidth;
+    const scaleY = canvasBounds.height / canvasHeight;
+    if (scaleX <= 0 || scaleY <= 0) {
+      setNotice("캔버스 화면 배율을 확인할 수 없어 크기 조절을 시작하지 못했습니다.");
+      return true;
+    }
+    selectionResizePreviewRef.current = {
+      canvas: floatingCanvas,
+      handle,
+      startSelection,
+      startClient: { x: event.clientX, y: event.clientY },
+      scaleX,
+      scaleY,
+      rect: { ...selection },
+    };
+    event.currentTarget.setPointerCapture(event.pointerId);
+    renderComposite();
+    setNotice("선택 이미지 크기를 조절 중입니다. Shift를 누르면 가로·세로 비율을 유지합니다.");
+    return true;
+  }
+
+  function updateSelectionResize(event: ReactPointerEvent<HTMLCanvasElement>) {
+    const preview = selectionResizePreviewRef.current;
+    if (!preview) return;
+    const start = preview.startSelection;
+    const handle = preview.handle;
+    const { width: canvasW, height: canvasH } = sizeRef.current;
+    // 시작 포인터와 현재 포인터의 화면상 이동량만 사용해 픽셀 이동량으로 환산합니다.
+    // 캔버스가 화면에서 어느 위치에 놓였는지와 무관하게 선택 원점에서 정확히 크기를 조절합니다.
+    const dx = (event.clientX - preview.startClient.x) / preview.scaleX;
+    const dy = (event.clientY - preview.startClient.y) / preview.scaleY;
+    let left = start.x;
+    let right = start.x + start.width;
+    let top = start.y;
+    let bottom = start.y + start.height;
+
+    if (handle.includes("w")) left = Math.max(0, Math.min(right - 1, Math.round(start.x + dx)));
+    if (handle.includes("e")) right = Math.min(canvasW, Math.max(left + 1, Math.round(start.x + start.width + dx)));
+    if (handle.includes("n")) top = Math.max(0, Math.min(bottom - 1, Math.round(start.y + dy)));
+    if (handle.includes("s")) bottom = Math.min(canvasH, Math.max(top + 1, Math.round(start.y + start.height + dy)));
+
+    // Shift 키를 누른 상태에서 모서리를 드래그하면 원본 비율을 유지합니다.
+    if (event.shiftKey && handle.length === 2) {
+      const originalRatio = start.width / start.height;
+      const proposedWidth = Math.max(1, right - left);
+      const proposedHeight = Math.max(1, bottom - top);
+      const widthChange = Math.abs(proposedWidth - start.width) / start.width;
+      const heightChange = Math.abs(proposedHeight - start.height) / start.height;
+      if (widthChange >= heightChange) {
+        const adjustedHeight = Math.max(1, Math.round(proposedWidth / originalRatio));
+        if (handle.includes("n")) top = Math.max(0, bottom - adjustedHeight);
+        else bottom = Math.min(canvasH, top + adjustedHeight);
+      } else {
+        const adjustedWidth = Math.max(1, Math.round(proposedHeight * originalRatio));
+        if (handle.includes("w")) left = Math.max(0, right - adjustedWidth);
+        else right = Math.min(canvasW, left + adjustedWidth);
+      }
+    }
+
+    preview.rect = {
+      x: Math.max(0, left),
+      y: Math.max(0, top),
+      width: Math.max(1, Math.min(canvasW, right) - Math.max(0, left)),
+      height: Math.max(1, Math.min(canvasH, bottom) - Math.max(0, top)),
+    };
+    updateSelection(preview.rect);
+  }
+
+  function createLayerCanvasCopy(sourceCanvas: HTMLCanvasElement): HTMLCanvasElement | null {
+    const copy = document.createElement("canvas");
+    copy.width = sourceCanvas.width;
+    copy.height = sourceCanvas.height;
+    const context = copy.getContext("2d");
+    if (!context) return null;
+    context.imageSmoothingEnabled = false;
+    context.drawImage(sourceCanvas, 0, 0);
+    return copy;
+  }
+
+  function hasOpaquePixelOverlap(
+    destinationCanvas: HTMLCanvasElement,
+    movingCanvas: HTMLCanvasElement,
+    destinationX: number,
+    destinationY: number,
+  ): boolean {
+    const overlapWidth = Math.min(movingCanvas.width, destinationCanvas.width - destinationX);
+    const overlapHeight = Math.min(movingCanvas.height, destinationCanvas.height - destinationY);
+    if (overlapWidth <= 0 || overlapHeight <= 0) return false;
+
+    const destinationContext = destinationCanvas.getContext("2d", { willReadFrequently: true });
+    const movingContext = movingCanvas.getContext("2d", { willReadFrequently: true });
+    if (!destinationContext || !movingContext) return false;
+
+    const destinationPixels = destinationContext.getImageData(destinationX, destinationY, overlapWidth, overlapHeight).data;
+    const movingPixels = movingContext.getImageData(0, 0, overlapWidth, overlapHeight).data;
+    for (let offset = 3; offset < movingPixels.length; offset += 4) {
+      if (movingPixels[offset] > 0 && destinationPixels[offset] > 0) return true;
+    }
+    return false;
+  }
+
+  function commitSelectionMove(
+    layerId: number,
+    sourceRect: Rect,
+    movingCanvas: HTMLCanvasElement,
+    destinationX: number,
+    destinationY: number,
+    destinationBaseCanvas: HTMLCanvasElement,
+    historyMessage: string,
+  ) {
+    const sourceMeta = layersRef.current.find((layer) => layer.id === layerId);
+    if (!sourceMeta || sourceMeta.locked) {
+      setNotice("선택한 레이어가 잠겨 있어 이동을 확정할 수 없습니다.");
+      renderComposite();
+      return;
+    }
+
+    const sourceLayerCanvas = getLayerCanvas(layerId);
+    const sourceContext = sourceLayerCanvas.getContext("2d");
+    if (!sourceContext) {
+      setNotice("이동 결과를 레이어에 적용하지 못했습니다.");
+      renderComposite();
+      return;
+    }
+
+    // 목적지에 같은 레이어의 다른 픽셀이 있다면 원래 레이어에 덮어쓰지 않습니다.
+    // 이동한 픽셀만 새 레이어로 분리해 목적지의 기존 픽셀을 그대로 보존합니다.
+    const overlapsExistingPixels = hasOpaquePixelOverlap(
+      destinationBaseCanvas,
+      movingCanvas,
+      destinationX,
+      destinationY,
+    );
+
+    sourceContext.clearRect(sourceRect.x, sourceRect.y, sourceRect.width, sourceRect.height);
+
+    if (overlapsExistingPixels) {
+      const { width, height } = sizeRef.current;
+      const movedLayerId = nextLayerIdRef.current++;
+      const movedLayerCanvas = document.createElement("canvas");
+      movedLayerCanvas.width = width;
+      movedLayerCanvas.height = height;
+      const movedLayerContext = movedLayerCanvas.getContext("2d");
+      if (!movedLayerContext) {
+        // 새 레이어를 만들 수 없는 경우에도 목적지의 기존 그림을 덮지 않습니다.
+        sourceContext.drawImage(movingCanvas, sourceRect.x, sourceRect.y);
+        setNotice("겹치는 이미지 보존용 레이어를 만들지 못해 원래 위치로 되돌렸습니다.");
+        renderComposite();
+        return;
+      }
+      movedLayerContext.imageSmoothingEnabled = false;
+      movedLayerContext.drawImage(movingCanvas, destinationX, destinationY);
+      layerCanvasesRef.current.set(movedLayerId, movedLayerCanvas);
+
+      const sourceLayerIndex = layersRef.current.findIndex((layer) => layer.id === layerId);
+      const movedLayerMeta: LayerMeta = {
+        id: movedLayerId,
+        name: `${sourceMeta.name} 이동 영역`,
+        visible: sourceMeta.visible,
+        locked: false,
+        alphaLocked: sourceMeta.alphaLocked,
+        opacity: sourceMeta.opacity ?? 100,
+      };
+      const nextLayers = [...layersRef.current];
+      nextLayers.splice(Math.max(0, sourceLayerIndex + 1), 0, movedLayerMeta);
+      updateLayers(nextLayers);
+      activeLayerRef.current = movedLayerId;
+      setActiveLayerId(movedLayerId);
+    } else {
+      sourceContext.imageSmoothingEnabled = false;
+      sourceContext.drawImage(movingCanvas, destinationX, destinationY);
+      setNotice("선택 영역을 이동했습니다.");
+    }
+
+    updateSelection({
+      x: destinationX,
+      y: destinationY,
+      width: movingCanvas.width,
+      height: movingCanvas.height,
+    });
+    renderComposite();
+    commitHistory(historyMessage);
+    if (overlapsExistingPixels) {
+      setNotice("겹쳐 있던 그림을 보존했습니다. 이동한 이미지는 별도 레이어에 있습니다.");
+    }
+  }
+
+  function startMovingSelection(event: ReactPointerEvent<HTMLCanvasElement>, point: Point): boolean {
+    const selection = selectionRef.current;
+    if (!selection) return false;
+
+    const inside = point.x >= selection.x && point.y >= selection.y
+      && point.x < selection.x + selection.width
+      && point.y < selection.y + selection.height;
+    if (!inside) return false;
+
+    const meta = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
+    if (!meta || meta.locked) {
+      setNotice("선택한 레이어가 잠겨 있어 선택 영역을 이동할 수 없습니다.");
+      return true;
+    }
+
+    const sourceCanvas = getLayerCanvas(meta.id);
+    const floatingCanvas = document.createElement("canvas");
+    floatingCanvas.width = selection.width;
+    floatingCanvas.height = selection.height;
+    const floatingContext = floatingCanvas.getContext("2d");
+    if (!floatingContext) {
+      setNotice("선택 영역을 이동할 임시 이미지를 만들지 못했습니다.");
+      return true;
+    }
+    const baseCanvas = createLayerCanvasCopy(sourceCanvas);
+    const baseContext = baseCanvas?.getContext("2d");
+    if (!baseCanvas || !baseContext) {
+      setNotice("이동 미리보기를 위한 임시 레이어를 만들지 못했습니다.");
+      return true;
+    }
+
+    floatingContext.imageSmoothingEnabled = false;
+    floatingContext.drawImage(sourceCanvas, selection.x, selection.y, selection.width, selection.height, 0, 0, selection.width, selection.height);
+    // 원본 레이어 대신 화면 표시용 복제본에서만 원래 위치를 비웁니다.
+    // 실제 픽셀 데이터는 마우스를 놓아 이동을 확정할 때까지 전혀 변경하지 않습니다.
+    baseContext.clearRect(selection.x, selection.y, selection.width, selection.height);
+
+    moveStartPositionRef.current = { x: selection.x, y: selection.y };
+    movePreviewRef.current = {
+      canvas: floatingCanvas,
+      baseCanvas,
+      layerId: meta.id,
+      sourceRect: { ...selection },
+      x: selection.x,
+      y: selection.y,
+      width: selection.width,
+      height: selection.height,
+      startPoint: point,
+    };
+    isMovingRef.current = true;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    renderComposite();
+    setNotice("선택 영역을 이동 중입니다. 목적지의 기존 그림은 미리보기 중 변경되지 않습니다.");
+    return true;
+  }
+
+  function handlePointerDown(event: ReactPointerEvent<HTMLCanvasElement>) {
+    if (tool === "select") {
+      event.preventDefault();
+      const point = getCanvasPoint(event);
+      setPointerPosition(`X: ${point.x}  Y: ${point.y}`);
+      updateHoverCursor(event, point);
+
+      // 선택 테두리의 8개 조절점을 잡으면 이미지 크기를 조절한다.
+      const resizeHandle = getSelectionResizeHandle(event, selectionRef.current);
+      if (resizeHandle && startResizingSelection(event, resizeHandle)) return;
+
+      // 기존 선택 영역 안에서 드래그하면 새 선택 대신 해당 영역을 이동한다.
+      if (startMovingSelection(event, point)) return;
+
+      // 선택 영역 바깥에서 드래그하면 새 선택 영역을 만든다.
+      isSelectingRef.current = true;
+      selectionStartRef.current = point;
+      updateSelection({ x: point.x, y: point.y, width: 1, height: 1 });
+      event.currentTarget.setPointerCapture(event.pointerId);
+      return;
+    }
+
+    if (tool === "move") {
+      event.preventDefault();
+      const point = getCanvasPoint(event);
+      updateHoverCursor(event, point);
+      const selection = selectionRef.current;
+      if (!selection) { setNotice("먼저 선택 도구로 이동할 영역을 선택해 주세요."); return; }
+      const inside = point.x >= selection.x && point.y >= selection.y && point.x < selection.x + selection.width && point.y < selection.y + selection.height;
+      if (!inside) { setNotice("선택 영역 안쪽을 눌러 이동해 주세요."); return; }
+      startMovingSelection(event, point);
+      return;
+    }
+
+    event.preventDefault();
+    const point = getCanvasPoint(event);
+    setPointerPosition(`X: ${point.x}  Y: ${point.y}`);
+    updateHoverCursor(event, point);
+    const activeMeta = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
+    if (!activeMeta || activeMeta.locked) { setNotice("선택한 레이어가 잠겨 있습니다."); return; }
+
+    if (tool === "eyedropper") {
+      const pixel = event.currentTarget.getContext("2d", { willReadFrequently: true })?.getImageData(point.x, point.y, 1, 1).data;
+      if (pixel && pixel[3] > 0) {
+        const pickedColor = `#${[pixel[0], pixel[1], pixel[2]].map((value) => value.toString(16).padStart(2, "0")).join("")}`.toUpperCase();
+        setColor(pickedColor);
+        setSelectedPaletteColor(paletteColors.find((item) => item.toUpperCase() === pickedColor) ?? null);
+        setNotice("캔버스에서 색상을 추출했습니다.");
+      }
+      return;
+    }
+    if (tool === "fill") { floodFill(point); commitHistory("영역 채우기 완료"); return; }
+    if (tool === "line" || tool === "rectangle" || tool === "ellipse") {
+      shapePreviewRef.current = { tool, start: point, end: point };
+      isDrawingRef.current = true;
+      lastPointRef.current = point;
+      event.currentTarget.setPointerCapture(event.pointerId);
+      renderComposite();
+      return;
+    }
+    isDrawingRef.current = true;
+    lastPointRef.current = point;
+    if (tool === "pencil" && pixelPerfectEnabled && brushSize === 1) beginPixelPerfectStroke(activeMeta.id);
+    event.currentTarget.setPointerCapture(event.pointerId);
+    paintPoint(point);
+  }
+
+  function handlePointerMove(event: ReactPointerEvent<HTMLCanvasElement>) {
+    const point = getCanvasPoint(event);
+    setPointerPosition(`X: ${point.x}  Y: ${point.y}`);
+    updateHoverCursor(event, point);
+    if (isSelectingRef.current) {
+      const start = selectionStartRef.current;
+      if (start) updateSelection(normalizeRect(start, point));
+      return;
+    }
+    if (selectionResizePreviewRef.current) {
+      updateSelectionResize(event);
+      return;
+    }
+    if (isMovingRef.current && movePreviewRef.current) {
+      const preview = movePreviewRef.current;
+      const dx = point.x - preview.startPoint.x;
+      const dy = point.y - preview.startPoint.y;
+      const { width, height } = sizeRef.current;
+      const original = moveStartPositionRef.current;
+      if (original) {
+        preview.x = Math.max(0, Math.min(width - preview.width, original.x + dx));
+        preview.y = Math.max(0, Math.min(height - preview.height, original.y + dy));
+      }
+      updateSelection({ x: preview.x, y: preview.y, width: preview.width, height: preview.height });
+      return;
+    }
+    if (shapePreviewRef.current && isDrawingRef.current) {
+      shapePreviewRef.current.end = point;
+      renderComposite();
+      return;
+    }
+    if (!isDrawingRef.current) return;
+    const previous = lastPointRef.current;
+    if (previous) paintLine(previous, point);
+    lastPointRef.current = point;
+  }
+
+  function finishPointerAction() {
+    if (isSelectingRef.current) {
+      isSelectingRef.current = false;
+      selectionStartRef.current = null;
+      setNotice(selectionRef.current ? "선택 영역을 만들었습니다." : "선택 영역이 없습니다.");
+      renderComposite();
+      return;
+    }
+    if (selectionResizePreviewRef.current) {
+      const preview = selectionResizePreviewRef.current;
+      const meta = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
+      if (meta && !meta.locked) {
+        const context = getLayerCanvas(meta.id).getContext("2d");
+        if (context) {
+          context.save();
+          context.imageSmoothingEnabled = false;
+          context.drawImage(preview.canvas, preview.rect.x, preview.rect.y, preview.rect.width, preview.rect.height);
+          context.restore();
+        }
+      }
+      selectionResizePreviewRef.current = null;
+      renderComposite();
+      commitHistory(`선택 이미지를 ${preview.rect.width} × ${preview.rect.height}px로 조절했습니다.`);
+      return;
+    }
+    if (isMovingRef.current && movePreviewRef.current) {
+      const preview = movePreviewRef.current;
+      movePreviewRef.current = null;
+      isMovingRef.current = false;
+      moveStartPositionRef.current = null;
+      if (preview.x === preview.sourceRect.x && preview.y === preview.sourceRect.y) {
+        renderComposite();
+        setNotice("이동한 위치가 없어 원본 그림을 그대로 유지했습니다.");
+        return;
+      }
+      commitSelectionMove(
+        preview.layerId,
+        preview.sourceRect,
+        preview.canvas,
+        preview.x,
+        preview.y,
+        preview.baseCanvas,
+        "선택 영역 이동 완료",
+      );
+      return;
+    }
+    if (shapePreviewRef.current && isDrawingRef.current) {
+      const preview = shapePreviewRef.current;
+      const changed = drawSelectedShape(preview);
+      shapePreviewRef.current = null;
+      isDrawingRef.current = false;
+      lastPointRef.current = null;
+      renderComposite();
+      if (changed) commitHistory("도형 그리기 완료");
+      return;
+    }
+    if (!isDrawingRef.current) return;
+    const usedPixelPerfect = finishPixelPerfectStroke();
+    isDrawingRef.current = false;
+    lastPointRef.current = null;
+    commitHistory(usedPixelPerfect ? "픽셀 퍼펙트 그리기 완료" : "그리기 작업 완료");
+  }
+
+  function cancelPointerAction() {
+    if (cancelPixelPerfectStroke()) return;
+    if (movePreviewRef.current) {
+      const sourceRect = movePreviewRef.current.sourceRect;
+      movePreviewRef.current = null;
+      isMovingRef.current = false;
+      moveStartPositionRef.current = null;
+      updateSelection(sourceRect);
+      renderComposite();
+      setNotice("이동을 취소했습니다. 원본과 목적지의 그림은 변경되지 않았습니다.");
+      return;
+    }
+    finishPointerAction();
+  }
+
+  function restoreHistory(index: number) {
+    const snapshot = historyRef.current[index];
+    if (!snapshot) return;
+    const restoredIds = new Set(snapshot.layers.map((item) => item.meta.id));
+    for (const id of Array.from(layerCanvasesRef.current.keys())) if (!restoredIds.has(id)) layerCanvasesRef.current.delete(id);
+    layersRef.current = snapshot.layers.map((item) => ({ ...item.meta }));
+    setLayers(layersRef.current);
+    sizeRef.current = { width: snapshot.width, height: snapshot.height };
+    setCanvasWidth(snapshot.width);
+    setCanvasHeight(snapshot.height);
+    activeLayerRef.current = snapshot.activeLayerId;
+    setActiveLayerId(snapshot.activeLayerId);
+    movePreviewRef.current = null;
+    moveStartPositionRef.current = null;
+    pixelPerfectStrokeRef.current = null;
+    selectionResizePreviewRef.current = null;
+    isMovingRef.current = false;
+    isDrawingRef.current = false;
+    shapePreviewRef.current = null;
+    updateSelection(null);
+    let remaining = snapshot.layers.length;
+    if (remaining === 0) {
+      historyIndexRef.current = index;
+      setHistoryVersion((value) => value + 1);
+      renderComposite();
+      return;
+    }
+    snapshot.layers.forEach(({ meta, png }) => {
+      const layerCanvas = document.createElement("canvas");
+      layerCanvas.width = snapshot.width;
+      layerCanvas.height = snapshot.height;
+      layerCanvasesRef.current.set(meta.id, layerCanvas);
+      const image = new Image();
+      image.onload = () => {
+        layerCanvas.getContext("2d")?.drawImage(image, 0, 0);
+        remaining -= 1;
+        if (remaining === 0) {
+          historyIndexRef.current = index;
+          setHistoryVersion((value) => value + 1);
+          setSaved(false);
+          setNotice("작업 기록을 복원했습니다.");
+          renderComposite();
+        }
+      };
+      image.onerror = () => { remaining -= 1; if (remaining === 0) renderComposite(); };
+      image.src = png;
+    });
+  }
+
+  function undo() { if (canUndo) restoreHistory(historyIndexRef.current - 1); }
+  function redo() { if (canRedo) restoreHistory(historyIndexRef.current + 1); }
+
+  function selectAllCanvas() {
+    const { width, height } = sizeRef.current;
+    updateSelection({ x: 0, y: 0, width, height });
+    setNotice(`캔버스 전체 ${width} × ${height}px를 선택했습니다.`);
+  }
+
+  function deleteSelection() {
+    const selection = selectionRef.current;
+    if (!selection) { setNotice("먼저 선택 도구로 삭제할 영역을 선택해 주세요."); return; }
+    const meta = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
+    if (!meta) { setNotice("삭제할 레이어를 찾을 수 없습니다."); return; }
+    if (meta.locked) { setNotice("잠긴 레이어에서는 선택 영역을 삭제할 수 없습니다."); return; }
+    const context = getLayerCanvas(meta.id).getContext("2d");
+    if (!context) { setNotice("선택 영역을 삭제할 수 없습니다."); return; }
+    context.clearRect(selection.x, selection.y, selection.width, selection.height);
+    renderComposite();
+    commitHistory("선택 영역을 삭제했습니다.");
+  }
+
+  function nudgeSelection(dx: number, dy: number) {
+    const selection = selectionRef.current;
+    if (!selection) return;
+
+    const meta = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
+    if (!meta) {
+      setNotice("이동할 레이어를 찾을 수 없습니다.");
+      return;
+    }
+    if (meta.locked) {
+      setNotice("잠긴 레이어에서는 선택 영역을 이동할 수 없습니다.");
+      return;
+    }
+
+    const { width, height } = sizeRef.current;
+    const nextX = Math.max(0, Math.min(width - selection.width, selection.x + dx));
+    const nextY = Math.max(0, Math.min(height - selection.height, selection.y + dy));
+    if (nextX === selection.x && nextY === selection.y) {
+      setNotice("선택 영역이 캔버스 가장자리에 도달했습니다.");
+      return;
+    }
+
+    const sourceCanvas = getLayerCanvas(meta.id);
+    const baseCanvas = createLayerCanvasCopy(sourceCanvas);
+    const baseContext = baseCanvas?.getContext("2d");
+    const floatingCanvas = document.createElement("canvas");
+    floatingCanvas.width = selection.width;
+    floatingCanvas.height = selection.height;
+    const floatingContext = floatingCanvas.getContext("2d");
+    if (!baseCanvas || !baseContext || !floatingContext) {
+      setNotice("선택 영역을 정밀 이동할 수 없습니다.");
+      return;
+    }
+
+    floatingContext.imageSmoothingEnabled = false;
+    floatingContext.drawImage(sourceCanvas, selection.x, selection.y, selection.width, selection.height, 0, 0, selection.width, selection.height);
+    // 이동 원본을 복제본에서만 제거해 목적지 충돌 여부를 확인합니다.
+    baseContext.clearRect(selection.x, selection.y, selection.width, selection.height);
+
+    const movedX = nextX - selection.x;
+    const movedY = nextY - selection.y;
+    const direction = movedX !== 0 ? (movedX > 0 ? "오른쪽" : "왼쪽") : (movedY > 0 ? "아래" : "위");
+    commitSelectionMove(
+      meta.id,
+      selection,
+      floatingCanvas,
+      nextX,
+      nextY,
+      baseCanvas,
+      `선택 영역을 ${direction}으로 ${Math.abs(movedX || movedY)}px 이동했습니다.`,
+    );
+  }
+
+  function flipSelection(direction: "horizontal" | "vertical") {
+    const selection = selectionRef.current;
+    if (!selection) {
+      setNotice("먼저 선택 도구로 반전할 영역을 선택해 주세요.");
+      return;
+    }
+
+    const meta = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
+    if (!meta) {
+      setNotice("반전할 레이어를 찾을 수 없습니다.");
+      return;
+    }
+    if (meta.locked) {
+      setNotice("잠긴 레이어에서는 선택 영역을 반전할 수 없습니다.");
+      return;
+    }
+
+    const layerCanvas = getLayerCanvas(meta.id);
+    const layerContext = layerCanvas.getContext("2d");
+    if (!layerContext) {
+      setNotice("선택 영역을 반전할 수 없습니다.");
+      return;
+    }
+
+    const flippedCanvas = document.createElement("canvas");
+    flippedCanvas.width = selection.width;
+    flippedCanvas.height = selection.height;
+    const flippedContext = flippedCanvas.getContext("2d");
+    if (!flippedContext) {
+      setNotice("반전용 캔버스를 만들지 못했습니다.");
+      return;
+    }
+
+    flippedContext.imageSmoothingEnabled = false;
+    flippedContext.drawImage(
+      layerCanvas,
+      selection.x,
+      selection.y,
+      selection.width,
+      selection.height,
+      0,
+      0,
+      selection.width,
+      selection.height,
+    );
+
+    layerContext.clearRect(selection.x, selection.y, selection.width, selection.height);
+    layerContext.save();
+    layerContext.imageSmoothingEnabled = false;
+    if (direction === "horizontal") {
+      layerContext.translate(selection.x + selection.width, selection.y);
+      layerContext.scale(-1, 1);
+    } else {
+      layerContext.translate(selection.x, selection.y + selection.height);
+      layerContext.scale(1, -1);
+    }
+    layerContext.drawImage(flippedCanvas, 0, 0);
+    layerContext.restore();
+
+    renderComposite();
+    commitHistory(direction === "horizontal" ? "선택 영역을 좌우 반전했습니다." : "선택 영역을 상하 반전했습니다.");
+  }
+
+  function rotateSelection(direction: "clockwise" | "counterclockwise") {
+    const selection = selectionRef.current;
+    if (!selection) {
+      setNotice("먼저 선택 도구로 회전할 영역을 선택해 주세요.");
+      return;
+    }
+
+    const meta = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
+    if (!meta) {
+      setNotice("회전할 레이어를 찾을 수 없습니다.");
+      return;
+    }
+    if (meta.locked) {
+      setNotice("잠긴 레이어에서는 선택 영역을 회전할 수 없습니다.");
+      return;
+    }
+
+    const layerCanvas = getLayerCanvas(meta.id);
+    const layerContext = layerCanvas.getContext("2d");
+    if (!layerContext) {
+      setNotice("선택 영역을 회전할 수 없습니다.");
+      return;
+    }
+
+    const rotatedCanvas = document.createElement("canvas");
+    rotatedCanvas.width = selection.height;
+    rotatedCanvas.height = selection.width;
+    const rotatedContext = rotatedCanvas.getContext("2d");
+    if (!rotatedContext) {
+      setNotice("회전용 캔버스를 만들지 못했습니다.");
+      return;
+    }
+
+    rotatedContext.imageSmoothingEnabled = false;
+    if (direction === "clockwise") {
+      rotatedContext.translate(rotatedCanvas.width, 0);
+      rotatedContext.rotate(Math.PI / 2);
+    } else {
+      rotatedContext.translate(0, rotatedCanvas.height);
+      rotatedContext.rotate(-Math.PI / 2);
+    }
+    rotatedContext.drawImage(
+      layerCanvas,
+      selection.x,
+      selection.y,
+      selection.width,
+      selection.height,
+      0,
+      0,
+      selection.width,
+      selection.height,
+    );
+
+    const nextX = Math.round(selection.x + (selection.width - rotatedCanvas.width) / 2);
+    const nextY = Math.round(selection.y + (selection.height - rotatedCanvas.height) / 2);
+    layerContext.clearRect(selection.x, selection.y, selection.width, selection.height);
+    layerContext.drawImage(rotatedCanvas, nextX, nextY);
+
+    const { width, height } = sizeRef.current;
+    const clippedX = Math.max(0, nextX);
+    const clippedY = Math.max(0, nextY);
+    const clippedRight = Math.min(width, nextX + rotatedCanvas.width);
+    const clippedBottom = Math.min(height, nextY + rotatedCanvas.height);
+    if (clippedRight > clippedX && clippedBottom > clippedY) {
+      updateSelection({ x: clippedX, y: clippedY, width: clippedRight - clippedX, height: clippedBottom - clippedY });
+    } else {
+      updateSelection(null);
+    }
+
+    renderComposite();
+    commitHistory(direction === "clockwise" ? "선택 영역을 시계 방향으로 90° 회전했습니다." : "선택 영역을 반시계 방향으로 90° 회전했습니다.");
+  }
+
+  function copySelectionToClipboard(cut: boolean) {
+    const selection = selectionRef.current;
+    if (!selection) { setNotice("먼저 선택 도구로 복사할 영역을 선택해 주세요."); return; }
+    const meta = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
+    if (!meta) { setNotice("복사할 레이어를 찾을 수 없습니다."); return; }
+    if (cut && meta.locked) { setNotice("잠긴 레이어에서는 선택 영역을 잘라낼 수 없습니다."); return; }
+    const clipboardCanvas = document.createElement("canvas");
+    clipboardCanvas.width = selection.width;
+    clipboardCanvas.height = selection.height;
+    const clipboardContext = clipboardCanvas.getContext("2d");
+    if (!clipboardContext) { setNotice("선택 영역을 복사할 수 없습니다."); return; }
+    clipboardContext.imageSmoothingEnabled = false;
+    clipboardContext.drawImage(getLayerCanvas(meta.id), selection.x, selection.y, selection.width, selection.height, 0, 0, selection.width, selection.height);
+    layerClipboardRef.current = { canvas: clipboardCanvas, x: selection.x, y: selection.y, opacity: meta.opacity ?? 100 };
+    setHasLayerClipboard(true);
+    if (cut) {
+      getLayerCanvas(meta.id).getContext("2d")?.clearRect(selection.x, selection.y, selection.width, selection.height);
+      renderComposite();
+      commitHistory("선택 영역을 잘라냈습니다. Ctrl+V로 새 레이어에 붙여넣을 수 있습니다.");
+    } else setNotice("선택 영역을 복사했습니다. Ctrl+V로 새 레이어에 붙여넣을 수 있습니다.");
+  }
+
+  function pasteClipboardAsLayer() {
+    const clipboard = layerClipboardRef.current;
+    if (!clipboard) { setNotice("먼저 선택 영역을 복사해 주세요."); return; }
+    const { width, height } = sizeRef.current;
+    const pasteX = clipboard.x;
+    const pasteY = clipboard.y;
+    if (pasteX >= width || pasteY >= height || pasteX + clipboard.canvas.width <= 0 || pasteY + clipboard.canvas.height <= 0) {
+      setNotice("복사한 영역이 현재 캔버스 범위 밖에 있어 붙여넣을 수 없습니다.");
+      return;
+    }
+    const id = nextLayerIdRef.current++;
+    const pastedCanvas = document.createElement("canvas");
+    pastedCanvas.width = width;
+    pastedCanvas.height = height;
+    const context = pastedCanvas.getContext("2d");
+    if (!context) { setNotice("붙여넣을 레이어를 만들지 못했습니다."); return; }
+    context.imageSmoothingEnabled = false;
+    context.drawImage(clipboard.canvas, pasteX, pasteY);
+    layerCanvasesRef.current.set(id, pastedCanvas);
+    updateLayers([...layersRef.current, { id, name: `붙여넣은 영역 ${id}`, visible: true, locked: false, alphaLocked: false, opacity: clipboard.opacity }]);
+    activeLayerRef.current = id;
+    setActiveLayerId(id);
+    updateSelection({ x: pasteX, y: pasteY, width: Math.min(clipboard.canvas.width, width - pasteX), height: Math.min(clipboard.canvas.height, height - pasteY) });
+    commitHistory("선택 영역을 새 레이어에 붙여넣었습니다.");
+  }
+
+  useEffect(() => {
+    function handleKeyDown(event: KeyboardEvent) {
+      const target = event.target;
+      if (target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
+      const commandPressed = event.ctrlKey || event.metaKey;
+      if (commandPressed && !event.altKey) {
+        if ((event.code === "Digit0" || event.code === "Numpad0") && !event.shiftKey) { event.preventDefault(); fitCanvasToView(); return; }
+        if ((event.code === "Digit1" || event.code === "Numpad1") && !event.shiftKey) { event.preventDefault(); setCanvasToActualSize(); return; }
+        if (event.code === "KeyA" && !event.shiftKey) { event.preventDefault(); selectAllCanvas(); return; }
+        if (event.code === "KeyZ" && !event.shiftKey) { event.preventDefault(); if (canUndo) restoreHistory(historyRef.current.length > 0 ? historyIndexRef.current - 1 : -1); return; }
+        if ((event.code === "KeyY" && !event.shiftKey) || (event.code === "KeyZ" && event.shiftKey)) { event.preventDefault(); if (canRedo) restoreHistory(historyIndexRef.current + 1); return; }
+        if (event.code === "KeyC" && selectionRef.current) { event.preventDefault(); copySelectionToClipboard(false); return; }
+        if (event.code === "KeyX" && selectionRef.current) { event.preventDefault(); copySelectionToClipboard(true); return; }
+        if (event.code === "KeyV" && layerClipboardRef.current) { event.preventDefault(); pasteClipboardAsLayer(); return; }
+        return;
+      }
+      if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (event.code === "Delete" || event.code === "Backspace") {
+        if (selectionRef.current) { event.preventDefault(); deleteSelection(); }
+        return;
+      }
+      if (
+        selectionRef.current
+        && ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(event.code)
+        && !event.ctrlKey && !event.metaKey && !event.altKey
+      ) {
+        event.preventDefault();
+        const step = event.shiftKey ? 10 : 1;
+        const offsets: Record<string, Point> = {
+          ArrowUp: { x: 0, y: -step },
+          ArrowDown: { x: 0, y: step },
+          ArrowLeft: { x: -step, y: 0 },
+          ArrowRight: { x: step, y: 0 },
+        };
+        const offset = offsets[event.code];
+        if (offset) nudgeSelection(offset.x, offset.y);
+        return;
+      }
+      const shortcuts: Record<string, Tool> = {
+        KeyV: "select", KeyM: "move", KeyB: "pencil", KeyE: "eraser", KeyG: "fill",
+        KeyI: "eyedropper", KeyL: "line", KeyR: "rectangle", KeyO: "ellipse",
+      };
+      const nextTool = shortcuts[event.code];
+      if (nextTool) {
+        event.preventDefault();
+        setTool(nextTool);
+        setNotice(`${toolItems.find(([id]) => id === nextTool)?.[1] ?? nextTool} 도구로 전환했습니다.`);
+        return;
+      }
+      if (event.code === "BracketLeft") { event.preventDefault(); setBrushSize((value) => Math.max(1, value - 1)); return; }
+      if (event.code === "BracketRight") { event.preventDefault(); setBrushSize((value) => Math.min(MAX_BRUSH_SIZE, value + 1)); return; }
+      if (event.code === "Escape" && pixelPerfectStrokeRef.current) {
+        event.preventDefault();
+        cancelPixelPerfectStroke();
+        return;
+      }
+      if (event.code === "Escape" && movePreviewRef.current) {
+        event.preventDefault();
+        const sourceRect = movePreviewRef.current.sourceRect;
+        movePreviewRef.current = null;
+        isMovingRef.current = false;
+        moveStartPositionRef.current = null;
+        updateSelection(sourceRect);
+        renderComposite();
+        setNotice("이동을 취소했습니다. 원본과 목적지의 그림은 변경되지 않았습니다.");
+        return;
+      }
+      if (event.code === "Escape" && selectionRef.current) { event.preventDefault(); updateSelection(null); setNotice("선택 영역을 해제했습니다."); }
+    }
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [canUndo, canRedo]);
+
+  function addLayer() {
+    const id = nextLayerIdRef.current++;
+    getLayerCanvas(id);
+    updateLayers([...layersRef.current, { id, name: `레이어 ${id}`, visible: true, locked: false, alphaLocked: false, opacity: 100 }]);
+    activeLayerRef.current = id;
+    setActiveLayerId(id);
+    commitHistory("새 레이어를 추가했습니다.");
+  }
+
+  function deleteLayer(id: number) {
+    if (layersRef.current.length <= 1) { setNotice("마지막 레이어는 삭제할 수 없습니다."); return; }
+    const next = layersRef.current.filter((layer) => layer.id !== id);
+    layerCanvasesRef.current.delete(id);
+    updateLayers(next);
+    if (activeLayerRef.current === id) { activeLayerRef.current = next[next.length - 1].id; setActiveLayerId(activeLayerRef.current); }
+    commitHistory("레이어를 삭제했습니다.");
+  }
+
+  function duplicateLayer(id: number) {
+    const source = layersRef.current.find((layer) => layer.id === id);
+    if (!source) return;
+    const newId = nextLayerIdRef.current++;
+    const sourceCanvas = getLayerCanvas(id);
+    const newCanvas = document.createElement("canvas");
+    newCanvas.width = sizeRef.current.width;
+    newCanvas.height = sizeRef.current.height;
+    newCanvas.getContext("2d")?.drawImage(sourceCanvas, 0, 0);
+    layerCanvasesRef.current.set(newId, newCanvas);
+    updateLayers([...layersRef.current, { ...source, id: newId, name: `${source.name} 복사본`, locked: false }]);
+    activeLayerRef.current = newId;
+    setActiveLayerId(newId);
+    commitHistory("레이어를 복제했습니다.");
+  }
+
+  function moveLayer(id: number, direction: "up" | "down") {
+    const currentIndex = layersRef.current.findIndex((layer) => layer.id === id);
+    if (currentIndex < 0) return;
+    const targetIndex = direction === "up" ? currentIndex + 1 : currentIndex - 1;
+    if (targetIndex < 0 || targetIndex >= layersRef.current.length) return;
+    const next = [...layersRef.current];
+    [next[currentIndex], next[targetIndex]] = [next[targetIndex], next[currentIndex]];
+    updateLayers(next);
+    commitHistory(direction === "up" ? "레이어를 위로 이동했습니다." : "레이어를 아래로 이동했습니다.");
+  }
+
+  function mergeLayerDown(id: number) {
+    const upperIndex = layersRef.current.findIndex((layer) => layer.id === id);
+    if (upperIndex <= 0) { setNotice("아래에 병합할 레이어가 없습니다."); return; }
+    const upper = layersRef.current[upperIndex];
+    const lower = layersRef.current[upperIndex - 1];
+    if (!upper.visible || !lower.visible) { setNotice("병합하기 전에 두 레이어의 표시 상태를 모두 켜 주세요."); return; }
+    if (upper.locked || lower.locked) { setNotice("잠긴 레이어는 병합할 수 없습니다. 두 레이어의 잠금을 해제해 주세요."); return; }
+
+    // 각 레이어의 불투명도를 투명 캔버스에 먼저 합성해야 병합 후에도 보이는 결과가 유지됩니다.
+    const mergedCanvas = document.createElement("canvas");
+    mergedCanvas.width = sizeRef.current.width;
+    mergedCanvas.height = sizeRef.current.height;
+    const mergedContext = mergedCanvas.getContext("2d");
+    if (!mergedContext) { setNotice("레이어를 병합할 캔버스를 만들지 못했습니다."); return; }
+    mergedContext.imageSmoothingEnabled = false;
+    mergedContext.globalAlpha = Math.max(0, Math.min(100, lower.opacity ?? 100)) / 100;
+    mergedContext.drawImage(getLayerCanvas(lower.id), 0, 0);
+    mergedContext.globalAlpha = Math.max(0, Math.min(100, upper.opacity ?? 100)) / 100;
+    mergedContext.drawImage(getLayerCanvas(upper.id), 0, 0);
+
+    const lowerCanvas = getLayerCanvas(lower.id);
+    const lowerContext = lowerCanvas.getContext("2d");
+    if (!lowerContext) { setNotice("아래 레이어에 병합 결과를 적용하지 못했습니다."); return; }
+    lowerContext.clearRect(0, 0, sizeRef.current.width, sizeRef.current.height);
+    lowerContext.drawImage(mergedCanvas, 0, 0);
+    const nextLayers = layersRef.current
+      .filter((layer) => layer.id !== upper.id)
+      .map((layer) => layer.id === lower.id ? { ...layer, opacity: 100 } : layer);
+    updateLayers(nextLayers);
+    layerCanvasesRef.current.delete(upper.id);
+    activeLayerRef.current = lower.id;
+    setActiveLayerId(lower.id);
+    commitHistory(`'${upper.name}' 레이어를 '${lower.name}' 레이어에 병합했습니다.`);
+  }
+
+  function toggleLayerVisibility(id: number) {
+    updateLayers(layersRef.current.map((layer) => layer.id === id ? { ...layer, visible: !layer.visible } : layer));
+    commitHistory("레이어 표시 상태를 변경했습니다.");
+  }
+
+  function toggleLayerLock(id: number) {
+    updateLayers(layersRef.current.map((layer) => layer.id === id ? { ...layer, locked: !layer.locked } : layer));
+    commitHistory("레이어 잠금 상태를 변경했습니다.");
+  }
+
+  function toggleLayerAlphaLock(id: number) {
+    const current = layersRef.current.find((layer) => layer.id === id);
+    if (!current) return;
+    const nextAlphaLocked = !current.alphaLocked;
+    updateLayers(layersRef.current.map((layer) => layer.id === id ? { ...layer, alphaLocked: nextAlphaLocked } : layer));
+    commitHistory(nextAlphaLocked ? `'${current.name}' 레이어의 투명 픽셀 잠금을 켰습니다.` : `'${current.name}' 레이어의 투명 픽셀 잠금을 해제했습니다.`);
+  }
+
+  function setLayerOpacity(id: number, opacityValue: number) {
+    const opacity = Math.max(0, Math.min(100, Math.round(opacityValue)));
+    const current = layersRef.current.find((layer) => layer.id === id);
+    if (!current || (current.opacity ?? 100) === opacity) return;
+    layerOpacityChangePendingRef.current = true;
+    updateLayers(layersRef.current.map((layer) => layer.id === id ? { ...layer, opacity } : layer));
+    setSaved(false);
+  }
+
+  function commitLayerOpacityChange() {
+    if (!layerOpacityChangePendingRef.current) return;
+    layerOpacityChangePendingRef.current = false;
+    const current = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
+    commitHistory(current ? `'${current.name}' 레이어 불투명도를 ${current.opacity}%로 변경했습니다.` : "레이어 불투명도를 변경했습니다.");
+  }
+
+  function startRenameLayer(id: number) {
+    const current = layersRef.current.find((layer) => layer.id === id);
+    if (!current) return;
+    setEditingLayerId(id);
+    setEditingLayerName(current.name);
+  }
+
+  function commitLayerRename(id: number) {
+    const name = editingLayerName.trim();
+    if (!name) { setNotice("레이어 이름은 비워 둘 수 없습니다."); return; }
+    const current = layersRef.current.find((layer) => layer.id === id);
+    if (!current) { setEditingLayerId(null); return; }
+    if (current.name !== name) {
+      updateLayers(layersRef.current.map((layer) => layer.id === id ? { ...layer, name } : layer));
+      commitHistory("레이어 이름을 변경했습니다.");
+    }
+    setEditingLayerId(null);
+  }
+
+  function cancelLayerRename() { setEditingLayerId(null); setEditingLayerName(""); }
+
+  function choosePaletteColor(nextColor: string) {
+    const normalized = nextColor.toUpperCase();
+    setColor(normalized);
+    setSelectedPaletteColor(normalized);
+    setNotice(`${normalized} 색상을 선택했습니다.`);
+  }
+
+  function addCurrentColorToPalette() {
+    const normalized = color.toUpperCase();
+    if (paletteColors.some((item) => item.toUpperCase() === normalized)) { setSelectedPaletteColor(normalized); setNotice("이미 팔레트에 등록된 색상입니다."); return; }
+    if (paletteColors.length >= MAX_PALETTE_COLORS) { setNotice(`팔레트에는 최대 ${MAX_PALETTE_COLORS}개 색상까지 등록할 수 있습니다.`); return; }
+    setPaletteColors((current) => [...current, normalized]);
+    setSelectedPaletteColor(normalized);
+    setNotice(`${normalized} 색상을 팔레트에 추가했습니다.`);
+  }
+
+  function removeSelectedPaletteColor() {
+    if (!selectedPaletteColor) { setNotice("삭제할 팔레트 색상을 먼저 선택해 주세요."); return; }
+    setPaletteColors((current) => current.filter((item) => item.toUpperCase() !== selectedPaletteColor.toUpperCase()));
+    setSelectedPaletteColor(null);
+    setNotice(`${selectedPaletteColor.toUpperCase()} 색상을 팔레트에서 삭제했습니다.`);
+  }
+
+  function savePalette() {
+    try { window.localStorage.setItem(PALETTE_STORAGE_KEY, JSON.stringify(paletteColors)); setNotice(`팔레트 ${paletteColors.length}개 색상을 이 컴퓨터에 저장했습니다.`); }
+    catch (error) { console.error("Could not save the MGUI color palette:", error); setNotice("팔레트를 저장하지 못했습니다. 앱 저장 공간을 확인해 주세요."); }
+  }
+
+  function loadPalette() {
+    try {
+      const storedPalette = parseStoredPalette(window.localStorage.getItem(PALETTE_STORAGE_KEY));
+      if (!storedPalette) { setNotice("저장된 팔레트가 없습니다. 먼저 팔레트 저장을 눌러 주세요."); return; }
+      setPaletteColors(storedPalette);
+      setSelectedPaletteColor(null);
+      setNotice(`저장된 팔레트 ${storedPalette.length}개 색상을 불러왔습니다.`);
+    } catch (error) { console.error("Could not load the MGUI color palette:", error); setNotice("저장된 팔레트를 불러오지 못했습니다."); }
+  }
+
+  function replaceActiveLayerColor() {
+    const meta = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
+    if (!meta || meta.locked) { setNotice("잠긴 레이어의 색상은 교체할 수 없습니다."); return; }
+    const sourceColor = hexToRgb(replaceSourceColor);
+    const destinationColor = hexToRgb(color);
+    if (sourceColor.every((value, index) => value === destinationColor[index])) { setNotice("교체할 색상과 현재 전경색이 같습니다."); return; }
+    const tolerance = Math.max(0, Math.min(255, Math.round(replaceTolerance)));
+    const context = getLayerCanvas(meta.id).getContext("2d", { willReadFrequently: true });
+    if (!context) { setNotice("레이어의 픽셀 데이터를 읽을 수 없습니다."); return; }
+    const { width, height } = sizeRef.current;
+    const image = context.getImageData(0, 0, width, height);
+    const data = image.data;
+    let replacedCount = 0;
+    for (let index = 0; index < data.length; index += 4) {
+      const matchesColor = data[index + 3] > 0
+        && Math.abs(data[index] - sourceColor[0]) <= tolerance
+        && Math.abs(data[index + 1] - sourceColor[1]) <= tolerance
+        && Math.abs(data[index + 2] - sourceColor[2]) <= tolerance;
+      if (matchesColor) {
+        data[index] = destinationColor[0];
+        data[index + 1] = destinationColor[1];
+        data[index + 2] = destinationColor[2];
+        replacedCount += 1;
+      }
+    }
+    if (replacedCount === 0) {
+      setNotice(`${replaceSourceColor.toUpperCase()} 색상(허용 오차 ${tolerance})을 현재 레이어에서 찾지 못했습니다.`);
+      return;
+    }
+    context.putImageData(image, 0, 0);
+    renderComposite();
+    commitHistory(`${replacedCount.toLocaleString()}개 픽셀의 색상을 허용 오차 ${tolerance}로 교체했습니다.`);
+  }
+
+  function clearActiveLayer() {
+    const meta = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
+    if (!meta || meta.locked) { setNotice("잠긴 레이어는 지울 수 없습니다."); return; }
+    getLayerCanvas(meta.id).getContext("2d")?.clearRect(0, 0, sizeRef.current.width, sizeRef.current.height);
+    renderComposite();
+    commitHistory("현재 레이어를 비웠습니다.");
+  }
+
+  function downloadPng() {
+    const { width, height } = sizeRef.current;
+    const output = document.createElement("canvas");
+    output.width = width;
+    output.height = height;
+    const context = output.getContext("2d");
+    if (!context) return;
+    context.imageSmoothingEnabled = false;
+    for (const layer of layersRef.current) {
+      if (!layer.visible) continue;
+      context.save();
+      context.globalAlpha = Math.max(0, Math.min(100, layer.opacity ?? 100)) / 100;
+      context.drawImage(getLayerCanvas(layer.id), 0, 0);
+      context.restore();
+    }
+    const link = document.createElement("a");
+    // 가져온 텍스처는 화면 한글 이름이 아닌 원본 영어 파일명으로 PNG를 저장한다.
+    const originalFileName = selectedTexturePath?.replace(/\\/g, "/").split("/").pop();
+    const safeName = originalFileName || selected.replace(/[\\/:*?"<>|]/g, "-");
+    link.download = safeName.toLowerCase().endsWith(".png") ? safeName : `${safeName || "mgui-texture"}.png`;
+    link.href = output.toDataURL("image/png");
+    link.click();
+    setSaved(true);
+    setNotice(`보이는 레이어를 ${safeName} 이름으로 PNG 저장했습니다. 원본 텍스처 경로는 프로젝트 정보에 유지됩니다.`);
+  }
+
+  function downloadSelectionPng() {
+    const selection = selectionRef.current;
+    if (!selection) {
+      setNotice("먼저 PNG로 저장할 영역을 선택해 주세요.");
+      return;
+    }
+    if (movePreviewRef.current || selectionResizePreviewRef.current) {
+      setNotice("이동 또는 크기 조절을 확정하거나 취소한 뒤 PNG로 저장해 주세요.");
+      return;
+    }
+
+    const { width: canvasWidth, height: canvasHeight } = sizeRef.current;
+    const left = Math.max(0, Math.floor(selection.x));
+    const top = Math.max(0, Math.floor(selection.y));
+    const right = Math.min(canvasWidth, Math.ceil(selection.x + selection.width));
+    const bottom = Math.min(canvasHeight, Math.ceil(selection.y + selection.height));
+    const outputWidth = right - left;
+    const outputHeight = bottom - top;
+
+    if (outputWidth <= 0 || outputHeight <= 0) {
+      setNotice("선택 영역의 크기가 올바르지 않아 PNG로 저장할 수 없습니다.");
+      return;
+    }
+
+    const output = document.createElement("canvas");
+    output.width = outputWidth;
+    output.height = outputHeight;
+    const context = output.getContext("2d");
+    if (!context) {
+      setNotice("선택 영역 PNG를 만들 캔버스를 생성하지 못했습니다.");
+      return;
+    }
+
+    context.imageSmoothingEnabled = false;
+    context.clearRect(0, 0, outputWidth, outputHeight);
+    for (const layer of layersRef.current) {
+      if (!layer.visible) continue;
+      const sourceCanvas = layerCanvasesRef.current.get(layer.id);
+      if (!sourceCanvas) continue;
+      context.save();
+      context.globalAlpha = Math.max(0, Math.min(100, layer.opacity ?? 100)) / 100;
+      context.drawImage(
+        sourceCanvas,
+        left, top, outputWidth, outputHeight,
+        0, 0, outputWidth, outputHeight,
+      );
+      context.restore();
+    }
+
+    try {
+      const link = document.createElement("a");
+      link.download = `mgui-selection-${outputWidth}x${outputHeight}.png`;
+      link.href = output.toDataURL("image/png");
+      link.click();
+      setNotice(`보이는 레이어를 합성한 ${outputWidth} × ${outputHeight}px 선택 영역을 PNG로 저장했습니다.`);
+    } catch (error) {
+      console.error("Selection PNG export failed:", error);
+      setNotice("선택 영역 PNG 저장에 실패했습니다.");
+    }
+  }
+
+  function readPngAsImage(file: File): Promise<HTMLImageElement> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("파일을 읽지 못했습니다."));
+      reader.onload = () => {
+        if (typeof reader.result !== "string") { reject(new Error("파일 데이터를 읽을 수 없습니다.")); return; }
+        const image = new Image();
+        image.onload = () => resolve(image);
+        image.onerror = () => reject(new Error("PNG 이미지 데이터를 디코딩하지 못했습니다."));
+        image.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function loadPngFile(file: File | undefined) {
+    if (!file) return;
+    const hasPngExtension = file.name.toLowerCase().endsWith(".png");
+    if (file.type !== "image/png" && !hasPngExtension) { setNotice("PNG 파일만 불러올 수 있습니다. 파일 확장자가 .png인지 확인해 주세요."); return; }
+    if (file.size === 0) { setNotice("선택한 파일이 비어 있습니다."); return; }
+    const meta = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
+    if (!meta || meta.locked) { setNotice("선택한 레이어가 잠겨 있어 이미지를 넣을 수 없습니다."); return; }
+    if (meta.alphaLocked) { setNotice("투명 픽셀 잠금이 켜져 있습니다. PNG를 불러오려면 먼저 투명 픽셀 잠금을 해제해 주세요."); return; }
+    setNotice(`${file.name} 불러오는 중...`);
+    let bitmap: ImageBitmap | null = null;
+    let fallbackImage: HTMLImageElement | null = null;
+    try {
+      if (typeof createImageBitmap === "function") {
+        try { bitmap = await createImageBitmap(file); }
+        catch (bitmapError) { console.warn("ImageBitmap decode failed; trying FileReader fallback:", bitmapError); }
+      }
+      if (!bitmap) fallbackImage = await readPngAsImage(file);
+      const width = bitmap?.width ?? fallbackImage?.naturalWidth ?? 0;
+      const height = bitmap?.height ?? fallbackImage?.naturalHeight ?? 0;
+      if (!width || !height) throw new Error("이미지의 가로 또는 세로 크기를 확인할 수 없습니다.");
+      if (width > MAX_CANVAS_SIDE || height > MAX_CANVAS_SIDE) { setNotice(`이미지가 너무 큽니다. 최대 ${MAX_CANVAS_SIDE} × ${MAX_CANVAS_SIDE}px까지 지원합니다.`); return; }
+      resizeAllLayers(width, height);
+      applyZoom(calculateRecommendedZoom(width, height));
+      setSelectedTexturePath(null);
+      const layerCanvas = getLayerCanvas(meta.id, width, height);
+      const context = layerCanvas.getContext("2d");
+      if (!context) throw new Error("이미지를 그릴 캔버스를 만들지 못했습니다.");
+      context.clearRect(0, 0, width, height);
+      context.imageSmoothingEnabled = false;
+      const source: CanvasImageSource = bitmap ?? fallbackImage!;
+      context.drawImage(source, 0, 0, width, height);
+      renderComposite();
+      commitHistory(`${file.name} 불러오기 완료`);
+      setNotice(`${file.name} · ${width} × ${height}px 불러오기 완료. 원본 크기를 유지하고 크기에 맞는 기본 배율을 적용했습니다.`);
+    } catch (error) {
+      console.error("PNG import failed:", error);
+      const detail = error instanceof Error ? error.message : String(error);
+      setNotice(`PNG를 불러오지 못했습니다: ${detail}`);
+    } finally { bitmap?.close(); }
+  }
+
+  function importPng(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.currentTarget.files?.[0];
+    event.currentTarget.value = "";
+    void loadPngFile(file);
+  }
+
+  async function loadTextureArchive(file: File | undefined, sourcePath = "") {
+    if (!file) return;
+    const lowerName = file.name.toLowerCase();
+    const isJar = lowerName.endsWith(".jar");
+    const isZip = lowerName.endsWith(".zip");
+    if (!isJar && !isZip) { setNotice("Minecraft 버전 .jar 또는 리소스팩 .zip 파일을 선택해 주세요."); return; }
+    if (file.size <= 0) { setNotice("선택한 압축 파일이 비어 있습니다."); return; }
+    if (file.size > MAX_ARCHIVE_FILE_SIZE) { setNotice("압축 파일이 너무 큽니다. 최대 512MB까지 불러올 수 있습니다."); return; }
+
+    setIsImportingArchive(true);
+    setNotice(`${file.name} 내부의 GUI 텍스처를 검색하고 있습니다...`);
+    try {
+      const buffer = await file.arrayBuffer();
+      const entries = readZipDirectory(buffer);
+      const normalizedNames = entries.map((entry) => entry.name.replace(/\\/g, "/"));
+      const hasResourcePackMetadata = normalizedNames.some((path) => /(?:^|\/)pack\.mcmeta$/i.test(path));
+      const hasAssetsFolder = normalizedNames.some((path) => /(?:^|\/)assets\//i.test(path));
+      if (isZip && !hasResourcePackMetadata && !hasAssetsFolder) throw new Error("리소스팩 ZIP 구조가 아닙니다. pack.mcmeta 또는 assets 폴더가 있는 ZIP을 선택해 주세요.");
+      const candidates = entries.filter((entry) => isUiTexturePath(entry.name, isJar));
+      if (candidates.length === 0) throw new Error(isJar
+        ? "JAR 안에서 Minecraft GUI 텍스처를 찾지 못했습니다. 실제 버전 client JAR 파일인지 확인해 주세요."
+        : "ZIP 안에서 GUI 텍스처를 찾지 못했습니다. assets/<namespace>/textures/gui 폴더가 있는 리소스팩인지 확인해 주세요.");
+
+      const imported: ImportedTexture[] = [];
+      const categoryCounters = new Map<string, number>();
+      let totalBytes = 0;
+      let skipped = 0;
+      const limitedCandidates = candidates.slice(0, MAX_ARCHIVE_TEXTURES);
+      for (let index = 0; index < limitedCandidates.length; index += 1) {
+        const entry = limitedCandidates[index];
+        if (entry.uncompressedSize > MAX_ARCHIVE_ENTRY_BYTES) { skipped += 1; continue; }
+        if (totalBytes + entry.uncompressedSize > MAX_ARCHIVE_TEXTURE_BYTES) { skipped += limitedCandidates.length - index; break; }
+        try {
+          const bytes = await extractZipEntry(buffer, entry);
+          const imageBuffer = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+          const blob = new Blob([imageBuffer], { type: "image/png" });
+          const pathParts = entry.name.replace(/\\/g, "/").split("/");
+          const name = pathParts[pathParts.length - 1] || entry.name;
+          let width = 0;
+          let height = 0;
+          if (typeof createImageBitmap === "function") {
+            const bitmap = await createImageBitmap(blob);
+            width = bitmap.width;
+            height = bitmap.height;
+            bitmap.close();
+          } else {
+            const fallbackImage = await readPngAsImage(new File([blob], name, { type: "image/png" }));
+            width = fallbackImage.naturalWidth;
+            height = fallbackImage.naturalHeight;
+          }
+          if (!width || !height || width > MAX_CANVAS_SIDE || height > MAX_CANVAS_SIDE) { skipped += 1; continue; }
+          const category = classifyUiTexture(entry.name);
+          const categoryIndex = (categoryCounters.get(category) ?? 0) + 1;
+          categoryCounters.set(category, categoryIndex);
+          const displayName = getTextureDisplayName(entry.name, category, categoryIndex);
+          imported.push({
+            id: entry.name,
+            name,
+            path: entry.name,
+            category,
+            displayName,
+            searchText: createTextureSearchText(entry.name, name, category, displayName),
+            width,
+            height,
+            dataUrl: await blobToDataUrl(blob),
+          });
+          totalBytes += entry.uncompressedSize;
+        } catch (entryError) {
+          console.warn(`GUI texture import skipped: ${entry.name}`, entryError);
+          skipped += 1;
+        }
+        if ((index + 1) % 12 === 0) {
+          setNotice(`${file.name} 텍스처 분석 중... ${index + 1}/${limitedCandidates.length}`);
+          await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+        }
+      }
+      if (imported.length === 0) throw new Error("편집 가능한 PNG GUI 텍스처를 찾지 못했습니다. 지원 형식은 일반 PNG 이미지입니다.");
+      setImportedTextures(imported);
+      setImportedArchiveName(file.name);
+      setImportedArchiveKind(isJar ? "JAR" : "ZIP");
+      setImportedArchiveSourcePath(sourcePath || file.name);
+      setTextureCategoryFilter("전체");
+      setTextureSearch("");
+      setSelectedTexturePath(null);
+      setActiveTab(mode === "vanilla" ? "탐색기" : "에셋");
+      const limitNotice = candidates.length > MAX_ARCHIVE_TEXTURES ? ` (안전 제한으로 앞의 ${MAX_ARCHIVE_TEXTURES}개 항목만 검사)` : "";
+      const skippedNotice = skipped > 0 ? ` · ${skipped}개 항목 제외` : "";
+      setNotice(`${file.name}에서 GUI 텍스처 ${imported.length}개를 불러왔습니다.${skippedNotice}${limitNotice}`);
+    } catch (error) {
+      console.error("Minecraft archive import failed:", error);
+      const detail = error instanceof Error ? error.message : String(error);
+      setNotice(`압축 파일을 불러오지 못했습니다: ${detail}`);
+    } finally { setIsImportingArchive(false); }
+  }
+
+  async function chooseTextureArchive(kind: ArchiveKind) {
+    if (isImportingArchive) return;
+    const archiveApi = (window as Window & { api?: RendererArchiveApi }).api;
+    if (!archiveApi || typeof archiveApi.selectMinecraftArchive !== "function") {
+      setNotice("파일 선택 API와 연결되지 않았습니다. main/index.ts와 preload/index.ts를 교체한 뒤 앱을 다시 실행해 주세요.");
+      return;
+    }
+    setIsImportingArchive(true);
+    setNotice(kind === "jar"
+      ? "마인크래프트 versions 폴더에서 버전 JAR 파일을 선택해 주세요..."
+      : "마인크래프트 resourcepacks 폴더에서 리소스팩 ZIP 파일을 선택해 주세요...");
+    try {
+      const selection = await archiveApi.selectMinecraftArchive(kind);
+      if (!selection) { setNotice("파일 선택을 취소했습니다."); return; }
+      const incoming = new Uint8Array(selection.data);
+      const archiveBuffer = new ArrayBuffer(incoming.byteLength);
+      new Uint8Array(archiveBuffer).set(incoming);
+      const mimeType = kind === "jar" ? "application/java-archive" : "application/zip";
+      const file = new File([archiveBuffer], selection.name, { type: mimeType });
+      await loadTextureArchive(file, selection.path);
+    } catch (error) {
+      console.error("Minecraft archive picker failed:", error);
+      const detail = error instanceof Error ? error.message : String(error);
+      setNotice(`파일을 선택하거나 읽지 못했습니다: ${detail}`);
+    } finally { setIsImportingArchive(false); }
+  }
+
+  async function loadImportedTexture(texture: ImportedTexture) {
+    const meta = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
+    if (!meta || meta.locked) { setNotice("선택한 레이어가 잠겨 있어 텍스처를 불러올 수 없습니다."); return; }
+    if (meta.alphaLocked) { setNotice("투명 픽셀 잠금이 켜져 있습니다. GUI 텍스처를 불러오려면 먼저 투명 픽셀 잠금을 해제해 주세요."); return; }
+    setNotice(`${texture.displayName} 불러오는 중...`);
+    try {
+      const image = new Image();
+      await new Promise<void>((resolve, reject) => {
+        image.onload = () => resolve();
+        image.onerror = () => reject(new Error("GUI 텍스처 이미지를 열지 못했습니다."));
+        image.src = texture.dataUrl;
+      });
+      if (image.naturalWidth > MAX_CANVAS_SIDE || image.naturalHeight > MAX_CANVAS_SIDE) throw new Error(`캔버스 최대 크기(${MAX_CANVAS_SIDE}px)를 초과합니다.`);
+      resizeAllLayers(image.naturalWidth, image.naturalHeight);
+      applyZoom(calculateRecommendedZoom(image.naturalWidth, image.naturalHeight));
+      const layerCanvas = getLayerCanvas(meta.id, image.naturalWidth, image.naturalHeight);
+      const context = layerCanvas.getContext("2d");
+      if (!context) throw new Error("이미지를 그릴 캔버스를 만들지 못했습니다.");
+      context.clearRect(0, 0, image.naturalWidth, image.naturalHeight);
+      context.imageSmoothingEnabled = false;
+      context.drawImage(image, 0, 0);
+      setSelected(texture.displayName);
+      setSelectedTexturePath(texture.path);
+      setShowVanillaLibrary(false);
+      setActiveTab("탐색기");
+      renderComposite();
+      commitHistory(`${texture.displayName} 불러오기 완료`);
+      setNotice(`${texture.displayName} · ${image.naturalWidth} × ${image.naturalHeight}px 불러오기 완료. 원본 크기를 유지하고 크기에 맞는 기본 배율을 적용했습니다.`);
+    } catch (error) {
+      console.error("Imported GUI texture load failed:", error);
+      const detail = error instanceof Error ? error.message : String(error);
+      setNotice(`GUI 텍스처를 불러오지 못했습니다: ${detail}`);
+    }
+  }
+
+  function returnToVanillaPreview() {
+    const sourcePath = selectedTexturePath;
+    const displayCanvas = canvasRef.current;
+    if (sourcePath && displayCanvas) {
+      try {
+        const updatedDataUrl = displayCanvas.toDataURL("image/png");
+        setImportedTextures((current) => current.map((texture) => texture.path === sourcePath
+          ? { ...texture, dataUrl: updatedDataUrl, width: displayCanvas.width, height: displayCanvas.height }
+          : texture));
+      } catch (error) {
+        console.error("Could not refresh the vanilla GUI preview texture:", error);
+        setNotice("미리보기 이미지를 갱신하지 못했습니다. PNG로 저장한 뒤 다시 불러와 주세요.");
+        return;
+      }
+    }
+    setShowVanillaLibrary(true);
+    setActiveTab("탐색기");
+    setNotice("수정한 텍스처를 GUI 미리보기에 반영했습니다.");
+  }
+
+  function changeMode(next: Mode) {
+    if (vanillaWorkbenchActiveRef.current) leaveVanillaWorkbench(false);
+    setMode(next);
+    setShowVanillaLibrary(false);
+    setSelected(next === "vanilla" ? "인벤토리" : "메인 메뉴");
+    if (next === "vanilla") setSelectedVanillaPage("인벤토리");
+  }
+
+  const importedCategories = Array.from(new Set(importedTextures.map((texture) => texture.category))).sort((a, b) => a.localeCompare(b, "ko"));
+  const normalizedTextureSearch = textureSearch.trim().toLocaleLowerCase();
+  const visibleImportedTextures = importedTextures.filter((texture) => {
+    const categoryMatches = textureCategoryFilter === "전체" || texture.category === textureCategoryFilter;
+    const searchMatches = !normalizedTextureSearch || texture.searchText.includes(normalizedTextureSearch);
+    return categoryMatches && searchMatches;
+  });
+
+  // 바닐라 라이브러리에는 minecraft 네임스페이스의 텍스처만 표시합니다.
+  // 리소스팩 ZIP에 포함된 다른 네임스페이스 텍스처는 기존 에셋 탭에서 계속 확인할 수 있습니다.
+  const vanillaLibraryTextures = importedTextures.filter((texture) => isUiTexturePath(texture.path, true));
+  const vanillaPageCounts = vanillaItems.map((page) => ({
+    page,
+    count: vanillaLibraryTextures.filter((texture) => matchesVanillaPage(texture, page)).length,
+  }));
+  // Minecraft 1.20.2+ HUD sprites are individual files. Older versions are detected as atlases but are not mapped as individual click targets yet.
+  const hudAtlas = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/icons.png", "/gui/icons.png");
+  const hudTextures = {
+    hotbar: findTextureBySuffix(vanillaLibraryTextures, "/sprites/hud/hotbar.png"),
+    hotbarSelection: findTextureBySuffix(vanillaLibraryTextures, "/sprites/hud/hotbar_selection.png"),
+    offhandLeft: findTextureBySuffix(vanillaLibraryTextures, "/sprites/hud/hotbar_offhand_left.png"),
+    offhandRight: findTextureBySuffix(vanillaLibraryTextures, "/sprites/hud/hotbar_offhand_right.png"),
+    heartContainer: findTextureBySuffix(vanillaLibraryTextures, "/sprites/hud/heart/container.png"),
+    heartFull: findTextureBySuffix(vanillaLibraryTextures, "/sprites/hud/heart/full.png"),
+    heartHalf: findTextureBySuffix(vanillaLibraryTextures, "/sprites/hud/heart/half.png"),
+    armorFull: findTextureBySuffix(vanillaLibraryTextures, "/sprites/hud/armor_full.png"),
+    armorHalf: findTextureBySuffix(vanillaLibraryTextures, "/sprites/hud/armor_half.png"),
+    armorEmpty: findTextureBySuffix(vanillaLibraryTextures, "/sprites/hud/armor_empty.png"),
+    foodFull: findTextureBySuffix(vanillaLibraryTextures, "/sprites/hud/food_full.png"),
+    foodHalf: findTextureBySuffix(vanillaLibraryTextures, "/sprites/hud/food_half.png"),
+    foodEmpty: findTextureBySuffix(vanillaLibraryTextures, "/sprites/hud/food_empty.png"),
+    air: findTextureBySuffix(vanillaLibraryTextures, "/sprites/hud/air.png", "/sprites/hud/air_empty.png"),
+    airBursting: findTextureBySuffix(vanillaLibraryTextures, "/sprites/hud/air_bursting.png"),
+    experienceBackground: findTextureBySuffix(vanillaLibraryTextures, "/sprites/hud/experience_bar_background.png"),
+    experienceProgress: findTextureBySuffix(vanillaLibraryTextures, "/sprites/hud/experience_bar_progress.png"),
+    crosshair: findTextureBySuffix(vanillaLibraryTextures, "/sprites/hud/crosshair.png"),
+    effectBackground: findTextureBySuffix(vanillaLibraryTextures, "/sprites/hud/effect_background.png"),
+    effectBackgroundAmbient: findTextureBySuffix(vanillaLibraryTextures, "/sprites/hud/effect_background_ambient.png"),
+    bossBarBackground: findTextureBySuffix(vanillaLibraryTextures, "/sprites/boss_bar/purple_background.png"),
+    bossBarProgress: findTextureBySuffix(vanillaLibraryTextures, "/sprites/boss_bar/purple_progress.png"),
+  };
+  const canvasScale = zoom / 100;
+  // 선택 조절점은 stage가 아닌 실제 canvas의 화면 좌표를 기준으로 배치합니다.
+  // 캔버스가 stage 안에서 패딩/정렬 등의 이유로 이동해도 조절점이 선택 테두리와 어긋나지 않습니다.
+  const isHudWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "HUD" && vanillaWorkbenchActive;
+
+  // 파일 불러오기는 캔버스 도구막대가 아닌 왼쪽 프로젝트 탐색기에서만 제공합니다.
+  const explorerImportControls = (
+    <div style={{ padding: "8px", borderBottom: "1px solid #343843", background: "#1b1f27", display: "grid", gap: 6 }}>
+      <div style={{ color: "#aeb6c5", fontSize: 9, fontWeight: 700 }}>파일 불러오기</div>
+      <div style={{ display: "grid", gridTemplateColumns: mode === "vanilla" ? "repeat(3, minmax(0, 1fr))" : "minmax(0, 1fr)", gap: 5 }}>
+        <label title="PNG 이미지 불러오기" style={{ position: "relative", display: "grid", placeItems: "center", minWidth: 0, padding: "7px 3px", border: "1px solid #414653", borderRadius: 4, background: "#30343f", color: "#c5cbd6", fontSize: 10, textAlign: "center", cursor: "pointer" }}>
+          PNG
+          <input ref={importInputRef} type="file" accept="image/png,.png" onChange={importPng} aria-label="PNG 파일 선택" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", opacity: 0, cursor: "pointer" }} />
+        </label>
+        {mode === "vanilla" && <>
+          <button type="button" className="import-button" title="Minecraft 버전 JAR 불러오기" style={{ minWidth: 0, padding: "7px 3px", fontSize: 10 }} onClick={() => void chooseTextureArchive("jar")} disabled={isImportingArchive}>{isImportingArchive ? "진행 중" : "JAR"}</button>
+          <button type="button" className="import-button" title="리소스팩 ZIP 불러오기" style={{ minWidth: 0, padding: "7px 3px", fontSize: 10 }} onClick={() => void chooseTextureArchive("zip")} disabled={isImportingArchive}>{isImportingArchive ? "진행 중" : "ZIP"}</button>
+        </>}
+      </div>
+      <div style={{ color: "#788394", fontSize: 9, lineHeight: 1.4 }}>원본 파일은 여기에서 등록합니다. 캔버스 도구 옆에는 중복 불러오기 버튼을 표시하지 않습니다.</div>
+    </div>
+  );
+
+  async function buildVanillaHudWorkbench() {
+    if (vanillaWorkbenchActiveRef.current) return;
+    if (vanillaLibraryTextures.length === 0) {
+      setNotice("HUD 텍스처가 없습니다. 왼쪽 탐색기 위쪽의 JAR 또는 ZIP 버튼으로 원본을 한 번 등록해 주세요.");
+      return;
+    }
+
+    // HUD 작업 캔버스에는 실제 수정에 필요한 상태별 텍스처를 종류별 1~2개씩 배치합니다.
+    // 별도의 개별 파일 편집 화면으로 이동하지 않고 이 한 캔버스에서 여러 텍스처를 함께 수정합니다.
+    const groupSpecs: Array<{ title: string; items: Array<ImportedTexture | undefined> }> = [
+      { title: "체력", items: [hudTextures.heartFull, hudTextures.heartHalf] },
+      { title: "방어구", items: [hudTextures.armorFull, hudTextures.armorHalf] },
+      { title: "허기", items: [hudTextures.foodFull, hudTextures.foodHalf] },
+      { title: "산소", items: [hudTextures.air, hudTextures.airBursting] },
+      { title: "핫바", items: [hudTextures.hotbar, hudTextures.hotbarSelection] },
+      { title: "손 슬롯", items: [hudTextures.offhandLeft, hudTextures.offhandRight] },
+      { title: "경험치", items: [hudTextures.experienceBackground, hudTextures.experienceProgress] },
+      { title: "조준점", items: [hudTextures.crosshair] },
+      { title: "보스 바", items: [hudTextures.bossBarBackground, hudTextures.bossBarProgress] },
+      { title: "상태 효과", items: [hudTextures.effectBackground, hudTextures.effectBackgroundAmbient] },
+    ];
+
+    let groups = groupSpecs
+      .map((group) => ({ title: group.title, items: group.items.filter((item): item is ImportedTexture => Boolean(item)) }))
+      .filter((group) => group.items.length > 0);
+
+    // 구버전은 개별 스프라이트 대신 큰 아틀라스를 사용하므로 파일 전체를 한 영역으로 보여줍니다.
+    // 아틀라스 내부의 아이콘을 자동 분리하는 기능은 아직 연결하지 않습니다.
+    let legacyAtlasMode = false;
+    if (groups.length === 0) {
+      const legacyWidgets = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/widgets.png", "/gui/widgets.png");
+      const legacyItems = [hudAtlas, legacyWidgets].filter((item): item is ImportedTexture => Boolean(item));
+      if (legacyItems.length > 0) {
+        groups = [{ title: "구버전 HUD 아틀라스", items: legacyItems }];
+        legacyAtlasMode = true;
+      }
+    }
+
+    if (groups.length === 0) {
+      setNotice("현재 리소스에서 편집 가능한 HUD 텍스처를 찾지 못했습니다. Minecraft 버전 또는 리소스팩을 확인해 주세요.");
+      return;
+    }
+
+    setNotice("HUD 텍스처를 종류별로 한 캔버스에 배치하고 있습니다...");
+    const boardWidth = 1480;
+    const groupWidth = legacyAtlasMode ? 1432 : 700;
+    const groupHeight = legacyAtlasMode ? 412 : 248;
+    const boardHeight = legacyAtlasMode ? 460 : 48 + Math.ceil(groups.length / 2) * 268;
+    const backgroundCanvas = document.createElement("canvas");
+    const textureCanvas = document.createElement("canvas");
+    backgroundCanvas.width = boardWidth;
+    backgroundCanvas.height = boardHeight;
+    textureCanvas.width = boardWidth;
+    textureCanvas.height = boardHeight;
+    const backgroundContext = backgroundCanvas.getContext("2d");
+    const textureContext = textureCanvas.getContext("2d");
+    if (!backgroundContext || !textureContext) {
+      setNotice("HUD 편집 캔버스를 만들지 못했습니다.");
+      return;
+    }
+
+    backgroundContext.fillStyle = "#171b23";
+    backgroundContext.fillRect(0, 0, boardWidth, boardHeight);
+    backgroundContext.imageSmoothingEnabled = false;
+    textureContext.imageSmoothingEnabled = false;
+    const regions: VanillaWorkbenchRegion[] = [];
+
+    for (let groupIndex = 0; groupIndex < groups.length; groupIndex += 1) {
+      const group = groups[groupIndex];
+      const column = legacyAtlasMode ? 0 : groupIndex % 2;
+      const row = legacyAtlasMode ? 0 : Math.floor(groupIndex / 2);
+      const groupX = legacyAtlasMode ? 24 : 24 + column * 716;
+      const groupY = legacyAtlasMode ? 24 : 24 + row * 268;
+
+      backgroundContext.fillStyle = "#252b36";
+      backgroundContext.fillRect(groupX, groupY, groupWidth, groupHeight);
+      backgroundContext.strokeStyle = "#5a6473";
+      backgroundContext.lineWidth = 2;
+      backgroundContext.strokeRect(groupX + 1, groupY + 1, groupWidth - 2, groupHeight - 2);
+      backgroundContext.fillStyle = "#dbe1eb";
+      backgroundContext.font = "bold 20px sans-serif";
+      backgroundContext.fillText(group.title, groupX + 18, groupY + 31);
+      backgroundContext.strokeStyle = "#46505f";
+      backgroundContext.lineWidth = 1;
+      backgroundContext.beginPath();
+      backgroundContext.moveTo(groupX + 16, groupY + 43);
+      backgroundContext.lineTo(groupX + groupWidth - 16, groupY + 43);
+      backgroundContext.stroke();
+
+      const cellGap = legacyAtlasMode ? 20 : 14;
+      const cellWidth = legacyAtlasMode ? 686 : (group.items.length === 1 ? 360 : 326);
+      const cellHeight = legacyAtlasMode ? 330 : 178;
+      const cellStartX = legacyAtlasMode
+        ? groupX + 20
+        : group.items.length === 1
+          ? groupX + (groupWidth - cellWidth) / 2
+          : groupX + 14;
+      const cellY = groupY + 54;
+
+      for (let itemIndex = 0; itemIndex < group.items.length; itemIndex += 1) {
+        const texture = group.items[itemIndex];
+        const cellX = cellStartX + itemIndex * (cellWidth + cellGap);
+        backgroundContext.fillStyle = "#191e27";
+        backgroundContext.fillRect(cellX, cellY, cellWidth, cellHeight);
+        backgroundContext.strokeStyle = "#394351";
+        backgroundContext.lineWidth = 1;
+        backgroundContext.strokeRect(cellX + 0.5, cellY + 0.5, cellWidth - 1, cellHeight - 1);
+        backgroundContext.fillStyle = "#d5dce7";
+        backgroundContext.font = "bold 14px sans-serif";
+        backgroundContext.fillText(texture.displayName.slice(0, 36), cellX + 12, cellY + 22);
+        backgroundContext.fillStyle = "#8995a6";
+        backgroundContext.font = "11px sans-serif";
+        backgroundContext.fillText(`${texture.width} × ${texture.height}px`, cellX + 12, cellY + 40);
+
+        try {
+          const image = new Image();
+          await new Promise<void>((resolve, reject) => {
+            image.onload = () => resolve();
+            image.onerror = () => reject(new Error(`${texture.name} 이미지 로드 실패`));
+            image.src = texture.dataUrl;
+          });
+
+          const maxWidth = legacyAtlasMode ? 640 : 284;
+          const maxHeight = legacyAtlasMode ? 270 : 122;
+          // 현대 HUD 스프라이트는 정수 배율로 확대해 화면에서 픽셀 단위 편집이 쉽도록 합니다.
+          // 구버전 아틀라스는 원본 크기를 유지합니다.
+          const scale = legacyAtlasMode
+            ? 1
+            : Math.max(1, Math.min(10, Math.floor(maxWidth / image.naturalWidth), Math.floor(maxHeight / image.naturalHeight)));
+          const drawWidth = image.naturalWidth * scale;
+          const drawHeight = image.naturalHeight * scale;
+          const imageX = cellX + Math.round((cellWidth - drawWidth) / 2);
+          const imageY = cellY + 48 + Math.round((cellHeight - 52 - drawHeight) / 2);
+          textureContext.drawImage(image, imageX, imageY, drawWidth, drawHeight);
+          regions.push({
+            texturePath: texture.path,
+            x: imageX,
+            y: imageY,
+            drawWidth,
+            drawHeight,
+            sourceWidth: image.naturalWidth,
+            sourceHeight: image.naturalHeight,
+            scale,
+          });
+        } catch (error) {
+          console.warn("Could not place a HUD texture on the workbench:", error);
+        }
+      }
+    }
+
+    if (regions.length === 0) {
+      setNotice("HUD 텍스처를 캔버스에 배치하지 못했습니다.");
+      return;
+    }
+
+    try {
+      if (!vanillaWorkbenchBackupRef.current) vanillaWorkbenchBackupRef.current = createSnapshot();
+      const backgroundLayer: LayerMeta = { id: 1, name: "분류 안내 배경", visible: true, locked: true, alphaLocked: false, opacity: 100 };
+      const textureLayer: LayerMeta = { id: 2, name: "HUD 텍스처 모음", visible: true, locked: false, alphaLocked: false, opacity: 100 };
+      layerCanvasesRef.current = new Map([[1, backgroundCanvas], [2, textureCanvas]]);
+      layersRef.current = [backgroundLayer, textureLayer];
+      setLayers(layersRef.current);
+      activeLayerRef.current = 2;
+      setActiveLayerId(2);
+      nextLayerIdRef.current = 3;
+      sizeRef.current = { width: boardWidth, height: boardHeight };
+      setCanvasWidth(boardWidth);
+      setCanvasHeight(boardHeight);
+      setCanvasSizeDraftWidth(boardWidth);
+      setCanvasSizeDraftHeight(boardHeight);
+      selectionRef.current = null;
+      setSelectionRect(null);
+      movePreviewRef.current = null;
+      selectionResizePreviewRef.current = null;
+      shapePreviewRef.current = null;
+      pixelPerfectStrokeRef.current = null;
+      historyRef.current = [createSnapshot()];
+      historyIndexRef.current = 0;
+      setHistoryVersion((value) => value + 1);
+      vanillaWorkbenchRegionsRef.current = regions;
+      setVanillaWorkbenchRegions(regions);
+      vanillaWorkbenchActiveRef.current = true;
+      setVanillaWorkbenchActive(true);
+      setSelected("HUD 텍스처 모음");
+      setSelectedTexturePath(null);
+      setShowVanillaLibrary(true);
+      setActiveTab("탐색기");
+      setTool("pencil");
+      setShowGrid(false);
+      // HUD 작업 캔버스는 100% 정수 배율로 표시해 픽셀 경계와 포인터 좌표가 반 픽셀씩 어긋나지 않게 합니다.
+      applyZoom(100);
+      setSaved(true);
+      setNotice(`HUD 텍스처 ${regions.length}개를 종류별로 한 캔버스에 배치했습니다. 캔버스에서 바로 편집하고 오른쪽 전체 미리보기로 결과를 확인하세요.`);
+    } catch (error) {
+      console.error("Could not initialize the HUD workbench:", error);
+      setNotice("HUD 편집 작업 공간을 초기화하지 못했습니다.");
+    }
+  }
+
+  function syncVanillaWorkbenchTextures() {
+    const regions = vanillaWorkbenchRegionsRef.current;
+    if (!vanillaWorkbenchActiveRef.current || regions.length === 0) return;
+    const { width, height } = sizeRef.current;
+    const mergedCanvas = document.createElement("canvas");
+    mergedCanvas.width = width;
+    mergedCanvas.height = height;
+    const mergedContext = mergedCanvas.getContext("2d");
+    if (!mergedContext) return;
+    mergedContext.imageSmoothingEnabled = false;
+
+    // 분류 안내 배경 레이어는 제외하고 실제 텍스처 및 사용자가 추가한 편집 레이어만 합칩니다.
+    for (const layer of layersRef.current) {
+      if (layer.id === 1 || !layer.visible) continue;
+      const source = layerCanvasesRef.current.get(layer.id);
+      if (!source) continue;
+      mergedContext.save();
+      mergedContext.globalAlpha = Math.max(0, Math.min(100, layer.opacity ?? 100)) / 100;
+      mergedContext.drawImage(source, 0, 0);
+      mergedContext.restore();
+    }
+
+    const updates = new Map<string, { dataUrl: string; width: number; height: number }>();
+    for (const region of regions) {
+      const crop = document.createElement("canvas");
+      crop.width = region.sourceWidth;
+      crop.height = region.sourceHeight;
+      const cropContext = crop.getContext("2d");
+      if (!cropContext) continue;
+      cropContext.imageSmoothingEnabled = false;
+      cropContext.drawImage(
+        mergedCanvas,
+        region.x, region.y, region.drawWidth, region.drawHeight,
+        0, 0, region.sourceWidth, region.sourceHeight,
+      );
+      updates.set(region.texturePath, { dataUrl: crop.toDataURL("image/png"), width: region.sourceWidth, height: region.sourceHeight });
+    }
+
+    setImportedTextures((current) => current.map((texture) => {
+      const update = updates.get(texture.path);
+      return update ? { ...texture, dataUrl: update.dataUrl, width: update.width, height: update.height } : texture;
+    }));
+  }
+
+  function leaveVanillaWorkbench(keepLibraryOpen = false) {
+    if (vanillaWorkbenchActiveRef.current) {
+      syncVanillaWorkbenchTextures();
+      vanillaWorkbenchActiveRef.current = false;
+      setVanillaWorkbenchActive(false);
+      const backup = vanillaWorkbenchBackupRef.current;
+      vanillaWorkbenchBackupRef.current = null;
+      vanillaWorkbenchRegionsRef.current = [];
+      setVanillaWorkbenchRegions([]);
+      if (backup) {
+        historyRef.current = [backup];
+        historyIndexRef.current = 0;
+        restoreHistory(0);
+      }
+    }
+    setShowVanillaLibrary(keepLibraryOpen);
+    setSelectedTexturePath(null);
+  }
+
+  useEffect(() => {
+    if (mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "HUD" && vanillaLibraryTextures.length > 0 && !vanillaWorkbenchActiveRef.current) {
+      void buildVanillaHudWorkbench();
+    }
+    // The workbench is built only when the HUD screen is opened or its source textures are imported.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [mode, showVanillaLibrary, selectedVanillaPage, vanillaLibraryTextures.length]);
+
+  useEffect(() => {
+    if (!vanillaWorkbenchActive || !vanillaWorkbenchActiveRef.current) return;
+    syncVanillaWorkbenchTextures();
+    // Pixel edits create a history snapshot; layer changes also refresh the side preview.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vanillaWorkbenchActive, historyVersion, layers]);
+
+  useEffect(() => {
+    if (!vanillaWorkbenchActive || !isHudWorkbench) return;
+    window.requestAnimationFrame(() => fitCanvasToView());
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [vanillaWorkbenchActive, isHudWorkbench, canvasWidth, canvasHeight]);
+
+  const canvasOverlayGeometry = (() => {
+    const canvas = canvasRef.current;
+    const stage = canvas?.parentElement;
+    if (!canvas || !stage) {
+      return { left: 0, top: 0, scaleX: canvasScale, scaleY: canvasScale };
+    }
+    const canvasBounds = canvas.getBoundingClientRect();
+    const stageBounds = stage.getBoundingClientRect();
+    const scaleX = canvasBounds.width / canvasWidth;
+    const scaleY = canvasBounds.height / canvasHeight;
+    if (canvasBounds.width <= 0 || canvasBounds.height <= 0 || !Number.isFinite(scaleX) || !Number.isFinite(scaleY)) {
+      return { left: 0, top: 0, scaleX: canvasScale, scaleY: canvasScale };
+    }
+    return {
+      left: canvasBounds.left - stageBounds.left,
+      top: canvasBounds.top - stageBounds.top,
+      scaleX,
+      scaleY,
+    };
+  })();
+  const hoverWorkbenchRegion = vanillaWorkbenchActiveRef.current && hoverPoint
+    ? vanillaWorkbenchRegionsRef.current.find((region) => hoverPoint.x >= region.x && hoverPoint.y >= region.y && hoverPoint.x < region.x + region.drawWidth && hoverPoint.y < region.y + region.drawHeight)
+    : undefined;
+  const hoverBrushScale = hoverWorkbenchRegion?.scale ?? 1;
+  const isPointerOverSelection = Boolean(
+    hoverPoint && selectionRect
+    && hoverPoint.x >= selectionRect.x
+    && hoverPoint.y >= selectionRect.y
+    && hoverPoint.x < selectionRect.x + selectionRect.width
+    && hoverPoint.y < selectionRect.y + selectionRect.height,
+  );
+  const selectionHandleCursor: Record<SelectionResizeHandle, string> = {
+    nw: "nwse-resize", n: "ns-resize", ne: "nesw-resize", e: "ew-resize",
+    se: "nwse-resize", s: "ns-resize", sw: "nesw-resize", w: "ew-resize",
+  };
+  const checkerboard = "conic-gradient(#c4c4c4 25%, #eeeeee 0 50%, #c4c4c4 0 75%, #eeeeee 0)";
+  const gridStep = canvasScale * (zoom >= 800 ? 1 : 16);
+  const gridBackground = showGrid
+    ? `linear-gradient(to right, rgba(0,0,0,.22) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,.22) 1px, transparent 1px), ${checkerboard}`
+    : checkerboard;
+  const gridBackgroundSize = showGrid
+    ? `${gridStep}px ${gridStep}px, ${gridStep}px ${gridStep}px, 32px 32px`
+    : "32px 32px";
+
+  return (
+    <main className="studio">
+      <header className="topbar">
+        <div className="brand">
+          <div className="brand-icon">M</div>
+          <div>
+            <div className="brand-name">MGUI STUDIO</div>
+            <div className="brand-subtitle">MINECRAFT GUI CREATOR</div>
+          </div>
+        </div>
+        <div className="project-name"><span className="status-dot" />새 프로젝트 {!saved && <span className="unsaved">*</span>}</div>
+        <div className="top-actions">
+          <button onClick={isHudWorkbench ? () => { syncVanillaWorkbenchTextures(); setNotice("HUD 텍스처를 미리보기 데이터에 반영했습니다."); } : downloadPng}>{isHudWorkbench ? "미리보기 갱신" : "PNG 저장"}</button>
+          <button onClick={undo} disabled={!canUndo}>실행 취소</button>
+          <button onClick={redo} disabled={!canRedo}>다시 실행</button>
+          {!isHudWorkbench && <button onClick={() => window.alert("인게임 미리보기는 다음 개발 단계에서 연결할게요.")}>미리보기</button>}
+          <button className="primary-button" onClick={() => window.alert("리소스팩 및 플러그인 내보내기는 다음 개발 단계에서 구현할게요.")}>내보내기</button>
+        </div>
+      </header>
+
+      <nav className="modebar">
+        <button className={mode === "vanilla" ? "mode active" : "mode"} onClick={() => changeMode("vanilla")}>◈ 바닐라 UI 편집기</button>
+        <button className={mode === "custom" ? "mode active" : "mode"} onClick={() => changeMode("custom")}>▦ 서버 커스텀 GUI</button>
+        <div className="mode-description">{mode === "vanilla" ? "Minecraft 기본 인터페이스 텍스처 편집" : "서버 전용 커스텀 인벤토리 GUI 제작"}</div>
+      </nav>
+
+      <div className="workspace" style={isHudWorkbench ? { display: "flex", flexDirection: "row", alignItems: "stretch", minWidth: 0, minHeight: 0, overflow: "hidden" } : undefined}>
+        <aside className="left-panel" style={isHudWorkbench ? { flex: "0 0 190px", width: 190, minWidth: 190, maxWidth: 190, minHeight: 0, overflow: "hidden" } : undefined}>
+          <div className="panel-heading"><span>프로젝트 탐색기</span><span className="muted">•••</span></div>
+          <div className="side-tabs">
+            {["탐색기", "에셋", "기록"].map((tab) => (
+              <button key={tab} className={activeTab === tab ? "side-tab selected" : "side-tab"} onClick={() => setActiveTab(tab)}>{tab}</button>
+            ))}
+          </div>
+
+          {activeTab === "탐색기" ? (
+            showVanillaLibrary && mode === "vanilla" ? (
+              <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, overflow: "hidden" }}>
+                <div style={{ padding: "8px 9px", borderBottom: "1px solid #343843", display: "flex", alignItems: "center", gap: 7 }}>
+                  <button type="button" onClick={() => leaveVanillaWorkbench(false)} title="프로젝트 탐색기로 돌아가기" style={{ padding: "5px 7px", border: "1px solid #414653", borderRadius: 4, background: "#252a34", color: "#c5cbd6", fontSize: 10 }}>← 뒤로</button>
+                  <strong style={{ color: "#d7dce7", fontSize: 11 }}>바닐라 GUI 화면</strong>
+                </div>
+                {explorerImportControls}
+                <div style={{ padding: 8, borderBottom: "1px solid #343843", color: "#8992a3", fontSize: 9, lineHeight: 1.5 }}>
+                  GUI 화면을 선택하면 해당 화면에 필요한 편집 작업 공간이 열립니다.
+                  {importedArchiveName
+                    ? <div style={{ marginTop: 3, color: "#aeb6c5", overflowWrap: "anywhere" }}>연결된 소스: {importedArchiveName} · 바닐라 텍스처 {vanillaLibraryTextures.length}개</div>
+                    : <div style={{ marginTop: 3 }}>위의 파일 불러오기로 등록한 Minecraft 텍스처를 자동으로 사용합니다.</div>}
+                </div>
+                <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 7 }}>
+                  <div style={{ margin: "2px 3px 7px", color: "#8992a3", fontSize: 9, fontWeight: 700 }}>GUI 화면 선택</div>
+                  {vanillaPageCounts.map(({ page, count }) => (
+                    <button
+                      key={page}
+                      type="button"
+                      aria-pressed={selectedVanillaPage === page}
+                      onClick={() => {
+                        setSelectedVanillaPage(page);
+                        setSelected(page);
+                        setShowVanillaLibrary(true);
+                      }}
+                      style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, marginBottom: 4, padding: "8px 9px", border: selectedVanillaPage === page ? "1px solid #9273f2" : "1px solid transparent", borderRadius: 4, background: selectedVanillaPage === page ? "#39304f" : "#20242d", color: selectedVanillaPage === page ? "#e1d7ff" : "#c5cbd6", textAlign: "left", cursor: "pointer", fontSize: 10 }}
+                    >
+                      <span>{page}</span>
+                      <span style={{ color: selectedVanillaPage === page ? "#d7caff" : "#8992a3", fontSize: 9 }}>{count}개</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : (
+              <div className="tree-section">
+                <div className="tree-title">▾ 프로젝트</div>
+                {explorerImportControls}
+                <div className="tree-folder">▾ {mode === "vanilla" ? "Vanilla UI" : "Custom GUI"}</div>
+                {mode === "vanilla" && (
+                  <button type="button" onClick={() => { setSelectedVanillaPage("HUD"); setSelected("HUD"); setShowVanillaLibrary(true); }} style={{ width: "100%", margin: "3px 0 7px", padding: "7px 8px", border: "1px solid #66509b", borderRadius: 4, background: "#39304f", color: "#d7caff", textAlign: "left", fontSize: 10 }}>
+                    ▦ 바닐라 GUI 작업 공간 ({vanillaLibraryTextures.length})
+                  </button>
+                )}
+                {items.map((item) => (
+                  <button key={item} className={selected === item ? "tree-item chosen" : "tree-item"} onClick={() => {
+                    setSelected(item);
+                    if (mode === "vanilla") {
+                      setSelectedVanillaPage(item);
+                                      setShowVanillaLibrary(true);
+                    }
+                  }}>
+                    <span className="tree-file-icon">▧</span>{item}
+                  </button>
+                ))}
+                <div className="tree-folder collapsed">▸ Assets</div>
+                <div className="tree-folder collapsed">▸ Fonts</div>
+              </div>
+            )
+          ) : activeTab === "에셋" ? (
+            <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, overflow: "hidden" }}>
+              <div title={importedArchiveSourcePath} style={{ padding: "10px 10px 8px", borderBottom: "1px solid #343843", color: "#aeb6c5", fontSize: 10, lineHeight: 1.6 }}>
+                {importedArchiveName ? <><strong style={{ display: "block", color: "#d7dce7", overflowWrap: "anywhere" }}>{importedArchiveName}</strong><span>{importedArchiveKind} · GUI 텍스처 {importedTextures.length}개</span></> : <span>마인크래프트 JAR 또는 리소스팩 ZIP을 불러오면 GUI 이미지가 여기에 표시됩니다.</span>}
+              </div>
+
+              {importedTextures.length > 0 ? <>
+                <div style={{ padding: 8, borderBottom: "1px solid #343843", display: "grid", gap: 7 }}>
+                  <input
+                    type="search"
+                    aria-label="한글 또는 영어로 GUI 텍스처 검색"
+                    placeholder="텍스처 검색 (한글 / English)"
+                    value={textureSearch}
+                    onChange={(event) => setTextureSearch(event.target.value)}
+                    style={{ width: "100%", minWidth: 0, padding: 7, border: "1px solid #414653", borderRadius: 4, background: "#191c23", color: "#c5cbd6", fontSize: 11 }}
+                  />
+                  <select aria-label="GUI 텍스처 분류 필터" value={textureCategoryFilter} onChange={(event) => setTextureCategoryFilter(event.target.value)} style={{ width: "100%", padding: 7, border: "1px solid #414653", borderRadius: 4, background: "#191c23", color: "#c5cbd6", fontSize: 11 }}>
+                    <option value="전체">전체 분류 ({importedTextures.length})</option>
+                    {importedCategories.map((category) => <option key={category} value={category}>{category} ({importedTextures.filter((texture) => texture.category === category).length})</option>)}
+                  </select>
+                  <div style={{ color: "#8992a3", fontSize: 9 }}>검색 결과 {visibleImportedTextures.length}개 · 영어 파일명과 한글 이름 모두 검색 가능</div>
+                </div>
+                <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 6 }}>
+                  {visibleImportedTextures.map((texture) => (
+                    <button key={texture.id} type="button" title={`${texture.displayName}\n${texture.path}\n${texture.width} × ${texture.height}px`} onClick={() => { if (vanillaWorkbenchActiveRef.current) setNotice("HUD 작업 공간에서는 한 캔버스의 이미지들을 함께 편집합니다. 개별 파일 열기는 작업 공간을 닫은 뒤 사용할 수 있습니다."); else void loadImportedTexture(texture); }} style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", minWidth: 0, padding: 6, marginBottom: 5, border: selectedTexturePath === texture.path ? "1px solid #9273f2" : "1px solid #3b414e", borderRadius: 4, background: selectedTexturePath === texture.path ? "#39304f" : "#191c23", color: "#c5cbd6", textAlign: "left" }}>
+                      <img src={texture.dataUrl} alt={texture.displayName} loading="lazy" style={{ width: 42, height: 42, flex: "0 0 42px", objectFit: "contain", imageRendering: "pixelated", background: "#30343f", borderRadius: 2 }} />
+                      <span style={{ display: "block", flex: 1, minWidth: 0, overflow: "hidden" }}>
+                        <strong style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 10 }}>{texture.displayName}</strong>
+                        <span style={{ display: "block", marginTop: 3, color: "#8992a3", fontSize: 9 }}>{texture.category} · {texture.width}×{texture.height}px</span>
+                      </span>
+                    </button>
+                  ))}
+                  {visibleImportedTextures.length === 0 && <div className="empty-panel">검색 결과가 없습니다. 한글 이름 또는 원본 영어 파일명으로 검색해 보세요.</div>}
+                </div>
+              </> : <div className="empty-panel">PNG 텍스처를 불러오면 자동 분류된 이미지 목록이 여기에 표시됩니다.</div>}
+            </div>
+          ) : <div className="empty-panel">실행 취소 기록 {historyRef.current.length}/51</div>}
+
+          <div className="left-footer"><div>프로젝트 상태</div><span className="footer-status">● 로컬 작업 공간</span></div>
+        </aside>
+
+        <section className="editor" style={isHudWorkbench ? { flex: "1 1 0", width: 0, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden" } : undefined}>
+          {showVanillaLibrary && mode === "vanilla" && selectedVanillaPage === "HUD" && !vanillaWorkbenchActive ? (
+            <div style={{ display: "grid", placeItems: "center", flex: "1 1 0", minWidth: 0, minHeight: 0, padding: 28, background: "#20232b", color: "#d7dce7", textAlign: "center" }}>
+              <div style={{ maxWidth: 460, display: "grid", gap: 10 }}>
+                <strong style={{ fontSize: 15 }}>HUD 텍스처가 연결되지 않았습니다.</strong>
+                <span style={{ color: "#a8b0be", fontSize: 12, lineHeight: 1.7 }}>HUD 편집 작업 공간에는 별도의 불러오기 버튼을 두지 않습니다. 앱의 공용 에셋에 등록된 Minecraft 기본 텍스처를 연결해 한 캔버스에서 함께 편집합니다.</span>
+                <button type="button" onClick={() => leaveVanillaWorkbench(false)} style={{ justifySelf: "center", padding: "8px 14px", border: "1px solid #66509b", borderRadius: 4, background: "#39304f", color: "#d7caff", fontSize: 11 }}>기존 편집 화면으로 돌아가기</button>
+              </div>
+            </div>
+          ) : showVanillaLibrary && mode === "vanilla" && selectedVanillaPage !== "HUD" ? (
+            <div style={{ display: "grid", placeItems: "center", flex: "1 1 0", minWidth: 0, minHeight: 0, padding: 28, background: "#20232b", color: "#d7dce7", textAlign: "center" }}>
+              <div style={{ maxWidth: 500, display: "grid", gap: 10 }}>
+                <strong style={{ fontSize: 15 }}>{selectedVanillaPage} 통합 편집 작업 공간</strong>
+                <span style={{ color: "#a8b0be", fontSize: 12, lineHeight: 1.7 }}>이 화면도 HUD처럼 여러 텍스처를 종류별로 한 캔버스에 배치하고, 오른쪽 미리보기에서 전체 구성을 확인하는 방식으로 연결할 예정입니다. 현재는 HUD 작업 공간부터 구현하고 있습니다.</span>
+                <button type="button" onClick={() => { setSelectedVanillaPage("HUD"); setSelected("HUD"); }} style={{ justifySelf: "center", padding: "8px 14px", border: "1px solid #66509b", borderRadius: 4, background: "#39304f", color: "#d7caff", fontSize: 11 }}>HUD 작업 공간으로 이동</button>
+              </div>
+            </div>
+          ) : (
+          <>
+          <div className="document-tab"><span className="document-icon">▧</span>{isHudWorkbench ? "HUD 텍스처 모음" : selected}<span className="tab-close">×</span></div>
+          <div className="canvas-toolbar" style={{ overflowX: "auto", justifyContent: "flex-start" }}>
+            <div className="tool-group">
+              {toolItems.map(([id, label, shortcut]) => <button key={id} title={id === "select" ? "바깥 드래그: 선택 · 안쪽 드래그: 이동 · 테두리 조절점 드래그: 크기 변경 (V)" : `${label} (${shortcut})`} className={tool === id ? "tool active-tool" : "tool"} onClick={() => setTool(id)}>{label}</button>)}
+            </div>
+            <div className="canvas-options">
+              {mode === "vanilla" && selectedTexturePath && !isHudWorkbench && <button type="button" className="import-button" onClick={returnToVanillaPreview} title="수정한 텍스처를 GUI 화면 미리보기에 반영">← GUI 미리보기</button>}
+              <label className="grid-toggle"><input type="checkbox" checked={showGrid} onChange={(event) => setShowGrid(event.target.checked)} />격자</label>
+              <button title="축소" onClick={() => applyZoom(zoomRef.current - getZoomStep(zoomRef.current))}>−</button>
+              <span>{zoom.toLocaleString()}%</span>
+              <button title="확대" onClick={() => applyZoom(zoomRef.current + getZoomStep(zoomRef.current))}>+</button>
+              <button type="button" title="캔버스를 편집 영역 안에 맞춤 (Ctrl+0)" onClick={fitCanvasToView}>맞춤</button>
+              <button type="button" title="원본 픽셀 크기로 표시 (Ctrl+1)" onClick={setCanvasToActualSize}>100%</button>
+              <button onClick={clearActiveLayer}>레이어 지우기</button>
+            </div>
+          </div>
+
+          <div className="canvas-area" style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, display: "flex", flexDirection: "column" }}>
+            <div className="canvas-caption" style={{ flex: "0 0 auto" }}><span>{isHudWorkbench ? "HUD 텍스처 모음 · 종류별 그룹" : selected}</span><span>{canvasWidth} × {canvasHeight}px · {isHudWorkbench ? "각 이미지 영역은 개별 원본 PNG로 반영" : "원본 픽셀 크기 유지"}</span></div>
+            <div ref={canvasScrollRef} className="canvas-scroll" title="마우스 휠: 포인터 위치를 기준으로 확대·축소" style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, overflow: "auto" }} onWheel={handleCanvasWheel} onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
+              event.preventDefault();
+              const droppedFiles = Array.from(event.dataTransfer.files) as File[];
+              const droppedArchive = droppedFiles.find((file) => /\.(jar|zip)$/i.test(file.name));
+              const droppedPng = droppedFiles.find((file) => file.type === "image/png" || file.name.toLowerCase().endsWith(".png"));
+              if (isHudWorkbench) {
+                setNotice("HUD 작업 공간에는 파일을 직접 놓지 않습니다. 원본 리소스는 기존 에셋 탭에서 한 번만 등록해 주세요.");
+              } else if (droppedArchive) void loadTextureArchive(droppedArchive, droppedArchive.name);
+              else if (droppedPng) void loadPngFile(droppedPng);
+              else setNotice("PNG, Minecraft JAR 또는 리소스팩 ZIP 파일을 끌어다 놓아 주세요.");
+            }}>
+              <div className="canvas-stage" style={{ position: "relative", width: `${canvasWidth * canvasScale}px`, height: `${canvasHeight * canvasScale}px`, flex: "0 0 auto" }}>
+                <canvas ref={canvasRef} className="pixel-canvas" width={canvasWidth} height={canvasHeight} aria-label="픽셀 아트 편집 캔버스" onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={finishPointerAction} onPointerCancel={cancelPointerAction} style={{
+                  width: `${canvasWidth * canvasScale}px`,
+                  height: `${canvasHeight * canvasScale}px`,
+                  backgroundColor: "transparent",
+                  backgroundImage: gridBackground,
+                  backgroundSize: gridBackgroundSize,
+                  backgroundRepeat: "repeat",
+                  imageRendering: "pixelated",
+                  touchAction: "none",
+                  cursor: tool === "pencil" || tool === "eraser"
+                    ? "none"
+                    : tool === "select" && hoverSelectionHandle
+                      ? selectionHandleCursor[hoverSelectionHandle]
+                      : tool === "move" || (tool === "select" && isPointerOverSelection)
+                        ? "move"
+                        : "crosshair",
+                  outline: "1px solid #777f8e",
+                }} onPointerLeave={() => {
+                  if (!isDrawingRef.current && !isSelectingRef.current && !isMovingRef.current && !selectionResizePreviewRef.current) {
+                    setHoverPoint(null);
+                    setHoverCanvasGeometry(null);
+                    setHoverSelectionHandle(null);
+                  }
+                }} />
+                {tool === "select" && selectionRect && ([
+                  { id: "nw", x: selectionRect.x, y: selectionRect.y },
+                  { id: "n", x: selectionRect.x + selectionRect.width / 2, y: selectionRect.y },
+                  { id: "ne", x: selectionRect.x + selectionRect.width, y: selectionRect.y },
+                  { id: "e", x: selectionRect.x + selectionRect.width, y: selectionRect.y + selectionRect.height / 2 },
+                  { id: "se", x: selectionRect.x + selectionRect.width, y: selectionRect.y + selectionRect.height },
+                  { id: "s", x: selectionRect.x + selectionRect.width / 2, y: selectionRect.y + selectionRect.height },
+                  { id: "sw", x: selectionRect.x, y: selectionRect.y + selectionRect.height },
+                  { id: "w", x: selectionRect.x, y: selectionRect.y + selectionRect.height / 2 },
+                ] as Array<{ id: SelectionResizeHandle; x: number; y: number }>).map((handle) => <div key={handle.id} aria-hidden="true" style={{
+                  position: "absolute",
+                  left: `${canvasOverlayGeometry.left + handle.x * canvasOverlayGeometry.scaleX}px`,
+                  top: `${canvasOverlayGeometry.top + handle.y * canvasOverlayGeometry.scaleY}px`,
+                  width: 8,
+                  height: 8,
+                  transform: "translate(-50%, -50%)",
+                  boxSizing: "border-box",
+                  background: "#ffffff",
+                  border: "1px solid #6f55a9",
+                  boxShadow: "0 0 0 1px rgba(0,0,0,.8)",
+                  pointerEvents: "none",
+                  zIndex: 3,
+                }} />)}
+                {hoverPoint && hoverCanvasGeometry && (tool === "pencil" || tool === "eraser") && (() => {
+                  const displayBrushSize = Math.max(1, brushSize * hoverBrushScale);
+                  const brushOffset = Math.floor(displayBrushSize / 2);
+                  const snappedHoverX = hoverWorkbenchRegion ? hoverWorkbenchRegion.x + Math.floor((hoverPoint.x - hoverWorkbenchRegion.x) / hoverBrushScale) * hoverBrushScale : hoverPoint.x;
+                  const snappedHoverY = hoverWorkbenchRegion ? hoverWorkbenchRegion.y + Math.floor((hoverPoint.y - hoverWorkbenchRegion.y) / hoverBrushScale) * hoverBrushScale : hoverPoint.y;
+                  const rawBrushLeft = snappedHoverX - brushOffset;
+                  const rawBrushTop = snappedHoverY - brushOffset;
+                  const brushLeft = Math.max(0, rawBrushLeft);
+                  const brushTop = Math.max(0, rawBrushTop);
+                  const visibleBrushWidth = Math.max(1, Math.min(canvasWidth, rawBrushLeft + displayBrushSize) - brushLeft);
+                  const visibleBrushHeight = Math.max(1, Math.min(canvasHeight, rawBrushTop + displayBrushSize) - brushTop);
+                  return <div aria-hidden="true" style={{
+                    position: "absolute",
+                    left: `${hoverCanvasGeometry.left + brushLeft * hoverCanvasGeometry.scaleX}px`,
+                    top: `${hoverCanvasGeometry.top + brushTop * hoverCanvasGeometry.scaleY}px`,
+                    width: `${visibleBrushWidth * hoverCanvasGeometry.scaleX}px`,
+                    height: `${visibleBrushHeight * hoverCanvasGeometry.scaleY}px`,
+                    boxSizing: "border-box",
+                    background: tool === "eraser" ? "rgba(255, 75, 75, 0.28)" : color,
+                    opacity: 0.58,
+                    border: "1px solid rgba(255,255,255,0.95)",
+                    outline: "1px solid rgba(0,0,0,0.95)",
+                    pointerEvents: "none",
+                    zIndex: 2,
+                  }} />;
+                })()}
+              </div>
+            </div>
+          </div>
+
+          <footer className="editor-status"><span>{saved ? "✓ 저장 상태" : "● 변경 사항 있음"}</span><span>도구: {tool}</span><span>{pointerPosition}</span><span>{zoom.toLocaleString()}%</span><span>{notice}</span></footer>
+          </>
+          )}
+        </section>
+
+        <aside className="right-panel" style={isHudWorkbench ? { display: "flex", flexDirection: "column", alignSelf: "stretch", width: "clamp(420px, 42vw, 760px)", flex: "0 0 clamp(420px, 42vw, 760px)", minWidth: 420, maxWidth: 760, minHeight: 0, overflow: "hidden", position: "relative", zIndex: 2, background: "#1c2028", borderLeft: "1px solid #343843" } : undefined}>
+          {isHudWorkbench && (
+            <div style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, boxSizing: "border-box", padding: 14, display: "flex", flexDirection: "column", gap: 10, overflow: "hidden", background: "#20242d" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flex: "0 0 auto" }}>
+                <div style={{ display: "grid", gap: 3 }}>
+                  <strong style={{ color: "#e0e4ed", fontSize: 14 }}>HUD 전체 미리보기</strong>
+                  <span style={{ color: "#8992a3", fontSize: 10 }}>게임 화면 배치 · 캔버스 편집 내용 자동 반영</span>
+                </div>
+                <span style={{ flex: "0 0 auto", padding: "5px 8px", border: "1px solid #454d5c", borderRadius: 4, color: "#b8c1d0", fontSize: 10 }}>실시간</span>
+              </div>
+              <div style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", padding: 2 }}>
+                <div style={{ width: "100%", maxWidth: "100%", maxHeight: "100%", aspectRatio: "854 / 480", flex: "0 1 auto", position: "relative", overflow: "hidden", border: "2px solid #78869b", borderRadius: 3, boxShadow: "0 10px 30px rgba(0,0,0,.45)", background: "linear-gradient(180deg,#88b5e5 0%,#c2dcf4 54%,#77985f 54.2%,#557846 100%)" }}>
+                <div style={{ position: "absolute", left: 0, bottom: 0, width: "100%", height: "43%", background: "linear-gradient(180deg,#72945b 0 22%,#5d8248 22% 58%,#876a4d 58% 100%)" }} />
+                <div style={{ position: "absolute", left: "9%", top: "14%", width: "13%", height: "3%", background: "rgba(246,250,255,.82)", boxShadow: "3vw -1.2vw 0 rgba(246,250,255,.82), 6vw 0 0 rgba(246,250,255,.82)" }} />
+                <div style={{ position: "absolute", left: "70%", top: "20%", width: "2.5%", height: "24%", background: "#61442d", boxShadow: "-1.3vw -1.3vw 0 1vw #3d703e, 1.3vw -1.1vw 0 .8vw #315d35" }} />
+                {hudTextures.bossBarBackground && <img src={hudTextures.bossBarBackground.dataUrl} alt="보스 바 배경" style={{ position: "absolute", left: "35%", top: "4%", width: "30%", height: "2.4%", imageRendering: "pixelated" }} />}
+                {hudTextures.bossBarProgress && <img src={hudTextures.bossBarProgress.dataUrl} alt="보스 바 진행" style={{ position: "absolute", left: "35%", top: "4%", width: "21%", height: "2.4%", imageRendering: "pixelated" }} />}
+                {hudTextures.effectBackground && <div style={{ position: "absolute", right: "1.8%", top: "3%", display: "grid", gap: "0.7%" }}>{[0, 1, 2, 3].map((index) => <img key={index} src={(index % 2 === 0 ? hudTextures.effectBackground : hudTextures.effectBackgroundAmbient ?? hudTextures.effectBackground)?.dataUrl ?? ""} alt="상태 효과 배경" style={{ width: "5.2%", maxWidth: 46, aspectRatio: "1", imageRendering: "pixelated" }} />)}</div>}
+                <div style={{ position: "absolute", left: "31%", bottom: "23%", width: "19%", height: "4.5%", display: "flex" }}>{Array.from({ length: 10 }, (_, index) => <img key={index} src={(index < 8 ? hudTextures.armorFull : hudTextures.armorHalf ?? hudTextures.armorFull)?.dataUrl} alt="방어구" style={{ width: "10%", height: "100%", objectFit: "contain", imageRendering: "pixelated" }} />)}</div>
+                <div style={{ position: "absolute", left: "31%", bottom: "17.5%", width: "19%", height: "4.5%", display: "flex" }}>{Array.from({ length: 10 }, (_, index) => <img key={index} src={(index === 9 ? hudTextures.heartHalf ?? hudTextures.heartFull : hudTextures.heartFull)?.dataUrl} alt="체력" style={{ width: "10%", height: "100%", objectFit: "contain", imageRendering: "pixelated" }} />)}</div>
+                <div style={{ position: "absolute", right: "31%", bottom: "17.5%", width: "19%", height: "4.5%", display: "flex" }}>{Array.from({ length: 10 }, (_, index) => <img key={index} src={(index === 9 ? hudTextures.foodHalf ?? hudTextures.foodFull : hudTextures.foodFull)?.dataUrl} alt="허기" style={{ width: "10%", height: "100%", objectFit: "contain", imageRendering: "pixelated" }} />)}</div>
+                {hudTextures.air && <div style={{ position: "absolute", right: "31%", bottom: "23%", width: "19%", height: "4.5%", display: "flex" }}>{Array.from({ length: 10 }, (_, index) => <img key={index} src={(index === 9 ? hudTextures.airBursting ?? hudTextures.air : hudTextures.air)?.dataUrl} alt="산소" style={{ width: "10%", height: "100%", objectFit: "contain", imageRendering: "pixelated" }} />)}</div>}
+                {hudTextures.experienceBackground && <img src={hudTextures.experienceBackground.dataUrl} alt="경험치 배경" style={{ position: "absolute", left: "32.5%", bottom: "13%", width: "35%", height: "2.5%", imageRendering: "pixelated" }} />}
+                {hudTextures.experienceProgress && <img src={hudTextures.experienceProgress.dataUrl} alt="경험치 진행" style={{ position: "absolute", left: "32.5%", bottom: "13%", width: "18%", height: "2.5%", imageRendering: "pixelated" }} />}
+                <span style={{ position: "absolute", left: "49.3%", bottom: "15.5%", color: "#7bff20", fontSize: "clamp(8px, .7vw, 12px)", fontWeight: 700, textShadow: "1px 1px #25351b" }}>30</span>
+                {hudTextures.hotbar && <img src={hudTextures.hotbar.dataUrl} alt="핫바" style={{ position: "absolute", left: "32.5%", bottom: "2%", width: "35%", height: "10%", imageRendering: "pixelated" }} />}
+                {hudTextures.hotbarSelection && <img src={hudTextures.hotbarSelection.dataUrl} alt="선택 슬롯" style={{ position: "absolute", left: "47.5%", bottom: "1.5%", width: "5.2%", height: "10.5%", imageRendering: "pixelated" }} />}
+                {hudTextures.offhandLeft && <img src={hudTextures.offhandLeft.dataUrl} alt="왼손 슬롯" style={{ position: "absolute", left: "25.5%", bottom: "2%", width: "5.5%", height: "10%", imageRendering: "pixelated" }} />}
+                {hudTextures.offhandRight && <img src={hudTextures.offhandRight.dataUrl} alt="오른손 슬롯" style={{ position: "absolute", right: "25.5%", bottom: "2%", width: "5.5%", height: "10%", imageRendering: "pixelated" }} />}
+                {hudTextures.crosshair && <img src={hudTextures.crosshair.dataUrl} alt="조준점" style={{ position: "absolute", left: "48.2%", top: "47.8%", width: "3.6%", height: "6.4%", imageRendering: "pixelated", filter: "drop-shadow(0 0 1px rgba(0,0,0,.9))" }} />}
+                </div>
+              </div>
+              <div style={{ flex: "0 0 auto", padding: "10px", border: "1px solid #3b414e", borderRadius: 6, background: "#191d25", display: "grid", gap: 9 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
+                  <strong style={{ color: "#dce2ec", fontSize: 11 }}>그리기 설정</strong>
+                  <span style={{ color: "#8992a3", fontSize: 10 }}>전경색 · 브러시</span>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "38px minmax(110px, 1fr) minmax(95px, 1fr)", alignItems: "center", gap: 8 }}>
+                  <input aria-label="전경색 선택" type="color" value={color} onChange={(event) => { setColor(event.target.value.toUpperCase()); setSelectedPaletteColor(null); }} style={{ width: 36, height: 32, padding: 0, border: "1px solid #596273", borderRadius: 4, background: "transparent" }} />
+                  <label style={{ display: "grid", gap: 3, color: "#9da7b7", fontSize: 9 }}>색상 코드
+                    <input aria-label="색상 HEX 코드" type="text" value={colorHexDraft} maxLength={7} spellCheck={false} onChange={(event) => { const next = event.target.value.toUpperCase(); setColorHexDraft(next); if (/^#[0-9A-F]{6}$/.test(next)) setColor(next); }} onBlur={() => { if (!/^#[0-9A-F]{6}$/.test(colorHexDraft)) setColorHexDraft(color); }} style={{ width: "100%", minWidth: 0, boxSizing: "border-box", padding: "7px 8px", border: "1px solid #414653", borderRadius: 4, background: "#252a34", color: "#e1e6ef", fontSize: 12, fontFamily: "monospace" }} />
+                  </label>
+                  <div style={{ display: "grid", gap: 3, color: "#9da7b7", fontSize: 9 }}>브러시 크기 <strong style={{ color: "#e1e6ef", fontSize: 11 }}>{brushSize}px</strong>
+                    <input aria-label="브러시 크기" type="range" min={1} max={MAX_BRUSH_SIZE} step={1} value={brushSize} onChange={(event) => setBrushSize(Number(event.target.value))} style={{ width: "100%", accentColor: "#9273f2" }} />
+                  </div>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "auto minmax(80px, 1fr) auto", alignItems: "center", gap: 8 }}>
+                  <span style={{ color: "#9da7b7", fontSize: 9 }}>불투명도</span>
+                  <input aria-label="브러시 불투명도" type="range" min={1} max={100} step={1} value={brushOpacity} onChange={(event) => setBrushOpacity(Number(event.target.value))} style={{ width: "100%", accentColor: "#9273f2" }} />
+                  <strong style={{ color: "#e1e6ef", fontSize: 10 }}>{brushOpacity}%</strong>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
+                  <span style={{ color: "#9da7b7", fontSize: 9, marginRight: 3 }}>팔레트</span>
+                  {paletteColors.map((paletteColor) => <button key={paletteColor} type="button" title={`${paletteColor} 선택`} aria-label={`${paletteColor} 색상 선택`} aria-pressed={selectedPaletteColor === paletteColor} onClick={() => choosePaletteColor(paletteColor)} style={{ width: 20, height: 20, padding: 0, border: selectedPaletteColor === paletteColor ? "2px solid #fff" : "1px solid #697386", borderRadius: 3, background: paletteColor, boxShadow: selectedPaletteColor === paletteColor ? "0 0 0 2px #9273f2" : "none" }} />)}
+                </div>
+              </div>
+              <div style={{ flex: "0 0 auto", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, paddingTop: 8, borderTop: "1px solid #343843", color: "#8992a3", fontSize: 10 }}>
+                <span>왼쪽의 한 캔버스에서 텍스처를 편집하면 이 화면에 자동 반영됩니다.</span>
+                <span>연결된 텍스처 {vanillaWorkbenchRegions.length}개</span>
+              </div>
+            </div>
+          )}
+          {!isHudWorkbench && <div className="inspector">
+            <div className="panel-heading">속성 검사기</div>
+            <div className="inspector-tabs"><span className="inspector-tab active-inspector">속성</span><span className="inspector-tab">슬롯</span><span className="inspector-tab">액션</span></div>
+            <div className="property-group">
+              <div className="property-title">문서 정보</div>
+              <label>이름</label><div className="property-value">{selected}</div>
+              <label>작업 모드</label><div className="property-value">{mode === "vanilla" ? "Vanilla UI" : "Custom GUI"}</div>
+              <label>캔버스 크기</label><div className="property-value">{canvasWidth} × {canvasHeight}px</div>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6, marginTop: 7 }}>
+                <label style={{ display: "grid", gap: 4 }}>너비 (px)
+                  <input aria-label="캔버스 너비" type="number" min={1} max={MAX_CANVAS_SIDE} value={canvasSizeDraftWidth} onChange={(event) => setCanvasSizeDraftWidth(Number(event.target.value))} style={{ width: "100%", minWidth: 0, boxSizing: "border-box", padding: 6, border: "1px solid #414653", borderRadius: 4, background: "#191c23", color: "#c5cbd6", fontSize: 10 }} />
+                </label>
+                <label style={{ display: "grid", gap: 4 }}>높이 (px)
+                  <input aria-label="캔버스 높이" type="number" min={1} max={MAX_CANVAS_SIDE} value={canvasSizeDraftHeight} onChange={(event) => setCanvasSizeDraftHeight(Number(event.target.value))} style={{ width: "100%", minWidth: 0, boxSizing: "border-box", padding: 6, border: "1px solid #414653", borderRadius: 4, background: "#191c23", color: "#c5cbd6", fontSize: 10 }} />
+                </label>
+              </div>
+              <button onClick={applyCanvasSizeChange} style={{ width: "100%", marginTop: 6, padding: "7px 6px", border: "1px solid #66509b", borderRadius: 4, background: "#39304f", color: "#d7caff", fontSize: 10 }}>캔버스 크기 적용</button>
+              <div className="layer-footer" style={{ padding: 0, borderTop: 0, marginTop: 6 }}>
+                <button title="선택 영역이 아닌 캔버스 전체와 모든 레이어를 좌우 반전" onClick={() => flipEntireCanvas("horizontal")}>전체 좌우 반전 ↔</button>
+                <button title="선택 영역이 아닌 캔버스 전체와 모든 레이어를 상하 반전" onClick={() => flipEntireCanvas("vertical")}>전체 상하 반전 ↕</button>
+              </div>
+              <div style={{ marginTop: 4, color: "#8992a3", fontSize: 9, lineHeight: 1.4 }}>최대 {MAX_CANVAS_SIDE} × {MAX_CANVAS_SIDE}px · 크기를 줄이면 바깥쪽 픽셀이 잘립니다. 전체 반전은 숨겨진 레이어에도 적용됩니다.</div>
+              <label>확대 배율</label><div className="property-value">{zoom.toLocaleString()}%</div>
+              <label>활성 레이어</label><div className="property-value">{layers.find((layer) => layer.id === activeLayerId)?.name ?? "없음"}</div>
+              <label>선택 영역</label><div className="property-value">{selectionRect ? `${selectionRect.width} × ${selectionRect.height}px` : "없음"}</div>
+              <div className="layer-footer" style={{ padding: 0, borderTop: 0, marginTop: 8 }}>
+                <button title="Ctrl+A · 캔버스 전체 선택" onClick={selectAllCanvas}>전체 선택</button>
+                <button disabled={!selectionRect} title="Delete · 선택 영역 삭제" onClick={deleteSelection}>삭제</button>
+              </div>
+              <div className="layer-footer" style={{ padding: 0, borderTop: 0, marginTop: 5 }}>
+                <button disabled={!selectionRect} title="Ctrl+C · 선택 영역 복사" onClick={() => copySelectionToClipboard(false)}>복사</button>
+                <button disabled={!selectionRect} title="Ctrl+X · 선택 영역 잘라내기" onClick={() => copySelectionToClipboard(true)}>잘라내기</button>
+                <button disabled={!hasLayerClipboard} title="Ctrl+V · 새 레이어에 붙여넣기" onClick={pasteClipboardAsLayer}>붙여넣기</button>
+              </div>
+              <div className="layer-footer" style={{ padding: 0, borderTop: 0, marginTop: 5 }}>
+                <button disabled={!selectionRect} title="선택 영역 좌우 반전" aria-label="선택 영역 좌우 반전" onClick={() => flipSelection("horizontal")}>좌우 반전 ↔</button>
+                <button disabled={!selectionRect} title="선택 영역 상하 반전" aria-label="선택 영역 상하 반전" onClick={() => flipSelection("vertical")}>상하 반전 ↕</button>
+              </div>
+              <div className="layer-footer" style={{ padding: 0, borderTop: 0, marginTop: 5 }}>
+                <button disabled={!selectionRect} title="선택 영역을 시계 방향으로 90도 회전" onClick={() => rotateSelection("clockwise")}>시계 방향 90° ↻</button>
+                <button disabled={!selectionRect} title="선택 영역을 반시계 방향으로 90도 회전" onClick={() => rotateSelection("counterclockwise")}>반시계 90° ↺</button>
+              </div>
+              <button
+                disabled={!selectionRect}
+                title="보이는 모든 레이어를 합성해 선택 영역만 투명 PNG로 저장"
+                onClick={downloadSelectionPng}
+                style={{ width: "100%", marginTop: 6, padding: "7px 6px", border: "1px solid #66509b", borderRadius: 4, background: selectionRect ? "#39304f" : "#252a34", color: selectionRect ? "#d7caff" : "#747b88", fontSize: 10, cursor: selectionRect ? "pointer" : "not-allowed" }}
+              >
+                선택 영역 PNG 저장
+              </button>
+              <div style={{ marginTop: 10, padding: 8, border: "1px solid #3b414e", borderRadius: 4, background: "#191c23" }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, marginBottom: 7 }}>
+                  <strong style={{ color: "#c5cbd6", fontSize: 10 }}>마우스로 정밀 이동</strong>
+                  <div style={{ display: "flex", gap: 4 }}>
+                    <button type="button" disabled={!selectionRect} aria-pressed={selectionMoveStep === 1} onClick={() => setSelectionMoveStep(1)} style={{ padding: "4px 7px", border: selectionMoveStep === 1 ? "1px solid #9273f2" : "1px solid #414653", borderRadius: 3, background: selectionMoveStep === 1 ? "#39304f" : "#252a34", color: selectionMoveStep === 1 ? "#e0d5ff" : "#aeb6c5", fontSize: 9 }}>1px</button>
+                    <button type="button" disabled={!selectionRect} aria-pressed={selectionMoveStep === 10} onClick={() => setSelectionMoveStep(10)} style={{ padding: "4px 7px", border: selectionMoveStep === 10 ? "1px solid #9273f2" : "1px solid #414653", borderRadius: 3, background: selectionMoveStep === 10 ? "#39304f" : "#252a34", color: selectionMoveStep === 10 ? "#e0d5ff" : "#aeb6c5", fontSize: 9 }}>10px</button>
+                  </div>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 34px)", gridTemplateRows: "repeat(2, 30px)", justifyContent: "center", gap: 4 }}>
+                  <span />
+                  <button type="button" disabled={!selectionRect} title={`${selectionMoveStep}px 위로 이동`} aria-label={`${selectionMoveStep}px 위로 이동`} onClick={() => nudgeSelection(0, -selectionMoveStep)} style={{ border: "1px solid #414653", borderRadius: 4, background: "#252a34", color: "#d7dce7", fontSize: 15, cursor: selectionRect ? "pointer" : "not-allowed" }}>↑</button>
+                  <span />
+                  <button type="button" disabled={!selectionRect} title={`${selectionMoveStep}px 왼쪽으로 이동`} aria-label={`${selectionMoveStep}px 왼쪽으로 이동`} onClick={() => nudgeSelection(-selectionMoveStep, 0)} style={{ border: "1px solid #414653", borderRadius: 4, background: "#252a34", color: "#d7dce7", fontSize: 15, cursor: selectionRect ? "pointer" : "not-allowed" }}>←</button>
+                  <button type="button" disabled={!selectionRect} title={`${selectionMoveStep}px 아래로 이동`} aria-label={`${selectionMoveStep}px 아래로 이동`} onClick={() => nudgeSelection(0, selectionMoveStep)} style={{ border: "1px solid #414653", borderRadius: 4, background: "#252a34", color: "#d7dce7", fontSize: 15, cursor: selectionRect ? "pointer" : "not-allowed" }}>↓</button>
+                  <button type="button" disabled={!selectionRect} title={`${selectionMoveStep}px 오른쪽으로 이동`} aria-label={`${selectionMoveStep}px 오른쪽으로 이동`} onClick={() => nudgeSelection(selectionMoveStep, 0)} style={{ border: "1px solid #414653", borderRadius: 4, background: "#252a34", color: "#d7dce7", fontSize: 15, cursor: selectionRect ? "pointer" : "not-allowed" }}>→</button>
+                </div>
+                <div style={{ marginTop: 6, color: "#8992a3", fontSize: 9, textAlign: "center" }}>버튼을 클릭해 선택 영역을 {selectionMoveStep}px씩 이동합니다.</div>
+              </div>
+              <div style={{ marginTop: 6, color: "#8992a3", fontSize: 10, lineHeight: 1.5 }}>선택 영역 안쪽을 마우스로 드래그해 자유롭게 이동할 수도 있습니다. 방향키로 1px 이동 · Shift+방향키로 10px 이동 · Ctrl+A 전체 선택 · Delete 삭제 · Ctrl+C 복사 · Ctrl+X 잘라내기 · Ctrl+V 새 레이어 붙여넣기 · Esc 선택 해제</div>
+            </div>
+
+            <div className="property-group">
+              <div className="property-title">색상 및 팔레트</div>
+              <label>전경색</label>
+              <div className="color-row"><input aria-label="전경색 선택" type="color" value={color} onChange={(event) => { setColor(event.target.value.toUpperCase()); setSelectedPaletteColor(null); }} style={{ width: 30, height: 24, padding: 0, border: 0, background: "transparent" }} /><strong>{color.toUpperCase()}</strong></div>
+              <label>팔레트 색상 ({paletteColors.length}/{MAX_PALETTE_COLORS})</label>
+              <div role="group" aria-label="색상 팔레트" style={{ display: "grid", gridTemplateColumns: "repeat(8, minmax(0, 1fr))", gap: 5, padding: 8, border: "1px solid #3b414e", borderRadius: 4, background: "#191c23" }}>
+                {paletteColors.map((paletteColor) => {
+                  const isSelected = selectedPaletteColor === paletteColor;
+                  return <button key={paletteColor} type="button" title={`${paletteColor} 선택`} aria-label={`${paletteColor} 색상 선택`} aria-pressed={isSelected} onClick={() => choosePaletteColor(paletteColor)} style={{ width: "100%", aspectRatio: "1", minWidth: 0, padding: 0, border: isSelected ? "2px solid #ffffff" : "1px solid #707887", borderRadius: 3, background: paletteColor, boxShadow: isSelected ? "0 0 0 2px #9273f2" : "none" }} />;
+                })}
+              </div>
+              <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
+                <button onClick={addCurrentColorToPalette} style={{ flex: 1, padding: "6px 4px", border: "1px solid #414653", borderRadius: 4, background: "#30343f", color: "#c5cbd6", fontSize: 10 }}>현재 색상 추가</button>
+                <button onClick={removeSelectedPaletteColor} disabled={!selectedPaletteColor} style={{ flex: 1, padding: "6px 4px", border: "1px solid #414653", borderRadius: 4, background: "#30343f", color: "#c5cbd6", fontSize: 10, opacity: selectedPaletteColor ? 1 : 0.45 }}>선택 색상 삭제</button>
+              </div>
+              <div style={{ display: "flex", gap: 6, marginTop: 6 }}>
+                <button onClick={savePalette} style={{ flex: 1, padding: "6px 4px", border: "1px solid #66509b", borderRadius: 4, background: "#39304f", color: "#d7caff", fontSize: 10 }}>팔레트 저장</button>
+                <button onClick={loadPalette} style={{ flex: 1, padding: "6px 4px", border: "1px solid #414653", borderRadius: 4, background: "#30343f", color: "#c5cbd6", fontSize: 10 }}>저장본 불러오기</button>
+              </div>
+              <label>현재 레이어 색상 교체</label>
+              <div className="color-row"><input aria-label="교체할 기존 색상" type="color" value={replaceSourceColor} onChange={(event) => setReplaceSourceColor(event.target.value.toUpperCase())} style={{ width: 30, height: 24, padding: 0, border: 0, background: "transparent" }} /><span>{replaceSourceColor.toUpperCase()} → {color.toUpperCase()}</span></div>
+              <label style={{ display: "flex", justifyContent: "space-between", marginTop: 8 }}>색상 허용 오차 <strong>{replaceTolerance}</strong></label>
+              <input
+                aria-label="색상 교체 허용 오차"
+                type="range"
+                min={0}
+                max={255}
+                step={1}
+                value={replaceTolerance}
+                onChange={(event) => setReplaceTolerance(Number(event.target.value))}
+                style={{ width: "100%", accentColor: "#9273f2" }}
+              />
+              <button onClick={replaceActiveLayerColor} style={{ width: "100%", marginTop: 6, padding: "7px 6px", border: "1px solid #414653", borderRadius: 4, background: "#30343f", color: "#c5cbd6", fontSize: 10 }}>색상 일괄 교체</button>
+              <div style={{ marginTop: 5, color: "#8992a3", fontSize: 10, lineHeight: 1.5 }}>0은 정확히 같은 색만 교체하고, 값을 높이면 RGB 각 채널의 색상 차이가 설정값 이하인 픽셀도 함께 바꿉니다. 투명도는 유지됩니다.</div>
+            </div>
+
+            <div className="property-group">
+              <div className="property-title">그리기 설정</div>
+              <label>브러시 불투명도: {brushOpacity}%</label>
+              <input aria-label="브러시 불투명도" type="range" min={1} max={100} step={1} value={brushOpacity} onChange={(event) => setBrushOpacity(Number(event.target.value))} style={{ width: "100%", accentColor: "#9273f2" }} />
+              <label>브러시 크기: {brushSize}px</label>
+              <div className="property-value" style={{ display: "flex", alignItems: "center", gap: 8 }}><button onClick={() => setBrushSize((value) => Math.max(1, value - 1))}>−</button><strong>{brushSize} px</strong><button onClick={() => setBrushSize((value) => Math.min(MAX_BRUSH_SIZE, value + 1))}>＋</button></div>
+              <input aria-label="브러시 크기" type="range" min={1} max={MAX_BRUSH_SIZE} step={1} value={brushSize} onChange={(event) => setBrushSize(Number(event.target.value))} style={{ width: "100%", marginTop: 10, accentColor: "#9273f2" }} />
+              <label style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 10, cursor: tool === "pencil" && brushSize === 1 ? "pointer" : "not-allowed" }}>
+                <input
+                  aria-label="픽셀 퍼펙트 연필"
+                  type="checkbox"
+                  checked={pixelPerfectEnabled}
+                  disabled={tool !== "pencil" || brushSize !== 1 || isHudWorkbench}
+                  onChange={(event) => setPixelPerfectEnabled(event.target.checked)}
+                />
+                <strong style={{ color: pixelPerfectEnabled ? "#d7caff" : "#c5cbd6" }}>픽셀 퍼펙트</strong>
+                <span style={{ color: "#8992a3", fontSize: 9 }}>Aseprite 스타일</span>
+              </label>
+              <div style={{ marginTop: 4, color: "#8992a3", fontSize: 9, lineHeight: 1.45 }}>
+                {isHudWorkbench ? "한 캔버스 안의 확대된 아이콘은 일반 픽셀 도구로 편집합니다." : "1px 연필의 직각 꺾임에서 불필요한 코너 픽셀을 정리합니다. 연필 도구와 브러시 1px에서 사용할 수 있습니다."}
+              </div>
+              <label>브러시 단축키</label><div className="property-value">[ 감소　 /　 ] 증가</div>
+              <label>격자 표시</label><div className="property-value">{showGrid ? "켜짐" : "꺼짐"}</div>
+            </div>
+          </div>}
+
+          <div className="layers-panel" style={isHudWorkbench ? { flex: "0 0 165px", height: 165, maxHeight: 165, minHeight: 140, overflowY: "auto", borderTop: "1px solid #343843" } : undefined}>
+            <div className="panel-heading"><span>레이어 ({layers.length})</span><button className="layer-add" onClick={addLayer} title="새 레이어 추가">＋</button></div>
+            <div className="layers-list">
+              {[...layers].reverse().map((layer) => {
+                const layerIndex = layers.findIndex((item) => item.id === layer.id);
+                return <div key={layer.id} className={activeLayerId === layer.id ? "layer-row active-layer-row" : "layer-row"}>
+                  <button className="layer-control" title={layer.visible ? "레이어 숨기기" : "레이어 표시"} onClick={() => toggleLayerVisibility(layer.id)}>{layer.visible ? "◉" : "○"}</button>
+                  <button className="layer-control" title={layer.locked ? "잠금 해제" : "레이어 잠금"} aria-label={`${layer.name} ${layer.locked ? "잠금 해제" : "잠금"}`} onClick={() => toggleLayerLock(layer.id)}>{layer.locked ? "🔒" : "🔓"}</button>
+                  <button className="layer-control" title={layer.alphaLocked ? "투명 픽셀 잠금 해제" : "투명 픽셀 잠금"} aria-label={`${layer.name} ${layer.alphaLocked ? "투명 픽셀 잠금 해제" : "투명 픽셀 잠금"}`} aria-pressed={layer.alphaLocked} onClick={() => toggleLayerAlphaLock(layer.id)} style={layer.alphaLocked ? { color: "#e0d4ff", background: "#493963", borderColor: "#8b70c4" } : undefined}>α</button>
+                  <button className="layer-control" title="레이어 위로" aria-label={`${layer.name} 레이어 위로`} disabled={layerIndex === layers.length - 1} onClick={() => moveLayer(layer.id, "up")}>↑</button>
+                  <button className="layer-control" title="레이어 아래로" aria-label={`${layer.name} 레이어 아래로`} disabled={layerIndex === 0} onClick={() => moveLayer(layer.id, "down")}>↓</button>
+                  {editingLayerId === layer.id ? <div className="layer-rename-editor">
+                    <input className="layer-rename-input" aria-label="새 레이어 이름" value={editingLayerName} onChange={(event) => setEditingLayerName(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); commitLayerRename(layer.id); } if (event.key === "Escape") { event.preventDefault(); cancelLayerRename(); } }} autoFocus maxLength={48} />
+                    <button className="layer-control rename-confirm" title="이름 저장" onClick={() => commitLayerRename(layer.id)}>✓</button>
+                    <button className="layer-control" title="취소" onClick={cancelLayerRename}>×</button>
+                  </div> : <button className="layer-name" onClick={() => { activeLayerRef.current = layer.id; setActiveLayerId(layer.id); }}>{layer.name}</button>}
+                  {editingLayerId !== layer.id && <button className="layer-control" title="이름 변경" onClick={() => startRenameLayer(layer.id)}>✎</button>}
+                  <button className="layer-control" title="복제" onClick={() => duplicateLayer(layer.id)}>▣</button>
+                  <button className="layer-control danger" title="삭제" onClick={() => deleteLayer(layer.id)}>×</button>
+                </div>;
+              })}
+            </div>
+            <div className="layer-footer"><button title="활성 레이어를 바로 아래 레이어와 병합" onClick={() => mergeLayerDown(activeLayerId)}>병합 ↓</button><button onClick={() => duplicateLayer(activeLayerId)}>복제</button><button onClick={() => deleteLayer(activeLayerId)}>삭제</button></div>
+            <div style={{ marginTop: 8, paddingTop: 8, borderTop: "1px solid #343a46" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 5, color: "#c5cbd6", fontSize: 10 }}>
+                <span>선택 레이어 불투명도</span>
+                <strong>{activeLayer?.opacity ?? 100}%</strong>
+              </div>
+              <input
+                aria-label="선택 레이어 불투명도"
+                type="range"
+                min={0}
+                max={100}
+                step={1}
+                value={activeLayer?.opacity ?? 100}
+                disabled={!activeLayer}
+                onChange={(event) => { if (activeLayer) setLayerOpacity(activeLayer.id, Number(event.target.value)); }}
+                onPointerUp={commitLayerOpacityChange}
+                onPointerCancel={commitLayerOpacityChange}
+                onKeyUp={commitLayerOpacityChange}
+                onBlur={commitLayerOpacityChange}
+                style={{ width: "100%", accentColor: "#9273f2" }}
+              />
+              <div style={{ marginTop: 5, color: "#8992a3", fontSize: 9, lineHeight: 1.45 }}>α 잠금: 투명 영역은 보호하고 기존 픽셀에만 그립니다.</div>
+            </div>
+          </div>
+        </aside>
+      </div>
+
+      <footer className="global-status"><span>● MGUI Studio</span><span>{mode === "vanilla" ? "Vanilla UI" : "Custom GUI"}</span><span>{selected}</span><span className="global-right">{notice} · 기록 {historyRef.current.length}/51</span></footer>
+    </main>
+  );
+}
+
+export default App;
