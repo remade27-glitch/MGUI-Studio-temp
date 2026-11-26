@@ -2696,6 +2696,9 @@ function App() {
     bossBarProgress: findTextureBySuffix(vanillaLibraryTextures, "/sprites/boss_bar/purple_progress.png"),
   };
   const canvasScale = zoom / 100;
+  const selectedHudTexture = selectedHudTexturePath
+    ? importedTextures.find((texture) => texture.path === selectedHudTexturePath)
+    : undefined;
   // 선택 조절점은 stage가 아닌 실제 canvas의 화면 좌표를 기준으로 배치합니다.
   // 캔버스가 stage 안에서 패딩/정렬 등의 이유로 이동해도 조절점이 선택 테두리와 어긋나지 않습니다.
   const isHudWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "HUD" && vanillaWorkbenchActive;
@@ -3136,7 +3139,7 @@ function App() {
             </div>
           ) : (
           <>
-          <div className="document-tab"><span className="document-icon">▧</span>{isHudWorkbench ? "HUD 텍스처 모음" : selected}<span className="tab-close">×</span></div>
+          <div className="document-tab"><span className="document-icon">▧</span>{isHudWorkbench ? `${selectedHudTexture?.displayName ?? "HUD 스프라이트"} 편집` : selected}<span className="tab-close">×</span></div>
           <div className="canvas-toolbar" style={{ overflowX: "auto", justifyContent: "flex-start" }}>
             <div className="tool-group">
               {toolItems.map(([id, label, shortcut]) => <button key={id} title={id === "select" ? "바깥 드래그: 선택 · 안쪽 드래그: 이동 · 테두리 조절점 드래그: 크기 변경 (V)" : `${label} (${shortcut})`} className={tool === id ? "tool active-tool" : "tool"} onClick={() => setTool(id)}>{label}</button>)}
@@ -3154,7 +3157,7 @@ function App() {
           </div>
 
           <div className="canvas-area" style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, display: "flex", flexDirection: "column" }}>
-            <div className="canvas-caption" style={{ flex: "0 0 auto" }}><span>{isHudWorkbench ? "HUD 텍스처 모음 · 종류별 그룹" : selected}</span><span>{canvasWidth} × {canvasHeight}px · {isHudWorkbench ? "각 이미지 영역은 개별 원본 PNG로 반영" : "원본 픽셀 크기 유지"}</span></div>
+            <div className="canvas-caption" style={{ flex: "0 0 auto" }}><span>{isHudWorkbench ? `${selectedHudTexture?.displayName ?? "HUD 스프라이트"} 개별 편집` : selected}</span><span>{canvasWidth} × {canvasHeight}px · {isHudWorkbench ? "1칸 = 원본 PNG 1픽셀 · 투명 배경" : "원본 픽셀 크기 유지"}</span></div>
             <div ref={canvasScrollRef} className="canvas-scroll" title="마우스 휠: 포인터 위치를 기준으로 확대·축소" style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, overflow: "auto" }} onWheel={handleCanvasWheel} onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
               event.preventDefault();
               const droppedFiles = Array.from(event.dataTransfer.files) as File[];
