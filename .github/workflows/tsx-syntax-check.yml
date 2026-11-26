@@ -1,0 +1,43 @@
+name: Temporary TSX syntax check
+
+on:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  tsx-syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install TypeScript
+        run: npm install --no-save --no-package-lock typescript
+      - name: Check TSX syntax
+        run: |
+          node <<'NODE'
+          const fs = require("node:fs");
+          const ts = require("typescript");
+          const source = fs.readFileSync("App.tsx", "utf8");
+          const result = ts.transpileModule(source, {
+            fileName: "App.tsx",
+            reportDiagnostics: true,
+            compilerOptions: {
+              jsx: ts.JsxEmit.ReactJSX,
+              target: ts.ScriptTarget.ES2022,
+              module: ts.ModuleKind.ESNext,
+            },
+          });
+          const diagnostics = result.diagnostics ?? [];
+          if (diagnostics.length) {
+            for (const diagnostic of diagnostics) {
+              console.error(ts.flattenDiagnosticMessageText(diagnostic.messageText, "\n"));
+            }
+            process.exit(1);
+          }
+          console.log("App.tsx TSX syntax check passed.");
+          NODE
