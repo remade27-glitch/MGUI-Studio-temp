@@ -507,6 +507,7 @@ function App() {
   const vanillaWorkbenchActiveRef = useRef(false);
   const vanillaWorkbenchBackupRef = useRef<HistorySnapshot | null>(null);
   const vanillaWorkbenchRegionsRef = useRef<VanillaWorkbenchRegion[]>([]);
+  const vanillaHudLoadSequenceRef = useRef(0);
   const [showGrid, setShowGrid] = useState(true);
   const [color, setColor] = useState("#252830");
   const [colorHexDraft, setColorHexDraft] = useState("#252830");
@@ -542,6 +543,7 @@ function App() {
   const [textureCategoryFilter, setTextureCategoryFilter] = useState("전체");
   const [textureSearch, setTextureSearch] = useState("");
   const [selectedTexturePath, setSelectedTexturePath] = useState<string | null>(null);
+  const [selectedHudTexturePath, setSelectedHudTexturePath] = useState<string | null>(null);
   const [isImportingArchive, setIsImportingArchive] = useState(false);
   const [notice, setNotice] = useState("준비 완료");
 
@@ -582,7 +584,8 @@ function App() {
       const snappedX = region ? region.x + Math.floor((x - region.x) / scale) * scale : x;
       const snappedY = region ? region.y + Math.floor((y - region.y) / scale) * scale : y;
       const scaledBrushSize = Math.max(1, brushSize * scale);
-      const offset = Math.floor(scaledBrushSize / 2);
+      // 확대 배치된 HUD 영역에서는 브러시 중심을 확대 배율이 아닌 원본 픽셀 단위로 계산합니다.
+      const offset = region ? Math.floor(brushSize / 2) * scale : Math.floor(scaledBrushSize / 2);
       context.fillRect(snappedX - offset, snappedY - offset, scaledBrushSize, scaledBrushSize);
     };
     const drawPixelLine = (from: Point, to: Point) => {
@@ -884,6 +887,28 @@ function App() {
     setNotice(`캔버스를 화면에 맞췄습니다 (${fittedZoom.toLocaleString()}%).`);
   }
 
+  function fitVanillaHudTextureToView() {
+    const viewport = canvasScrollRef.current;
+    const { width, height } = sizeRef.current;
+    if (!viewport || viewport.clientWidth <= 0 || viewport.clientHeight <= 0) {
+      applyZoom(calculateRecommendedZoom(width, height));
+      return;
+    }
+
+    // 개별 HUD 스프라이트는 픽셀 경계를 선명하게 보기 위해 정수 CSS 배율만 사용합니다.
+    const availableWidth = Math.max(1, viewport.clientWidth - 48);
+    const availableHeight = Math.max(1, viewport.clientHeight - 48);
+    const integerPixelScale = Math.max(1, Math.floor(Math.min(availableWidth / width, availableHeight / height)));
+    applyZoom(Math.min(MAX_ZOOM, integerPixelScale * 100));
+    window.requestAnimationFrame(() => {
+      const currentViewport = canvasScrollRef.current;
+      if (currentViewport) {
+        currentViewport.scrollLeft = 0;
+        currentViewport.scrollTop = 0;
+      }
+    });
+  }
+
   function setCanvasToActualSize() {
     applyZoom(100);
     window.requestAnimationFrame(() => {
@@ -1146,7 +1171,8 @@ function App() {
     const paintX = region ? region.x + Math.floor((point.x - region.x) / scale) * scale : point.x;
     const paintY = region ? region.y + Math.floor((point.y - region.y) / scale) * scale : point.y;
     const scaledBrushSize = Math.max(1, brushSize * scale);
-    const offset = Math.floor(scaledBrushSize / 2);
+    // HUD 스프라이트 편집은 원본 픽셀 좌표를 기준으로 브러시를 정렬합니다.
+    const offset = region ? Math.floor(brushSize / 2) * scale : Math.floor(scaledBrushSize / 2);
     if (tool === "eraser") {
       context.clearRect(paintX - offset, paintY - offset, scaledBrushSize, scaledBrushSize);
     } else {
@@ -2692,6 +2718,115 @@ function App() {
     </div>
   );
 
+  async function openVanillaHudTextureEditor(texture: ImportedTexture, initial = false) {
+    if (!initial && !vanillaWorkbenchActiveRef.current) return;
+    if (!initial && selectedHudTexturePath === texture.path) return;
+
+    // 기존 스프라이트의 현재 편집 결과를 먼저 원본 텍스처 데이터에 반영합니다.
+    if (!initial) syncVanillaWorkbenchTextures();
+    const loadSequence = ++vanillaHudLoadSequenceRef.current;
+    setNotice(`${texture.displayName} 편집 캔버스를 여는 중...`);
+
+    try {
+      const image = new Image();
+      await new Promise<void>((resolve, reject) => {
+        image.onload = () => resolve();
+        image.onerror = () => reject(new Error("HUD 텍스처 이미지를 열지 못했습니다."));
+        image.src = texture.dataUrl;
+      });
+      if (loadSequence !== vanillaHudLoadSequenceRef.current) return;
+      if (image.naturalWidth < 1 || image.naturalHeight < 1
+        || image.naturalWidth > MAX_CANVAS_SIDE || image.naturalHeight > MAX_CANVAS_SIDE) {
+        throw new Error(`지원하지 않는 텍스처 크기입니다: ${image.naturalWidth} × ${image.naturalHeight}px`);
+      }
+
+      if (!vanillaWorkbenchBackupRef.current) vanillaWorkbenchBackupRef.current = createSnapshot();
+
+      // 개별 HUD 스프라이트는 합성 보드에 확대해 얹지 않고 원본 픽셀 크기 그대로 편집합니다.
+      // 따라서 캔버스 좌표 1칸이 원본 PNG의 픽셀 1개와 정확히 대응합니다.
+      const width = image.naturalWidth;
+      const height = image.naturalHeight;
+      const backgroundCanvas = document.createElement("canvas");
+      const textureCanvas = document.createElement("canvas");
+      backgroundCanvas.width = width;
+      backgroundCanvas.height = height;
+      textureCanvas.width = width;
+      textureCanvas.height = height;
+      const textureContext = textureCanvas.getContext("2d");
+      if (!textureContext) throw new Error("개별 텍스처 편집 캔버스를 만들지 못했습니다.");
+      textureContext.imageSmoothingEnabled = false;
+      textureContext.clearRect(0, 0, width, height);
+      textureContext.drawImage(image, 0, 0);
+
+      const backgroundLayer: LayerMeta = {
+        id: 1, name: "투명 배경", visible: true, locked: true, alphaLocked: false, opacity: 100,
+      };
+      const textureLayer: LayerMeta = {
+        id: 2, name: texture.displayName, visible: true, locked: false, alphaLocked: false, opacity: 100,
+      };
+      layerCanvasesRef.current = new Map([[1, backgroundCanvas], [2, textureCanvas]]);
+      layersRef.current = [backgroundLayer, textureLayer];
+      setLayers(layersRef.current);
+      activeLayerRef.current = 2;
+      setActiveLayerId(2);
+      nextLayerIdRef.current = 3;
+
+      sizeRef.current = { width, height };
+      setCanvasWidth(width);
+      setCanvasHeight(height);
+      setCanvasSizeDraftWidth(width);
+      setCanvasSizeDraftHeight(height);
+
+      selectionRef.current = null;
+      setSelectionRect(null);
+      movePreviewRef.current = null;
+      moveStartPositionRef.current = null;
+      selectionResizePreviewRef.current = null;
+      shapePreviewRef.current = null;
+      pixelPerfectStrokeRef.current = null;
+      isMovingRef.current = false;
+      isDrawingRef.current = false;
+      isSelectingRef.current = false;
+      lastPointRef.current = null;
+
+      const region: VanillaWorkbenchRegion = {
+        texturePath: texture.path,
+        x: 0,
+        y: 0,
+        drawWidth: width,
+        drawHeight: height,
+        sourceWidth: width,
+        sourceHeight: height,
+        scale: 1,
+      };
+      vanillaWorkbenchRegionsRef.current = [region];
+      setVanillaWorkbenchRegions([region]);
+
+      historyRef.current = [createSnapshot()];
+      historyIndexRef.current = 0;
+      setHistoryVersion((value) => value + 1);
+
+      vanillaWorkbenchActiveRef.current = true;
+      setVanillaWorkbenchActive(true);
+      setSelectedVanillaPage("HUD");
+      setSelected("HUD");
+      setSelectedTexturePath(texture.path);
+      setSelectedHudTexturePath(texture.path);
+      setShowVanillaLibrary(true);
+      setShowGrid(true);
+      if (initial) {
+        setActiveTab("탐색기");
+        setTool("pencil");
+      }
+      renderComposite();
+      setNotice(`${texture.displayName} · ${width} × ${height}px 개별 편집 캔버스를 열었습니다. 1칸이 원본 1픽셀입니다.`);
+    } catch (error) {
+      console.error("Could not open a HUD texture editor:", error);
+      const detail = error instanceof Error ? error.message : String(error);
+      setNotice(`HUD 텍스처 편집 화면을 열지 못했습니다: ${detail}`);
+    }
+  }
+
   async function buildVanillaHudWorkbench() {
     if (vanillaWorkbenchActiveRef.current) return;
     if (vanillaLibraryTextures.length === 0) {
@@ -2699,196 +2834,22 @@ function App() {
       return;
     }
 
-    // HUD 작업 캔버스에는 실제 수정에 필요한 상태별 텍스처를 종류별 1~2개씩 배치합니다.
-    // 별도의 개별 파일 편집 화면으로 이동하지 않고 이 한 캔버스에서 여러 텍스처를 함께 수정합니다.
-    const groupSpecs: Array<{ title: string; items: Array<ImportedTexture | undefined> }> = [
-      { title: "체력", items: [hudTextures.heartFull, hudTextures.heartHalf] },
-      { title: "방어구", items: [hudTextures.armorFull, hudTextures.armorHalf] },
-      { title: "허기", items: [hudTextures.foodFull, hudTextures.foodHalf] },
-      { title: "산소", items: [hudTextures.air, hudTextures.airBursting] },
-      { title: "핫바", items: [hudTextures.hotbar, hudTextures.hotbarSelection] },
-      { title: "손 슬롯", items: [hudTextures.offhandLeft, hudTextures.offhandRight] },
-      { title: "경험치", items: [hudTextures.experienceBackground, hudTextures.experienceProgress] },
-      { title: "조준점", items: [hudTextures.crosshair] },
-      { title: "보스 바", items: [hudTextures.bossBarBackground, hudTextures.bossBarProgress] },
-      { title: "상태 효과", items: [hudTextures.effectBackground, hudTextures.effectBackgroundAmbient] },
-    ];
+    const availableModernTextures = Object.values(hudTextures)
+      .filter((texture): texture is ImportedTexture => Boolean(texture));
+    const legacyWidgets = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/widgets.png", "/gui/widgets.png");
+    const initialTexture = hudTextures.heartFull
+      ?? hudTextures.hotbar
+      ?? availableModernTextures[0]
+      ?? hudAtlas
+      ?? legacyWidgets;
 
-    let groups = groupSpecs
-      .map((group) => ({ title: group.title, items: group.items.filter((item): item is ImportedTexture => Boolean(item)) }))
-      .filter((group) => group.items.length > 0);
-
-    // 구버전은 개별 스프라이트 대신 큰 아틀라스를 사용하므로 파일 전체를 한 영역으로 보여줍니다.
-    // 아틀라스 내부의 아이콘을 자동 분리하는 기능은 아직 연결하지 않습니다.
-    let legacyAtlasMode = false;
-    if (groups.length === 0) {
-      const legacyWidgets = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/widgets.png", "/gui/widgets.png");
-      const legacyItems = [hudAtlas, legacyWidgets].filter((item): item is ImportedTexture => Boolean(item));
-      if (legacyItems.length > 0) {
-        groups = [{ title: "구버전 HUD 아틀라스", items: legacyItems }];
-        legacyAtlasMode = true;
-      }
-    }
-
-    if (groups.length === 0) {
+    if (!initialTexture) {
       setNotice("현재 리소스에서 편집 가능한 HUD 텍스처를 찾지 못했습니다. Minecraft 버전 또는 리소스팩을 확인해 주세요.");
       return;
     }
 
-    setNotice("HUD 텍스처를 종류별로 한 캔버스에 배치하고 있습니다...");
-    const boardWidth = 1480;
-    const groupWidth = legacyAtlasMode ? 1432 : 700;
-    const groupHeight = legacyAtlasMode ? 412 : 248;
-    const boardHeight = legacyAtlasMode ? 460 : 48 + Math.ceil(groups.length / 2) * 268;
-    const backgroundCanvas = document.createElement("canvas");
-    const textureCanvas = document.createElement("canvas");
-    backgroundCanvas.width = boardWidth;
-    backgroundCanvas.height = boardHeight;
-    textureCanvas.width = boardWidth;
-    textureCanvas.height = boardHeight;
-    const backgroundContext = backgroundCanvas.getContext("2d");
-    const textureContext = textureCanvas.getContext("2d");
-    if (!backgroundContext || !textureContext) {
-      setNotice("HUD 편집 캔버스를 만들지 못했습니다.");
-      return;
-    }
-
-    backgroundContext.fillStyle = "#171b23";
-    backgroundContext.fillRect(0, 0, boardWidth, boardHeight);
-    backgroundContext.imageSmoothingEnabled = false;
-    textureContext.imageSmoothingEnabled = false;
-    const regions: VanillaWorkbenchRegion[] = [];
-
-    for (let groupIndex = 0; groupIndex < groups.length; groupIndex += 1) {
-      const group = groups[groupIndex];
-      const column = legacyAtlasMode ? 0 : groupIndex % 2;
-      const row = legacyAtlasMode ? 0 : Math.floor(groupIndex / 2);
-      const groupX = legacyAtlasMode ? 24 : 24 + column * 716;
-      const groupY = legacyAtlasMode ? 24 : 24 + row * 268;
-
-      backgroundContext.fillStyle = "#252b36";
-      backgroundContext.fillRect(groupX, groupY, groupWidth, groupHeight);
-      backgroundContext.strokeStyle = "#5a6473";
-      backgroundContext.lineWidth = 2;
-      backgroundContext.strokeRect(groupX + 1, groupY + 1, groupWidth - 2, groupHeight - 2);
-      backgroundContext.fillStyle = "#dbe1eb";
-      backgroundContext.font = "bold 20px sans-serif";
-      backgroundContext.fillText(group.title, groupX + 18, groupY + 31);
-      backgroundContext.strokeStyle = "#46505f";
-      backgroundContext.lineWidth = 1;
-      backgroundContext.beginPath();
-      backgroundContext.moveTo(groupX + 16, groupY + 43);
-      backgroundContext.lineTo(groupX + groupWidth - 16, groupY + 43);
-      backgroundContext.stroke();
-
-      const cellGap = legacyAtlasMode ? 20 : 14;
-      const cellWidth = legacyAtlasMode ? 686 : (group.items.length === 1 ? 360 : 326);
-      const cellHeight = legacyAtlasMode ? 330 : 178;
-      const cellStartX = legacyAtlasMode
-        ? groupX + 20
-        : group.items.length === 1
-          ? groupX + (groupWidth - cellWidth) / 2
-          : groupX + 14;
-      const cellY = groupY + 54;
-
-      for (let itemIndex = 0; itemIndex < group.items.length; itemIndex += 1) {
-        const texture = group.items[itemIndex];
-        const cellX = cellStartX + itemIndex * (cellWidth + cellGap);
-        backgroundContext.fillStyle = "#191e27";
-        backgroundContext.fillRect(cellX, cellY, cellWidth, cellHeight);
-        backgroundContext.strokeStyle = "#394351";
-        backgroundContext.lineWidth = 1;
-        backgroundContext.strokeRect(cellX + 0.5, cellY + 0.5, cellWidth - 1, cellHeight - 1);
-        backgroundContext.fillStyle = "#d5dce7";
-        backgroundContext.font = "bold 14px sans-serif";
-        backgroundContext.fillText(texture.displayName.slice(0, 36), cellX + 12, cellY + 22);
-        backgroundContext.fillStyle = "#8995a6";
-        backgroundContext.font = "11px sans-serif";
-        backgroundContext.fillText(`${texture.width} × ${texture.height}px`, cellX + 12, cellY + 40);
-
-        try {
-          const image = new Image();
-          await new Promise<void>((resolve, reject) => {
-            image.onload = () => resolve();
-            image.onerror = () => reject(new Error(`${texture.name} 이미지 로드 실패`));
-            image.src = texture.dataUrl;
-          });
-
-          const maxWidth = legacyAtlasMode ? 640 : 284;
-          const maxHeight = legacyAtlasMode ? 270 : 122;
-          // 현대 HUD 스프라이트는 정수 배율로 확대해 화면에서 픽셀 단위 편집이 쉽도록 합니다.
-          // 구버전 아틀라스는 원본 크기를 유지합니다.
-          const scale = legacyAtlasMode
-            ? 1
-            : Math.max(1, Math.min(10, Math.floor(maxWidth / image.naturalWidth), Math.floor(maxHeight / image.naturalHeight)));
-          const drawWidth = image.naturalWidth * scale;
-          const drawHeight = image.naturalHeight * scale;
-          const imageX = cellX + Math.round((cellWidth - drawWidth) / 2);
-          const imageY = cellY + 48 + Math.round((cellHeight - 52 - drawHeight) / 2);
-          textureContext.drawImage(image, imageX, imageY, drawWidth, drawHeight);
-          regions.push({
-            texturePath: texture.path,
-            x: imageX,
-            y: imageY,
-            drawWidth,
-            drawHeight,
-            sourceWidth: image.naturalWidth,
-            sourceHeight: image.naturalHeight,
-            scale,
-          });
-        } catch (error) {
-          console.warn("Could not place a HUD texture on the workbench:", error);
-        }
-      }
-    }
-
-    if (regions.length === 0) {
-      setNotice("HUD 텍스처를 캔버스에 배치하지 못했습니다.");
-      return;
-    }
-
-    try {
-      if (!vanillaWorkbenchBackupRef.current) vanillaWorkbenchBackupRef.current = createSnapshot();
-      const backgroundLayer: LayerMeta = { id: 1, name: "분류 안내 배경", visible: true, locked: true, alphaLocked: false, opacity: 100 };
-      const textureLayer: LayerMeta = { id: 2, name: "HUD 텍스처 모음", visible: true, locked: false, alphaLocked: false, opacity: 100 };
-      layerCanvasesRef.current = new Map([[1, backgroundCanvas], [2, textureCanvas]]);
-      layersRef.current = [backgroundLayer, textureLayer];
-      setLayers(layersRef.current);
-      activeLayerRef.current = 2;
-      setActiveLayerId(2);
-      nextLayerIdRef.current = 3;
-      sizeRef.current = { width: boardWidth, height: boardHeight };
-      setCanvasWidth(boardWidth);
-      setCanvasHeight(boardHeight);
-      setCanvasSizeDraftWidth(boardWidth);
-      setCanvasSizeDraftHeight(boardHeight);
-      selectionRef.current = null;
-      setSelectionRect(null);
-      movePreviewRef.current = null;
-      selectionResizePreviewRef.current = null;
-      shapePreviewRef.current = null;
-      pixelPerfectStrokeRef.current = null;
-      historyRef.current = [createSnapshot()];
-      historyIndexRef.current = 0;
-      setHistoryVersion((value) => value + 1);
-      vanillaWorkbenchRegionsRef.current = regions;
-      setVanillaWorkbenchRegions(regions);
-      vanillaWorkbenchActiveRef.current = true;
-      setVanillaWorkbenchActive(true);
-      setSelected("HUD 텍스처 모음");
-      setSelectedTexturePath(null);
-      setShowVanillaLibrary(true);
-      setActiveTab("탐색기");
-      setTool("pencil");
-      setShowGrid(false);
-      // HUD 작업 캔버스는 100% 정수 배율로 표시해 픽셀 경계와 포인터 좌표가 반 픽셀씩 어긋나지 않게 합니다.
-      applyZoom(100);
-      setSaved(true);
-      setNotice(`HUD 텍스처 ${regions.length}개를 종류별로 한 캔버스에 배치했습니다. 캔버스에서 바로 편집하고 오른쪽 전체 미리보기로 결과를 확인하세요.`);
-    } catch (error) {
-      console.error("Could not initialize the HUD workbench:", error);
-      setNotice("HUD 편집 작업 공간을 초기화하지 못했습니다.");
-    }
+    setNotice("HUD 개별 스프라이트 편집 화면을 준비하고 있습니다...");
+    await openVanillaHudTextureEditor(initialTexture, true);
   }
 
   function syncVanillaWorkbenchTextures() {
@@ -2971,7 +2932,7 @@ function App() {
 
   useEffect(() => {
     if (!vanillaWorkbenchActive || !isHudWorkbench) return;
-    window.requestAnimationFrame(() => fitCanvasToView());
+    window.requestAnimationFrame(() => fitVanillaHudTextureToView());
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [vanillaWorkbenchActive, isHudWorkbench, canvasWidth, canvasHeight]);
 
@@ -3076,6 +3037,7 @@ function App() {
                       type="button"
                       aria-pressed={selectedVanillaPage === page}
                       onClick={() => {
+                        if (vanillaWorkbenchActiveRef.current && page !== "HUD") leaveVanillaWorkbench(false);
                         setSelectedVanillaPage(page);
                         setSelected(page);
                         setShowVanillaLibrary(true);
@@ -3094,16 +3056,17 @@ function App() {
                 {explorerImportControls}
                 <div className="tree-folder">▾ {mode === "vanilla" ? "Vanilla UI" : "Custom GUI"}</div>
                 {mode === "vanilla" && (
-                  <button type="button" onClick={() => { setSelectedVanillaPage("HUD"); setSelected("HUD"); setShowVanillaLibrary(true); }} style={{ width: "100%", margin: "3px 0 7px", padding: "7px 8px", border: "1px solid #66509b", borderRadius: 4, background: "#39304f", color: "#d7caff", textAlign: "left", fontSize: 10 }}>
+                  <button type="button" onClick={() => { if (vanillaWorkbenchActiveRef.current) leaveVanillaWorkbench(false); setSelectedVanillaPage("HUD"); setSelected("HUD"); setShowVanillaLibrary(true); }} style={{ width: "100%", margin: "3px 0 7px", padding: "7px 8px", border: "1px solid #66509b", borderRadius: 4, background: "#39304f", color: "#d7caff", textAlign: "left", fontSize: 10 }}>
                     ▦ 바닐라 GUI 작업 공간 ({vanillaLibraryTextures.length})
                   </button>
                 )}
                 {items.map((item) => (
                   <button key={item} className={selected === item ? "tree-item chosen" : "tree-item"} onClick={() => {
+                    if (vanillaWorkbenchActiveRef.current) leaveVanillaWorkbench(false);
                     setSelected(item);
                     if (mode === "vanilla") {
                       setSelectedVanillaPage(item);
-                                      setShowVanillaLibrary(true);
+                      setShowVanillaLibrary(true);
                     }
                   }}>
                     <span className="tree-file-icon">▧</span>{item}
@@ -3137,7 +3100,7 @@ function App() {
                 </div>
                 <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 6 }}>
                   {visibleImportedTextures.map((texture) => (
-                    <button key={texture.id} type="button" title={`${texture.displayName}\n${texture.path}\n${texture.width} × ${texture.height}px`} onClick={() => { if (vanillaWorkbenchActiveRef.current) setNotice("HUD 작업 공간에서는 한 캔버스의 이미지들을 함께 편집합니다. 개별 파일 열기는 작업 공간을 닫은 뒤 사용할 수 있습니다."); else void loadImportedTexture(texture); }} style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", minWidth: 0, padding: 6, marginBottom: 5, border: selectedTexturePath === texture.path ? "1px solid #9273f2" : "1px solid #3b414e", borderRadius: 4, background: selectedTexturePath === texture.path ? "#39304f" : "#191c23", color: "#c5cbd6", textAlign: "left" }}>
+                    <button key={texture.id} type="button" title={`${texture.displayName}\n${texture.path}\n${texture.width} × ${texture.height}px`} onClick={() => { if (vanillaWorkbenchActiveRef.current) void openVanillaHudTextureEditor(texture); else void loadImportedTexture(texture); }} style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", minWidth: 0, padding: 6, marginBottom: 5, border: selectedTexturePath === texture.path ? "1px solid #9273f2" : "1px solid #3b414e", borderRadius: 4, background: selectedTexturePath === texture.path ? "#39304f" : "#191c23", color: "#c5cbd6", textAlign: "left" }}>
                       <img src={texture.dataUrl} alt={texture.displayName} loading="lazy" style={{ width: 42, height: 42, flex: "0 0 42px", objectFit: "contain", imageRendering: "pixelated", background: "#30343f", borderRadius: 2 }} />
                       <span style={{ display: "block", flex: 1, minWidth: 0, overflow: "hidden" }}>
                         <strong style={{ display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontSize: 10 }}>{texture.displayName}</strong>
@@ -3253,7 +3216,7 @@ function App() {
                 }} />)}
                 {hoverPoint && hoverCanvasGeometry && (tool === "pencil" || tool === "eraser") && (() => {
                   const displayBrushSize = Math.max(1, brushSize * hoverBrushScale);
-                  const brushOffset = Math.floor(displayBrushSize / 2);
+                  const brushOffset = hoverWorkbenchRegion ? Math.floor(brushSize / 2) * hoverBrushScale : Math.floor(displayBrushSize / 2);
                   const snappedHoverX = hoverWorkbenchRegion ? hoverWorkbenchRegion.x + Math.floor((hoverPoint.x - hoverWorkbenchRegion.x) / hoverBrushScale) * hoverBrushScale : hoverPoint.x;
                   const snappedHoverY = hoverWorkbenchRegion ? hoverWorkbenchRegion.y + Math.floor((hoverPoint.y - hoverWorkbenchRegion.y) / hoverBrushScale) * hoverBrushScale : hoverPoint.y;
                   const rawBrushLeft = snappedHoverX - brushOffset;
