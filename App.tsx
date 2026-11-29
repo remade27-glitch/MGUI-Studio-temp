@@ -2910,6 +2910,14 @@ function App() {
       title: `플레이어 핫바 슬롯 ${index + 1}`,
     })),
   ];
+  const placedChestItems = Object.entries(inventoryPlacedItems)
+    .filter(([slotId]) => slotId.startsWith("chest-"))
+    .map(([slotId, item]) => ({
+      slotId,
+      item,
+      slot: chestPreviewSlots.find((candidate) => candidate.id === slotId),
+    }))
+    .filter((entry) => Boolean(entry.slot));
   const vanillaPageCounts = vanillaItems.map((page) => ({
     page,
     // 인벤토리는 현재 한 개의 배경 텍스처를 편집하므로 관련 파일 전체 수가 아니라 배경 이미지 존재 여부를 표시합니다.
@@ -4209,9 +4217,33 @@ function App() {
                           <span style={{ width: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "center", fontSize: 8 }}>{texture.displayName}</span>
                         </button>
                       ))}
+                      {visibleInventoryItemTextures.length === 0 && <div style={{ gridColumn: "1 / -1", padding: 7, color: "#8992a3", fontSize: 9, textAlign: "center" }}>검색 결과가 없습니다.</div>}
                     </div>
                   </div>
                 )}
+                <div style={{ display: "grid", gap: 5, paddingTop: 6, borderTop: "1px solid #343843" }}>
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
+                    <strong style={{ color: "#dce2ec", fontSize: 10 }}>배치된 아이템 관리</strong>
+                    <span style={{ color: "#a99ad5", fontSize: 9 }}>{placedChestItems.length}개</span>
+                  </div>
+                  {placedChestItems.length === 0 ? (
+                    <div style={{ padding: "8px 5px", color: "#8992a3", fontSize: 9, textAlign: "center" }}>아직 배치된 아이템이 없습니다. 위 목록에서 아이템을 선택하고 상자 슬롯을 클릭하세요.</div>
+                  ) : (
+                    <div style={{ maxHeight: 142, overflowY: "auto", display: "grid", gap: 4 }}>
+                      {placedChestItems.map(({ slotId, item, slot }) => (
+                        <div key={slotId} style={{ display: "grid", gridTemplateColumns: "26px minmax(0, 1fr) auto auto", alignItems: "center", gap: 5, padding: "4px 5px", border: selectedInventoryMoveSlotId === slotId ? "1px solid #9273f2" : "1px solid #343b48", borderRadius: 4, background: selectedInventoryMoveSlotId === slotId ? "#302941" : "#202630" }}>
+                          <img src={item.dataUrl} alt="" draggable={false} style={{ width: 24, height: 24, objectFit: "contain", imageRendering: "pixelated" }} />
+                          <div style={{ minWidth: 0, display: "grid", gap: 2 }}>
+                            <span title={item.displayName} style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "#dce2ec", fontSize: 9 }}>{item.displayName}</span>
+                            <span style={{ color: "#8992a3", fontSize: 8 }}>{slot?.title ?? slotId}</span>
+                          </div>
+                          <button type="button" onClick={() => { setSelectedInventoryMoveSlotId(slotId); setSelectedInventoryItemPath(null); setNotice(`${item.displayName} 선택됨 · 옮길 슬롯을 클릭하세요.`); }} style={{ padding: "4px 6px", border: "1px solid #66509b", borderRadius: 3, background: "#39304f", color: "#e3d9ff", fontSize: 8, cursor: "pointer" }}>이동</button>
+                          <button type="button" onClick={() => { setInventoryPlacedItems((current) => { const next = { ...current }; delete next[slotId]; return next; }); setSelectedInventoryMoveSlotId((current) => current === slotId ? null : current); setNotice(`${item.displayName}을(를) 제거했습니다.`); }} style={{ padding: "4px 6px", border: "1px solid #75444b", borderRadius: 3, background: "#3b252b", color: "#ffc8ce", fontSize: 8, cursor: "pointer" }}>제거</button>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
               <div style={{ flex: "0 0 auto", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 6, padding: "5px 2px 0", borderTop: "1px solid #343843", color: "#8992a3", fontSize: 9 }}>
                 <span>{selectedChestSize === "single" ? "상자 27칸" : "상자 54칸"} · 플레이어 인벤토리 27칸 · 핫바 9칸</span>
