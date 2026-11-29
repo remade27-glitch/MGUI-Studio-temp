@@ -2761,22 +2761,21 @@ function App() {
     texture.path.toLocaleLowerCase().includes(normalizedInventoryItemSearch)
   ));
   const inventoryBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/inventory.png", "/gui/container/inventory.png");
+  // Minecraft는 일반/큰 상자 모두 generic_54.png를 공통 배경으로 사용하고,
+  // 일반 상자는 상단 168px, 큰 상자는 상단 222px 영역만 화면에 표시합니다.
+  // 구버전/커스텀 팩에 generic_27만 있으면 일반 상자용 대체 텍스처로 사용합니다.
+  const generic54Texture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/generic_54.png", "/gui/container/generic_54.png", "/generic_54.png");
+  const generic27Texture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/generic_27.png", "/gui/container/generic_27.png", "/generic_27.png");
   const chestBackgroundTextures = {
-    single: findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/generic_27.png", "/gui/container/generic_27.png", "/generic_27.png"),
-    double: findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/generic_54.png", "/gui/container/generic_54.png", "/generic_54.png"),
+    single: generic54Texture ?? generic27Texture,
+    double: generic54Texture,
   };
   const chestBackgroundTexture = chestBackgroundTextures[selectedChestSize];
   const chestRowCount = selectedChestSize === "single" ? 3 : 6;
-  const chestGuiHeight = selectedChestSize === "single" ? 222 : 276;
-  const chestPlayerInventoryTop = 18 + chestRowCount * 18 + 31;
+  const chestGuiHeight = selectedChestSize === "single" ? 168 : 222;
+  const chestPlayerInventoryTop = chestGuiHeight - 84;
   const chestHotbarTop = chestPlayerInventoryTop + 58;
   const inventorySlotTexture = findTextureBySuffix(vanillaLibraryTextures, "/sprites/container/slot.png", "/gui/sprites/container/slot.png");
-  const inventoryArmorSlotTextures = {
-    helmet: findTextureBySuffix(vanillaLibraryTextures, "/sprites/container/slot/helmet.png", "/empty_armor_slot_helmet.png"),
-    chestplate: findTextureBySuffix(vanillaLibraryTextures, "/sprites/container/slot/chestplate.png", "/empty_armor_slot_chestplate.png"),
-    leggings: findTextureBySuffix(vanillaLibraryTextures, "/sprites/container/slot/leggings.png", "/empty_armor_slot_leggings.png"),
-    boots: findTextureBySuffix(vanillaLibraryTextures, "/sprites/container/slot/boots.png", "/empty_armor_slot_boots.png"),
-  };
   const inventoryPreviewSlots: InventoryPreviewSlot[] = [
     { id: "armor-helmet", x: 8, y: 8, title: "투구 슬롯", armor: "helmet" },
     { id: "armor-chestplate", x: 8, y: 26, title: "흉갑 슬롯", armor: "chestplate" },
@@ -2829,7 +2828,7 @@ function App() {
     count: page === "인벤토리"
       ? (inventoryBackgroundTexture ? 1 : 0)
       : page === "상자"
-        ? (chestBackgroundTextures.single ? 1 : 0) + (chestBackgroundTextures.double ? 1 : 0)
+        ? (generic54Texture || generic27Texture ? 1 : 0)
         : vanillaLibraryTextures.filter((texture) => matchesVanillaPage(texture, page)).length,
   }));
   // Minecraft 1.20.2+ HUD sprites are individual files. Older versions are detected as atlases but are not mapped as individual click targets yet.
@@ -3926,14 +3925,8 @@ function App() {
                           zIndex: selectedWorkbenchTexturePath === `mgui-inventory-slot:${slot.id}` ? 5 : 2,
                         }}
                       >
-                        {inventorySlotTexture ? (
-                          <img src={inventorySlotTexture.dataUrl} alt="" draggable={false} style={{ display: "block", width: "100%", height: "100%", imageRendering: "pixelated", pointerEvents: "none" }} />
-                        ) : (
-                          <span style={{ display: "block", width: "100%", height: "100%", boxSizing: "border-box", background: "linear-gradient(135deg,#8a8a8a,#686868)", border: "2px solid #3e3e3e", boxShadow: "inset 1px 1px 0 #b9b9b9,inset -1px -1px 0 #4b4b4b" }} />
-                        )}
-                        {slot.armor && inventoryArmorSlotTextures[slot.armor] && (
-                          <img src={inventoryArmorSlotTextures[slot.armor]!.dataUrl} alt="" draggable={false} style={{ position: "absolute", left: "5.5%", top: "5.5%", width: "89%", height: "89%", objectFit: "contain", imageRendering: "pixelated", pointerEvents: "none" }} />
-                        )}
+                        {/* 슬롯 모양은 원본 GUI 배경에 이미 포함되어 있으므로 중복 렌더링하지 않습니다. */}
+                        {/* 방어구 빈 슬롯 아이콘도 inventory.png 배경에 포함되어 있습니다. */}
                         {inventorySlotArtwork[slot.id] && (
                           <img src={inventorySlotArtwork[slot.id]} alt="" draggable={false} style={{ position: "absolute", inset: 0, display: "block", width: "100%", height: "100%", objectFit: "fill", imageRendering: "pixelated", pointerEvents: "none", zIndex: 3 }} />
                         )}
