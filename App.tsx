@@ -3152,11 +3152,11 @@ function App() {
     })),
   ];
   const brewingPreviewSlots: InventoryPreviewSlot[] = [
-    { id: "brewing-fuel", x: 17, y: 39, title: "양조기 연료 슬롯" },
+    { id: "brewing-fuel", x: 17, y: 17, title: "양조기 연료 슬롯" },
     { id: "brewing-ingredient", x: 79, y: 17, title: "양조 재료 슬롯" },
-    { id: "brewing-bottle-left", x: 56, y: 58, title: "왼쪽 물약 슬롯" },
-    { id: "brewing-bottle-middle", x: 79, y: 68, title: "가운데 물약 슬롯" },
-    { id: "brewing-bottle-right", x: 102, y: 58, title: "오른쪽 물약 슬롯" },
+    { id: "brewing-bottle-left", x: 56, y: 46, title: "왼쪽 물약 슬롯" },
+    { id: "brewing-bottle-middle", x: 79, y: 53, title: "가운데 물약 슬롯" },
+    { id: "brewing-bottle-right", x: 102, y: 46, title: "오른쪽 물약 슬롯" },
     ...Array.from({ length: 27 }, (_, index) => ({
       id: `brewing-player-inventory-${index}`,
       x: 8 + (index % 9) * 18,
