@@ -566,6 +566,7 @@ function App() {
   const [selectedHudTexturePath, setSelectedHudTexturePath] = useState<string | null>(null);
   const [selectedWorkbenchTexturePath, setSelectedWorkbenchTexturePath] = useState<string | null>(null);
   const [inventorySlotArtwork, setInventorySlotArtwork] = useState<Record<string, string>>({});
+  const [inventoryBackgroundArtwork, setInventoryBackgroundArtwork] = useState<string | null>(null);
   const [inventoryPlacedItems, setInventoryPlacedItems] = useState<Record<string, InventoryPlacedItem>>({});
   const [inventoryItemSearch, setInventoryItemSearch] = useState("");
   const [selectedInventoryItemPath, setSelectedInventoryItemPath] = useState<string | null>(null);
@@ -2255,6 +2256,10 @@ function App() {
   }
 
   function toggleLayerLock(id: number) {
+    if (vanillaWorkbenchActiveRef.current && id === 1) {
+      setNotice("원본 인벤토리 및 슬롯 기본 모양 레이어는 보호를 위해 잠금 상태를 유지합니다.");
+      return;
+    }
     updateLayers(layersRef.current.map((layer) => layer.id === id ? { ...layer, locked: !layer.locked } : layer));
     commitHistory("레이어 잠금 상태를 변경했습니다.");
   }
@@ -2613,6 +2618,10 @@ function App() {
       }
       if (imported.length === 0) throw new Error("편집 가능한 PNG GUI 텍스처를 찾지 못했습니다. 지원 형식은 일반 PNG 이미지입니다.");
       setImportedTextures(imported);
+      // 새 JAR/리소스팩을 불러오면 이전 원본에 연결된 인벤토리 오버레이/슬롯 편집 결과를 초기화합니다.
+      setInventoryBackgroundArtwork(null);
+      setInventorySlotArtwork({});
+      setInventoryPlacedItems({});
       setImportedArchiveName(file.name);
       setImportedArchiveKind(isJar ? "JAR" : "ZIP");
       setImportedArchiveSourcePath(sourcePath || file.name);
@@ -2861,6 +2870,18 @@ function App() {
         });
         if (loadSequence !== vanillaHudLoadSequenceRef.current) return;
       }
+      // 전체 인벤토리 배경은 원본과 사용자가 그린 오버레이를 별도 레이어로 분리합니다.
+      const isInventoryBackgroundArtwork = page === "인벤토리" && !isInventorySlotArtwork;
+      let inventoryOverlayImage: HTMLImageElement | null = null;
+      if (isInventoryBackgroundArtwork && inventoryBackgroundArtwork) {
+        inventoryOverlayImage = new Image();
+        await new Promise<void>((resolve, reject) => {
+          inventoryOverlayImage!.onload = () => resolve();
+          inventoryOverlayImage!.onerror = () => reject(new Error("저장된 인벤토리 편집 레이어를 불러오지 못했습니다."));
+          inventoryOverlayImage!.src = inventoryBackgroundArtwork;
+        });
+        if (loadSequence !== vanillaHudLoadSequenceRef.current) return;
+      }
       if (image.naturalWidth < 1 || image.naturalHeight < 1
         || image.naturalWidth > MAX_CANVAS_SIDE || image.naturalHeight > MAX_CANVAS_SIDE) {
         throw new Error(`지원하지 않는 텍스처 크기입니다: ${image.naturalWidth} × ${image.naturalHeight}px`);
@@ -2885,21 +2906,39 @@ function App() {
       textureContext.imageSmoothingEnabled = false;
       backgroundContext.clearRect(0, 0, width, height);
       textureContext.clearRect(0, 0, width, height);
-      if (baseImage) backgroundContext.drawImage(baseImage, 0, 0, width, height);
-      textureContext.drawImage(image, 0, 0, width, height);
+      if (baseImage) {
+        backgroundContext.drawImage(baseImage, 0, 0, width, height);
+      } else if (isInventoryBackgroundArtwork) {
+        // 원본 인벤토리 텍스처는 보호된 1번 레이어에만 둡니다.
+        backgroundContext.drawImage(image, 0, 0, width, height);
+      }
+
+      if (isInventoryBackgroundArtwork) {
+        // 편집 레이어에는 기존에 그린 오버레이만 불러옵니다. 원본 이미지는 절대 복사하지 않습니다.
+        if (inventoryOverlayImage) textureContext.drawImage(inventoryOverlayImage, 0, 0, width, height);
+      } else {
+        textureContext.drawImage(image, 0, 0, width, height);
+      }
 
       const backgroundLayer: LayerMeta = {
-        // 개별 슬롯 편집에서는 기본 슬롯 이미지를 편집 캔버스에서 숨겨 투명 격자로 보여줍니다.
-        // 오른쪽 인벤토리 미리보기는 자체 슬롯 텍스처를 사용하므로 배경 이미지는 그대로 유지됩니다.
         id: 1,
-        name: isInventorySlotArtwork ? "슬롯 기본 모양 (미리보기 전용)" : "투명 배경",
+        name: isInventorySlotArtwork
+          ? "슬롯 기본 모양 (미리보기 전용)"
+          : isInventoryBackgroundArtwork
+            ? "원본 인벤토리 (보호)"
+            : "투명 배경",
         visible: !isInventorySlotArtwork,
         locked: true,
         alphaLocked: false,
         opacity: 100,
       };
       const textureLayer: LayerMeta = {
-        id: 2, name: texture.displayName, visible: true, locked: false, alphaLocked: false, opacity: 100,
+        id: 2,
+        name: isInventoryBackgroundArtwork ? "연필 편집 레이어" : texture.displayName,
+        visible: true,
+        locked: false,
+        alphaLocked: false,
+        opacity: 100,
       };
       layerCanvasesRef.current = new Map([[1, backgroundCanvas], [2, textureCanvas]]);
       layersRef.current = [backgroundLayer, textureLayer];
@@ -2927,7 +2966,7 @@ function App() {
       lastPointRef.current = null;
 
       const region: VanillaWorkbenchRegion = {
-        texturePath: texture.path,
+        texturePath: isInventoryBackgroundArtwork ? `mgui-inventory-background:${texture.path}` : texture.path,
         x: 0,
         y: 0,
         drawWidth: width,
@@ -3241,11 +3280,12 @@ function App() {
     if (!mergedContext) return;
     mergedContext.imageSmoothingEnabled = false;
 
-    // 일반 HUD/인벤토리 텍스처는 1번 레이어도 합성해 원본 그림이 사라지지 않게 합니다.
-    // 개별 슬롯 편집에서만 1번 레이어의 슬롯 기본 모양을 결과 그림에서 제외합니다.
+    // 인벤토리 원본/슬롯 기본 모양은 보호 레이어로 유지하고,
+    // 오른쪽 미리보기에는 사용자가 그린 오버레이 레이어만 별도로 전달합니다.
     const isInventorySlotArtwork = regions.every((region) => region.texturePath.startsWith("mgui-inventory-slot:"));
+    const isInventoryBackgroundArtwork = regions.every((region) => region.texturePath.startsWith("mgui-inventory-background:"));
     for (const layer of layersRef.current) {
-      if (!layer.visible || (isInventorySlotArtwork && layer.id === 1)) continue;
+      if (!layer.visible || ((isInventorySlotArtwork || isInventoryBackgroundArtwork) && layer.id === 1)) continue;
       const source = layerCanvasesRef.current.get(layer.id);
       if (!source) continue;
       mergedContext.save();
@@ -3271,11 +3311,15 @@ function App() {
     }
 
     const inventorySlotUpdates = new Map<string, string>();
+    let inventoryBackgroundUpdate: string | null = null;
     for (const [path, update] of updates) {
       if (path.startsWith("mgui-inventory-slot:")) {
         inventorySlotUpdates.set(path.slice("mgui-inventory-slot:".length), update.dataUrl);
+      } else if (path.startsWith("mgui-inventory-background:")) {
+        inventoryBackgroundUpdate = update.dataUrl;
       }
     }
+    if (inventoryBackgroundUpdate) setInventoryBackgroundArtwork(inventoryBackgroundUpdate);
     if (inventorySlotUpdates.size > 0) {
       setInventorySlotArtwork((current) => {
         const next = { ...current };
@@ -3737,6 +3781,25 @@ function App() {
                         outline: selectedWorkbenchTexturePath === inventoryBackgroundTexture.path ? "2px solid #b69aff" : "none",
                       }}
                     />
+                    {inventoryBackgroundArtwork && (
+                      <img
+                        src={inventoryBackgroundArtwork}
+                        alt="사용자가 그린 인벤토리 편집 레이어"
+                        draggable={false}
+                        style={{
+                          position: "absolute",
+                          left: 0,
+                          top: 0,
+                          width: `${(inventoryBackgroundTexture.width / 176) * 100}%`,
+                          height: `${(inventoryBackgroundTexture.height / 166) * 100}%`,
+                          maxWidth: "none",
+                          maxHeight: "none",
+                          imageRendering: "pixelated",
+                          pointerEvents: "none",
+                          zIndex: 1,
+                        }}
+                      />
+                    )}
                     <div style={{ position: "absolute", left: "28.4%", top: "4.8%", width: "14.8%", height: "43.4%", pointerEvents: "none" }} title="플레이어 캐릭터 표시 영역">
                       <div style={{ position: "absolute", left: "31%", top: "4%", width: "38%", height: "18%", borderRadius: 2, background: "#c0c5cc", border: "1px solid #535b67" }} />
                       <div style={{ position: "absolute", left: "28%", top: "24%", width: "44%", height: "30%", borderRadius: 2, background: "#71839a", border: "1px solid #3d4b5d" }} />
