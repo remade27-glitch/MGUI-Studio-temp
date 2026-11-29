@@ -545,6 +545,8 @@ function App() {
   const [selectedTexturePath, setSelectedTexturePath] = useState<string | null>(null);
   const [selectedHudTexturePath, setSelectedHudTexturePath] = useState<string | null>(null);
   const [selectedWorkbenchTexturePath, setSelectedWorkbenchTexturePath] = useState<string | null>(null);
+  const [inventorySlotArtwork, setInventorySlotArtwork] = useState<Record<string, string>>({});
+  const [selectedInventorySlotTitle, setSelectedInventorySlotTitle] = useState("");
   const [isImportingArchive, setIsImportingArchive] = useState(false);
   const [notice, setNotice] = useState("준비 완료");
 
@@ -2761,7 +2763,7 @@ function App() {
     </div>
   );
 
-  async function openVanillaHudTextureEditor(texture: ImportedTexture, initial = false, page: "HUD" | "인벤토리" = "HUD") {
+  async function openVanillaHudTextureEditor(texture: ImportedTexture, initial = false, page: "HUD" | "인벤토리" = "HUD", baseLayerDataUrl?: string, isInventorySlotArtwork = false) {
     if (!initial && !vanillaWorkbenchActiveRef.current) return;
     if (!initial && selectedWorkbenchTexturePath === texture.path) return;
 
@@ -2778,6 +2780,16 @@ function App() {
         image.src = texture.dataUrl;
       });
       if (loadSequence !== vanillaHudLoadSequenceRef.current) return;
+      let baseImage: HTMLImageElement | null = null;
+      if (baseLayerDataUrl) {
+        baseImage = new Image();
+        await new Promise<void>((resolve, reject) => {
+          baseImage!.onload = () => resolve();
+          baseImage!.onerror = () => reject(new Error("슬롯 기본 모양을 불러오지 못했습니다."));
+          baseImage!.src = baseLayerDataUrl;
+        });
+        if (loadSequence !== vanillaHudLoadSequenceRef.current) return;
+      }
       if (image.naturalWidth < 1 || image.naturalHeight < 1
         || image.naturalWidth > MAX_CANVAS_SIDE || image.naturalHeight > MAX_CANVAS_SIDE) {
         throw new Error(`지원하지 않는 텍스처 크기입니다: ${image.naturalWidth} × ${image.naturalHeight}px`);
@@ -2795,14 +2807,18 @@ function App() {
       backgroundCanvas.height = height;
       textureCanvas.width = width;
       textureCanvas.height = height;
+      const backgroundContext = backgroundCanvas.getContext("2d");
       const textureContext = textureCanvas.getContext("2d");
-      if (!textureContext) throw new Error("개별 텍스처 편집 캔버스를 만들지 못했습니다.");
+      if (!backgroundContext || !textureContext) throw new Error("개별 텍스처 편집 캔버스를 만들지 못했습니다.");
+      backgroundContext.imageSmoothingEnabled = false;
       textureContext.imageSmoothingEnabled = false;
+      backgroundContext.clearRect(0, 0, width, height);
       textureContext.clearRect(0, 0, width, height);
-      textureContext.drawImage(image, 0, 0);
+      if (baseImage) backgroundContext.drawImage(baseImage, 0, 0, width, height);
+      textureContext.drawImage(image, 0, 0, width, height);
 
       const backgroundLayer: LayerMeta = {
-        id: 1, name: "투명 배경", visible: true, locked: true, alphaLocked: false, opacity: 100,
+        id: 1, name: isInventorySlotArtwork ? "슬롯 기본 모양 (편집 제외)" : "투명 배경", visible: true, locked: true, alphaLocked: false, opacity: 100,
       };
       const textureLayer: LayerMeta = {
         id: 2, name: texture.displayName, visible: true, locked: false, alphaLocked: false, opacity: 100,
@@ -2855,6 +2871,7 @@ function App() {
       setSelected(page);
       setSelectedTexturePath(texture.path);
       setSelectedWorkbenchTexturePath(texture.path);
+      setSelectedInventorySlotTitle(isInventorySlotArtwork ? texture.displayName : "");
       setSelectedHudTexturePath(page === "HUD" ? texture.path : null);
       setShowVanillaLibrary(true);
       setShowGrid(true);
@@ -2908,6 +2925,85 @@ function App() {
     await openVanillaHudTextureEditor(texture, true, "인벤토리");
   }
 
+  async function buildInventorySlotBaseDataUrl(slot: (typeof inventoryPreviewSlots)[number]): Promise<string> {
+    const canvas = document.createElement("canvas");
+    canvas.width = 18;
+    canvas.height = 18;
+    const context = canvas.getContext("2d");
+    if (!context) throw new Error("슬롯 미리보기 캔버스를 만들지 못했습니다.");
+    context.imageSmoothingEnabled = false;
+
+    if (inventorySlotTexture) {
+      const slotImage = new Image();
+      await new Promise<void>((resolve, reject) => {
+        slotImage.onload = () => resolve();
+        slotImage.onerror = () => reject(new Error("공통 슬롯 텍스처를 불러오지 못했습니다."));
+        slotImage.src = inventorySlotTexture.dataUrl;
+      });
+      context.drawImage(slotImage, 0, 0, 18, 18);
+    } else {
+      const gradient = context.createLinearGradient(0, 0, 18, 18);
+      gradient.addColorStop(0, "#858585");
+      gradient.addColorStop(1, "#626262");
+      context.fillStyle = gradient;
+      context.fillRect(0, 0, 18, 18);
+      context.strokeStyle = "#414141";
+      context.lineWidth = 2;
+      context.strokeRect(1, 1, 16, 16);
+      context.strokeStyle = "#bdbdbd";
+      context.lineWidth = 1;
+      context.beginPath();
+      context.moveTo(2, 16);
+      context.lineTo(2, 2);
+      context.lineTo(16, 2);
+      context.stroke();
+    }
+
+    const armorTexture = slot.armor ? inventoryArmorSlotTextures[slot.armor] : undefined;
+    if (armorTexture) {
+      const armorImage = new Image();
+      await new Promise<void>((resolve, reject) => {
+        armorImage.onload = () => resolve();
+        armorImage.onerror = () => reject(new Error("방어구 빈 슬롯 아이콘을 불러오지 못했습니다."));
+        armorImage.src = armorTexture.dataUrl;
+      });
+      context.drawImage(armorImage, 1, 1, 16, 16);
+    }
+
+    return canvas.toDataURL("image/png");
+  }
+
+  async function openVanillaInventorySlotEditor(slot: (typeof inventoryPreviewSlots)[number]) {
+    const virtualPath = `mgui-inventory-slot:${slot.id}`;
+    if (vanillaWorkbenchActiveRef.current && selectedWorkbenchTexturePath === virtualPath) return;
+
+    try {
+      const baseDataUrl = await buildInventorySlotBaseDataUrl(slot);
+      let artwork = inventorySlotArtwork[slot.id];
+      if (!artwork) {
+        const blank = document.createElement("canvas");
+        blank.width = 18;
+        blank.height = 18;
+        artwork = blank.toDataURL("image/png");
+      }
+      const virtualTexture: ImportedTexture = {
+        id: `inventory-slot-${slot.id}`,
+        name: slot.id,
+        path: virtualPath,
+        category: "인벤토리 슬롯",
+        displayName: slot.title,
+        searchText: slot.title.toLocaleLowerCase(),
+        width: 18,
+        height: 18,
+        dataUrl: artwork,
+      };
+      await openVanillaHudTextureEditor(virtualTexture, false, "인벤토리", baseDataUrl, true);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : String(error);
+      setNotice(`개별 슬롯 편집 화면을 열지 못했습니다: ${detail}`);
+    }
+  }
+
   function syncVanillaWorkbenchTextures() {
     const regions = vanillaWorkbenchRegionsRef.current;
     if (!vanillaWorkbenchActiveRef.current || regions.length === 0) return;
@@ -2944,6 +3040,20 @@ function App() {
         0, 0, region.sourceWidth, region.sourceHeight,
       );
       updates.set(region.texturePath, { dataUrl: crop.toDataURL("image/png"), width: region.sourceWidth, height: region.sourceHeight });
+    }
+
+    const inventorySlotUpdates = new Map<string, string>();
+    for (const [path, update] of updates) {
+      if (path.startsWith("mgui-inventory-slot:")) {
+        inventorySlotUpdates.set(path.slice("mgui-inventory-slot:".length), update.dataUrl);
+      }
+    }
+    if (inventorySlotUpdates.size > 0) {
+      setInventorySlotArtwork((current) => {
+        const next = { ...current };
+        for (const [slotId, dataUrl] of inventorySlotUpdates) next[slotId] = dataUrl;
+        return next;
+      });
     }
 
     setImportedTextures((current) => current.map((texture) => {
@@ -3192,7 +3302,7 @@ function App() {
             </div>
           ) : (
           <>
-          <div className="document-tab"><span className="document-icon">▧</span>{isVanillaWorkbench ? `${selectedWorkbenchTexture?.displayName ?? (isHudWorkbench ? "HUD 스프라이트" : "인벤토리 텍스처")} 편집` : selected}<span className="tab-close">×</span></div>
+          <div className="document-tab"><span className="document-icon">▧</span>{isVanillaWorkbench ? `${selectedWorkbenchTexture?.displayName ?? (isHudWorkbench ? "HUD 스프라이트" : selectedInventorySlotTitle || "인벤토리 텍스처")} 편집` : selected}<span className="tab-close">×</span></div>
           <div className="canvas-toolbar" style={{ overflowX: "auto", justifyContent: "flex-start" }}>
             <div className="tool-group">
               {toolItems.map(([id, label, shortcut]) => <button key={id} title={id === "select" ? "바깥 드래그: 선택 · 안쪽 드래그: 이동 · 테두리 조절점 드래그: 크기 변경 (V)" : `${label} (${shortcut})`} className={tool === id ? "tool active-tool" : "tool"} onClick={() => setTool(id)}>{label}</button>)}
@@ -3210,7 +3320,7 @@ function App() {
           </div>
 
           <div className="canvas-area" style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, display: "flex", flexDirection: "column" }}>
-            <div className="canvas-caption" style={{ flex: "0 0 auto" }}><span>{isVanillaWorkbench ? `${selectedWorkbenchTexture?.displayName ?? "GUI 텍스처"} 개별 편집` : selected}</span><span>{canvasWidth} × {canvasHeight}px · {isVanillaWorkbench ? "1칸 = 원본 PNG 1픽셀 · 투명 배경" : "원본 픽셀 크기 유지"}</span></div>
+            <div className="canvas-caption" style={{ flex: "0 0 auto" }}><span>{isVanillaWorkbench ? `${selectedWorkbenchTexture?.displayName ?? (selectedInventorySlotTitle || "GUI 텍스처")} 개별 편집` : selected}</span><span>{canvasWidth} × {canvasHeight}px · {isVanillaWorkbench ? "1칸 = 원본 PNG 1픽셀 · 투명 배경" : "원본 픽셀 크기 유지"}</span></div>
             <div ref={canvasScrollRef} className="canvas-scroll" title="마우스 휠: 포인터 위치를 기준으로 확대·축소" style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, overflow: "auto" }} onWheel={handleCanvasWheel} onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
               event.preventDefault();
               const droppedFiles = Array.from(event.dataTransfer.files) as File[];
@@ -3411,11 +3521,8 @@ function App() {
                         key={slot.id}
                         type="button"
                         aria-label={slot.title}
-                        title={inventorySlotTexture ? `${slot.title} · 클릭하여 공통 슬롯 텍스처 편집` : `${slot.title} · 이 버전에는 별도 슬롯 텍스처가 없습니다`}
-                        onClick={() => {
-                          if (inventorySlotTexture) void openVanillaHudTextureEditor(inventorySlotTexture, false, "인벤토리");
-                          else setNotice("현재 Minecraft 버전은 별도 슬롯 텍스처를 사용하지 않습니다. 인벤토리 배경 텍스처를 편집해 주세요.");
-                        }}
+                        title={`${slot.title} · 이 슬롯만 개별 편집`}
+                        onClick={() => void openVanillaInventorySlotEditor(slot)}
                         style={{
                           position: "absolute",
                           left: `${(slot.x / 176) * 100}%`,
@@ -3425,8 +3532,9 @@ function App() {
                           padding: 0,
                           border: "none",
                           background: "transparent",
-                          cursor: inventorySlotTexture ? "pointer" : "default",
-                          zIndex: selectedWorkbenchTexturePath === inventorySlotTexture?.path ? 5 : 2,
+                          cursor: "pointer",
+                          outline: selectedWorkbenchTexturePath === `mgui-inventory-slot:${slot.id}` ? "2px solid #b69aff" : "none",
+                          zIndex: selectedWorkbenchTexturePath === `mgui-inventory-slot:${slot.id}` ? 5 : 2,
                         }}
                       >
                         {inventorySlotTexture ? (
@@ -3435,7 +3543,10 @@ function App() {
                           <span style={{ display: "block", width: "100%", height: "100%", boxSizing: "border-box", background: "linear-gradient(135deg,#8a8a8a,#686868)", border: "2px solid #3e3e3e", boxShadow: "inset 1px 1px 0 #b9b9b9,inset -1px -1px 0 #4b4b4b" }} />
                         )}
                         {slot.armor && inventoryArmorSlotTextures[slot.armor] && (
-                          <img src={inventoryArmorSlotTextures[slot.armor]!.dataUrl} alt="" draggable={false} title={`${slot.title} 빈 슬롯 아이콘 편집`} onClick={(event) => { event.stopPropagation(); const armorTexture = inventoryArmorSlotTextures[slot.armor!]; if (armorTexture) void openVanillaHudTextureEditor(armorTexture, false, "인벤토리"); }} style={{ position: "absolute", left: "5.5%", top: "5.5%", width: "89%", height: "89%", objectFit: "contain", imageRendering: "pixelated", cursor: "pointer" }} />
+                          <img src={inventoryArmorSlotTextures[slot.armor]!.dataUrl} alt="" draggable={false} style={{ position: "absolute", left: "5.5%", top: "5.5%", width: "89%", height: "89%", objectFit: "contain", imageRendering: "pixelated", pointerEvents: "none" }} />
+                        )}
+                        {inventorySlotArtwork[slot.id] && (
+                          <img src={inventorySlotArtwork[slot.id]} alt="" draggable={false} style={{ position: "absolute", inset: 0, display: "block", width: "100%", height: "100%", objectFit: "fill", imageRendering: "pixelated", pointerEvents: "none", zIndex: 3 }} />
                         )}
                       </button>
                     ))}
@@ -3448,7 +3559,7 @@ function App() {
               <div style={{ flex: "0 0 auto", padding: "10px", border: "1px solid #3b414e", borderRadius: 6, background: "#191d25", display: "grid", gap: 6 }}>
                 <strong style={{ color: "#dce2ec", fontSize: 11 }}>인벤토리 구성 요소</strong>
                 <span style={{ color: "#9da7b7", fontSize: 10 }}>{inventoryBackgroundTexture ? `${inventoryBackgroundTexture.width} × ${inventoryBackgroundTexture.height}px 배경` : "연결된 인벤토리 배경 없음"} · {inventorySlotTexture ? "공통 슬롯 텍스처 연결됨" : "슬롯 모양은 임시 표시"}</span>
-                <span style={{ color: "#8992a3", fontSize: 10, lineHeight: 1.5 }}>배경을 클릭하면 inventory.png를, 빈 슬롯을 클릭하면 슬롯 공통 텍스처를 편집합니다. 캐릭터 영역은 위치 참고용 자리표시자이며 실제 3D 스킨 렌더링은 아직 연결하지 않았습니다.</span>
+                <span style={{ color: "#8992a3", fontSize: 10, lineHeight: 1.5 }}>배경은 inventory.png를 편집하고, 각 슬롯은 서로 독립된 18×18 픽셀 캔버스에서 편집합니다. 한 슬롯에 그린 이미지는 선택한 슬롯 하나에만 표시됩니다. 캐릭터 영역은 위치 참고용 자리표시자입니다.</span>
               </div>
               <div style={{ flex: "0 0 auto", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, paddingTop: 8, borderTop: "1px solid #343843", color: "#8992a3", fontSize: 10 }}>
                 <span>아이템 27칸 · 핫바 9칸 · 방어구 4칸 · 제작 4칸 + 결과 · 보조 손 1칸</span>
