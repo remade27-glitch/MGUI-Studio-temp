@@ -3098,6 +3098,17 @@ function App() {
     await openVanillaHudTextureEditor(texture, true, "인벤토리");
   }
 
+  async function buildVanillaChestWorkbench() {
+    if (vanillaWorkbenchActiveRef.current) return;
+    const texture = chestBackgroundTextures[selectedChestSize];
+    if (!texture) {
+      setNotice("상자 배경 텍스처 generic_27.png 또는 generic_54.png를 찾지 못했습니다. Minecraft JAR 또는 리소스팩 ZIP을 확인해 주세요.");
+      return;
+    }
+    setNotice(selectedChestSize === "single" ? "일반 상자 편집 화면을 준비하고 있습니다..." : "큰 상자 편집 화면을 준비하고 있습니다...");
+    await openVanillaHudTextureEditor(texture, true, "상자");
+  }
+
   async function buildInventorySlotBaseDataUrl(slot: InventoryPreviewSlot): Promise<string> {
     const canvas = document.createElement("canvas");
     canvas.width = 18;
@@ -3645,7 +3656,7 @@ function App() {
             </div>
           ) : (
           <>
-          <div className="document-tab"><span className="document-icon">▧</span>{isVanillaWorkbench ? `${selectedWorkbenchTexture?.displayName ?? (isHudWorkbench ? "HUD 스프라이트" : selectedInventorySlotTitle || "인벤토리 텍스처")} 편집` : selected}<span className="tab-close">×</span></div>
+          <div className="document-tab"><span className="document-icon">▧</span>{isVanillaWorkbench ? `${selectedWorkbenchTexture?.displayName ?? (isHudWorkbench ? "HUD 스프라이트" : isChestWorkbench ? "상자 텍스처" : selectedInventorySlotTitle || "인벤토리 텍스처")} 편집` : selected}<span className="tab-close">×</span></div>
           <div className="canvas-toolbar" style={{ overflowX: "auto", justifyContent: "flex-start" }}>
             <div className="tool-group">
               {toolItems.map(([id, label, shortcut]) => <button key={id} title={id === "select" ? "바깥 드래그: 선택 · 안쪽 드래그: 이동 · 테두리 조절점 드래그: 크기 변경 (V)" : `${label} (${shortcut})`} className={tool === id ? "tool active-tool" : "tool"} onClick={() => setTool(id)}>{label}</button>)}
@@ -4004,6 +4015,64 @@ function App() {
               <div style={{ flex: "0 0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 6, padding: "5px 2px 0", borderTop: "1px solid #343843", color: "#8992a3", fontSize: 9 }}>
                 <span>27칸 인벤토리 · 9칸 핫바 · 방어구 · 제작 · 보조 손</span>
                 <span>{inventoryBackgroundTexture ? `${inventoryBackgroundTexture.width} × ${inventoryBackgroundTexture.height}px 원본` : "원본 텍스처 없음"}</span>
+              </div>
+            </div>
+          ) : isChestWorkbench ? (
+            <div style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, boxSizing: "border-box", padding: 12, display: "flex", flexDirection: "column", gap: 8, overflow: "hidden", background: "#20242d" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flex: "0 0 auto" }}>
+                <div style={{ display: "grid", gap: 3 }}>
+                  <strong style={{ color: "#e0e4ed", fontSize: 14 }}>상자 GUI 미리보기</strong>
+                  <span style={{ color: "#8992a3", fontSize: 10 }}>상자 배경 또는 슬롯을 클릭하면 개별 픽셀 편집 화면이 열립니다</span>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 5 }}>
+                  <button type="button" onClick={() => setSelectedChestSize("single")} aria-pressed={selectedChestSize === "single"} style={{ padding: "6px 9px", border: selectedChestSize === "single" ? "1px solid #9273f2" : "1px solid #454d5c", borderRadius: 4, background: selectedChestSize === "single" ? "#39304f" : "#292e38", color: "#dce2ec", fontSize: 10, cursor: "pointer" }}>일반 상자 · 27칸</button>
+                  <button type="button" onClick={() => setSelectedChestSize("double")} aria-pressed={selectedChestSize === "double"} style={{ padding: "6px 9px", border: selectedChestSize === "double" ? "1px solid #9273f2" : "1px solid #454d5c", borderRadius: 4, background: selectedChestSize === "double" ? "#39304f" : "#292e38", color: "#dce2ec", fontSize: 10, cursor: "pointer" }}>큰 상자 · 54칸</button>
+                </div>
+              </div>
+              <div style={{ flex: "1 1 0", minHeight: 260, minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", overflow: "auto", padding: 10, background: "#191d25", border: "1px solid #3b414e", borderRadius: 6 }}>
+                {chestBackgroundTexture ? (
+                  <div style={{ position: "relative", width: "min(100%, 560px)", aspectRatio: `176 / ${chestGuiHeight}`, maxHeight: "100%", flex: "0 1 auto", overflow: "hidden", boxShadow: "0 8px 24px rgba(0,0,0,.35)", background: "linear-gradient(135deg,#777 0%,#555 100%)" }}>
+                    <img
+                      src={chestBackgroundTexture.dataUrl}
+                      alt={selectedChestSize === "single" ? "Minecraft 일반 상자 배경" : "Minecraft 큰 상자 배경"}
+                      title="클릭하여 상자 배경 텍스처 편집"
+                      onClick={() => void openVanillaHudTextureEditor(chestBackgroundTexture, false, "상자")}
+                      draggable={false}
+                      style={{ position: "absolute", left: 0, top: 0, width: `${(chestBackgroundTexture.width / 176) * 100}%`, height: `${(chestBackgroundTexture.height / chestGuiHeight) * 100}%`, maxWidth: "none", maxHeight: "none", imageRendering: "pixelated", cursor: "pointer", outline: selectedWorkbenchTexturePath === chestBackgroundTexture.path ? "2px solid #b69aff" : "none" }}
+                    />
+                    {chestBackgroundArtwork[chestBackgroundTexture.path] && (
+                      <img src={chestBackgroundArtwork[chestBackgroundTexture.path]} alt="상자 배경 편집 레이어" draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "fill", imageRendering: "pixelated", pointerEvents: "none", zIndex: 1 }} />
+                    )}
+                    {chestPreviewSlots.map((slot) => (
+                      <button
+                        key={slot.id}
+                        type="button"
+                        title={`${slot.title} · 클릭하여 개별 편집`}
+                        onClick={() => handleInventorySlotClick(slot, "상자")}
+                        onDragOver={(event) => event.preventDefault()}
+                        onDrop={(event) => handleInventorySlotDrop(event, slot.id)}
+                        style={{ position: "absolute", left: `${(slot.x / 176) * 100}%`, top: `${(slot.y / chestGuiHeight) * 100}%`, width: `${(18 / 176) * 100}%`, height: `${(18 / chestGuiHeight) * 100}%`, padding: 0, border: "1px solid rgba(255,255,255,.18)", background: "transparent", cursor: "pointer", zIndex: 2 }}
+                      >
+                        {inventorySlotTexture ? (
+                          <img src={inventorySlotTexture.dataUrl} alt="" draggable={false} style={{ display: "block", width: "100%", height: "100%", imageRendering: "pixelated", pointerEvents: "none" }} />
+                        ) : (
+                          <span style={{ display: "block", width: "100%", height: "100%", boxSizing: "border-box", background: "linear-gradient(135deg,#8a8a8a,#686868)", border: "2px solid #3e3e3e", boxShadow: "inset 1px 1px 0 #b9b9b9,inset -1px -1px 0 #4b4b4b" }} />
+                        )}
+                        {inventorySlotArtwork[slot.id] && <img src={inventorySlotArtwork[slot.id]} alt="" draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "fill", imageRendering: "pixelated", pointerEvents: "none", zIndex: 3 }} />}
+                        {inventoryPlacedItems[slot.id] && <img src={inventoryPlacedItems[slot.id].dataUrl} alt={inventoryPlacedItems[slot.id].displayName} title={`${inventoryPlacedItems[slot.id].displayName} · 드래그하여 이동`} draggable onDragStart={(event) => startInventoryItemDrag(event, inventoryPlacedItems[slot.id].texturePath, slot.id)} onDragEnd={finishInventoryItemDrag} style={{ position: "absolute", inset: "8%", width: "84%", height: "84%", objectFit: "contain", imageRendering: "pixelated", cursor: "grab", zIndex: 4 }} />}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ maxWidth: 360, color: "#a8b0be", fontSize: 11, lineHeight: 1.7, textAlign: "center" }}>
+                    <strong style={{ display: "block", color: "#e0e4ed", marginBottom: 5 }}>상자 배경 텍스처를 찾을 수 없습니다.</strong>
+                    현재 선택한 크기의 {selectedChestSize === "single" ? "generic_27.png" : "generic_54.png"}가 필요합니다. Minecraft JAR 또는 리소스팩 ZIP을 다시 불러와 주세요.
+                  </div>
+                )}
+              </div>
+              <div style={{ flex: "0 0 auto", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 6, padding: "5px 2px 0", borderTop: "1px solid #343843", color: "#8992a3", fontSize: 9 }}>
+                <span>{selectedChestSize === "single" ? "상자 27칸" : "상자 54칸"} · 플레이어 인벤토리 27칸 · 핫바 9칸</span>
+                <span>{chestBackgroundTexture ? `${chestBackgroundTexture.width} × ${chestBackgroundTexture.height}px 원본` : "상자 원본 텍스처 없음"}</span>
               </div>
             </div>
           ) : null}
