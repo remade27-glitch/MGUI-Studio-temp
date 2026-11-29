@@ -47,6 +47,13 @@ type ImportedTexture = {
   height: number;
   dataUrl: string;
 };
+type InventoryPreviewSlot = {
+  id: string;
+  x: number;
+  y: number;
+  title: string;
+  armor?: "helmet" | "chestplate" | "leggings" | "boots";
+};
 type InventoryPlacedItem = {
   texturePath: string;
   displayName: string;
@@ -567,6 +574,8 @@ function App() {
   const [selectedWorkbenchTexturePath, setSelectedWorkbenchTexturePath] = useState<string | null>(null);
   const [inventorySlotArtwork, setInventorySlotArtwork] = useState<Record<string, string>>({});
   const [inventoryBackgroundArtwork, setInventoryBackgroundArtwork] = useState<string | null>(null);
+  const [chestBackgroundArtwork, setChestBackgroundArtwork] = useState<Record<string, string>>({});
+  const [selectedChestSize, setSelectedChestSize] = useState<"single" | "double">("single");
   const [inventoryPlacedItems, setInventoryPlacedItems] = useState<Record<string, InventoryPlacedItem>>({});
   const [inventoryItemSearch, setInventoryItemSearch] = useState("");
   const [showInventoryItemPicker, setShowInventoryItemPicker] = useState(false);
@@ -2622,6 +2631,7 @@ function App() {
       setImportedTextures(imported);
       // 새 JAR/리소스팩을 불러오면 이전 원본에 연결된 인벤토리 오버레이/슬롯 편집 결과를 초기화합니다.
       setInventoryBackgroundArtwork(null);
+      setChestBackgroundArtwork({});
       setInventorySlotArtwork({});
       setInventoryPlacedItems({});
       setImportedArchiveName(file.name);
@@ -2751,6 +2761,15 @@ function App() {
     texture.path.toLocaleLowerCase().includes(normalizedInventoryItemSearch)
   ));
   const inventoryBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/inventory.png", "/gui/container/inventory.png");
+  const chestBackgroundTextures = {
+    single: findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/generic_27.png", "/gui/container/generic_27.png", "/generic_27.png"),
+    double: findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/generic_54.png", "/gui/container/generic_54.png", "/generic_54.png"),
+  };
+  const chestBackgroundTexture = chestBackgroundTextures[selectedChestSize];
+  const chestRowCount = selectedChestSize === "single" ? 3 : 6;
+  const chestGuiHeight = selectedChestSize === "single" ? 222 : 276;
+  const chestPlayerInventoryTop = 18 + chestRowCount * 18 + 31;
+  const chestHotbarTop = chestPlayerInventoryTop + 58;
   const inventorySlotTexture = findTextureBySuffix(vanillaLibraryTextures, "/sprites/container/slot.png", "/gui/sprites/container/slot.png");
   const inventoryArmorSlotTextures = {
     helmet: findTextureBySuffix(vanillaLibraryTextures, "/sprites/container/slot/helmet.png", "/empty_armor_slot_helmet.png"),
@@ -2758,7 +2777,7 @@ function App() {
     leggings: findTextureBySuffix(vanillaLibraryTextures, "/sprites/container/slot/leggings.png", "/empty_armor_slot_leggings.png"),
     boots: findTextureBySuffix(vanillaLibraryTextures, "/sprites/container/slot/boots.png", "/empty_armor_slot_boots.png"),
   };
-  const inventoryPreviewSlots: Array<{ id: string; x: number; y: number; title: string; armor?: keyof typeof inventoryArmorSlotTextures }> = [
+  const inventoryPreviewSlots: InventoryPreviewSlot[] = [
     { id: "armor-helmet", x: 8, y: 8, title: "투구 슬롯", armor: "helmet" },
     { id: "armor-chestplate", x: 8, y: 26, title: "흉갑 슬롯", armor: "chestplate" },
     { id: "armor-leggings", x: 8, y: 44, title: "각반 슬롯", armor: "leggings" },
@@ -2784,12 +2803,34 @@ function App() {
       title: `핫바 슬롯 ${index + 1}`,
     })),
   ];
+  const chestPreviewSlots: InventoryPreviewSlot[] = [
+    ...Array.from({ length: chestRowCount * 9 }, (_, index) => ({
+      id: `chest-${selectedChestSize}-storage-${index}`,
+      x: 8 + (index % 9) * 18,
+      y: 18 + Math.floor(index / 9) * 18,
+      title: `상자 슬롯 ${index + 1}`,
+    })),
+    ...Array.from({ length: 27 }, (_, index) => ({
+      id: `chest-player-inventory-${index}`,
+      x: 8 + (index % 9) * 18,
+      y: chestPlayerInventoryTop + Math.floor(index / 9) * 18,
+      title: `플레이어 인벤토리 슬롯 ${index + 1}`,
+    })),
+    ...Array.from({ length: 9 }, (_, index) => ({
+      id: `chest-player-hotbar-${index}`,
+      x: 8 + index * 18,
+      y: chestHotbarTop,
+      title: `플레이어 핫바 슬롯 ${index + 1}`,
+    })),
+  ];
   const vanillaPageCounts = vanillaItems.map((page) => ({
     page,
     // 인벤토리는 현재 한 개의 배경 텍스처를 편집하므로 관련 파일 전체 수가 아니라 배경 이미지 존재 여부를 표시합니다.
     count: page === "인벤토리"
       ? (inventoryBackgroundTexture ? 1 : 0)
-      : vanillaLibraryTextures.filter((texture) => matchesVanillaPage(texture, page)).length,
+      : page === "상자"
+        ? (chestBackgroundTextures.single ? 1 : 0) + (chestBackgroundTextures.double ? 1 : 0)
+        : vanillaLibraryTextures.filter((texture) => matchesVanillaPage(texture, page)).length,
   }));
   // Minecraft 1.20.2+ HUD sprites are individual files. Older versions are detected as atlases but are not mapped as individual click targets yet.
   const hudAtlas = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/icons.png", "/gui/icons.png");
@@ -2825,7 +2866,8 @@ function App() {
   // 캔버스가 stage 안에서 패딩/정렬 등의 이유로 이동해도 조절점이 선택 테두리와 어긋나지 않습니다.
   const isHudWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "HUD" && vanillaWorkbenchActive;
   const isInventoryWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "인벤토리" && vanillaWorkbenchActive;
-  const isVanillaWorkbench = isHudWorkbench || isInventoryWorkbench;
+  const isChestWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "상자" && vanillaWorkbenchActive;
+  const isVanillaWorkbench = isHudWorkbench || isInventoryWorkbench || isChestWorkbench;
 
   // 파일 불러오기는 캔버스 도구막대가 아닌 왼쪽 프로젝트 탐색기에서만 제공합니다.
   const explorerImportControls = (
@@ -2845,7 +2887,7 @@ function App() {
     </div>
   );
 
-  async function openVanillaHudTextureEditor(texture: ImportedTexture, initial = false, page: "HUD" | "인벤토리" = "HUD", baseLayerDataUrl?: string, isInventorySlotArtwork = false) {
+  async function openVanillaHudTextureEditor(texture: ImportedTexture, initial = false, page: "HUD" | "인벤토리" | "상자" = "HUD", baseLayerDataUrl?: string, isInventorySlotArtwork = false) {
     if (!initial && !vanillaWorkbenchActiveRef.current) return;
     if (!initial && selectedWorkbenchTexturePath === texture.path) return;
 
@@ -2872,15 +2914,21 @@ function App() {
         });
         if (loadSequence !== vanillaHudLoadSequenceRef.current) return;
       }
-      // 전체 인벤토리 배경은 원본과 사용자가 그린 오버레이를 별도 레이어로 분리합니다.
+      // 인벤토리/상자 배경은 원본과 사용자가 그린 오버레이를 별도 레이어로 분리합니다.
       const isInventoryBackgroundArtwork = page === "인벤토리" && !isInventorySlotArtwork;
-      let inventoryOverlayImage: HTMLImageElement | null = null;
-      if (isInventoryBackgroundArtwork && inventoryBackgroundArtwork) {
-        inventoryOverlayImage = new Image();
+      const isChestBackgroundArtwork = page === "상자" && !isInventorySlotArtwork;
+      let containerOverlayImage: HTMLImageElement | null = null;
+      const storedContainerOverlay = isInventoryBackgroundArtwork
+        ? inventoryBackgroundArtwork
+        : isChestBackgroundArtwork
+          ? chestBackgroundArtwork[texture.path] ?? null
+          : null;
+      if ((isInventoryBackgroundArtwork || isChestBackgroundArtwork) && storedContainerOverlay) {
+        containerOverlayImage = new Image();
         await new Promise<void>((resolve, reject) => {
-          inventoryOverlayImage!.onload = () => resolve();
-          inventoryOverlayImage!.onerror = () => reject(new Error("저장된 인벤토리 편집 레이어를 불러오지 못했습니다."));
-          inventoryOverlayImage!.src = inventoryBackgroundArtwork;
+          containerOverlayImage!.onload = () => resolve();
+          containerOverlayImage!.onerror = () => reject(new Error("저장된 GUI 편집 레이어를 불러오지 못했습니다."));
+          containerOverlayImage!.src = storedContainerOverlay;
         });
         if (loadSequence !== vanillaHudLoadSequenceRef.current) return;
       }
@@ -2910,14 +2958,14 @@ function App() {
       textureContext.clearRect(0, 0, width, height);
       if (baseImage) {
         backgroundContext.drawImage(baseImage, 0, 0, width, height);
-      } else if (isInventoryBackgroundArtwork) {
-        // 원본 인벤토리 텍스처는 보호된 1번 레이어에만 둡니다.
+      } else if (isInventoryBackgroundArtwork || isChestBackgroundArtwork) {
+        // 원본 컨테이너 텍스처는 보호된 1번 레이어에만 둡니다.
         backgroundContext.drawImage(image, 0, 0, width, height);
       }
 
-      if (isInventoryBackgroundArtwork) {
-        // 편집 레이어에는 기존에 그린 오버레이만 불러옵니다. 원본 이미지는 절대 복사하지 않습니다.
-        if (inventoryOverlayImage) textureContext.drawImage(inventoryOverlayImage, 0, 0, width, height);
+      if (isInventoryBackgroundArtwork || isChestBackgroundArtwork) {
+        // 편집 레이어에는 기존에 그린 오버레이만 불러옵니다. 원본 이미지는 복사하지 않습니다.
+        if (containerOverlayImage) textureContext.drawImage(containerOverlayImage, 0, 0, width, height);
       } else {
         textureContext.drawImage(image, 0, 0, width, height);
       }
@@ -2928,7 +2976,9 @@ function App() {
           ? "슬롯 기본 모양 (미리보기 전용)"
           : isInventoryBackgroundArtwork
             ? "원본 인벤토리 (보호)"
-            : "투명 배경",
+            : isChestBackgroundArtwork
+              ? "원본 상자 배경 (보호)"
+              : "투명 배경",
         visible: !isInventorySlotArtwork,
         locked: true,
         alphaLocked: false,
@@ -2936,7 +2986,7 @@ function App() {
       };
       const textureLayer: LayerMeta = {
         id: 2,
-        name: isInventoryBackgroundArtwork ? "연필 편집 레이어" : texture.displayName,
+        name: isInventoryBackgroundArtwork || isChestBackgroundArtwork ? "연필 편집 레이어" : texture.displayName,
         visible: true,
         locked: false,
         alphaLocked: false,
@@ -2968,7 +3018,11 @@ function App() {
       lastPointRef.current = null;
 
       const region: VanillaWorkbenchRegion = {
-        texturePath: isInventoryBackgroundArtwork ? `mgui-inventory-background:${texture.path}` : texture.path,
+        texturePath: isInventoryBackgroundArtwork
+          ? `mgui-inventory-background:${texture.path}`
+          : isChestBackgroundArtwork
+            ? `mgui-chest-background:${texture.path}`
+            : texture.path,
         x: 0,
         y: 0,
         drawWidth: width,
@@ -3044,7 +3098,7 @@ function App() {
     await openVanillaHudTextureEditor(texture, true, "인벤토리");
   }
 
-  async function buildInventorySlotBaseDataUrl(slot: (typeof inventoryPreviewSlots)[number]): Promise<string> {
+  async function buildInventorySlotBaseDataUrl(slot: InventoryPreviewSlot): Promise<string> {
     const canvas = document.createElement("canvas");
     canvas.width = 18;
     canvas.height = 18;
@@ -3183,7 +3237,7 @@ function App() {
     else placeInventoryTexture(payload.texturePath, targetSlotId);
   }
 
-  function handleInventorySlotClick(slot: (typeof inventoryPreviewSlots)[number]) {
+  function handleInventorySlotClick(slot: InventoryPreviewSlot, page: "인벤토리" | "상자" = "인벤토리") {
     // HTML5 드래그 직후 발생하는 합성 click이 슬롯 편집 화면을 갑자기 열지 않도록 막습니다.
     if (Date.now() - lastInventoryDropAtRef.current < 350) return;
 
@@ -3201,7 +3255,7 @@ function App() {
       setNotice(`${inventoryPlacedItems[slot.id].displayName} 선택됨 · 이동할 슬롯을 클릭하거나 우클릭으로 제거하세요.`);
       return;
     }
-    void openVanillaInventorySlotEditor(slot);
+    void openVanillaInventorySlotEditor(slot, page);
   }
 
   function selectInventoryItem(texturePath: string) {
@@ -3240,7 +3294,7 @@ function App() {
     setNotice(`${slotId} 슬롯의 아이템을 제거했습니다.`);
   }
 
-  async function openVanillaInventorySlotEditor(slot: (typeof inventoryPreviewSlots)[number]) {
+  async function openVanillaInventorySlotEditor(slot: InventoryPreviewSlot, page: "인벤토리" | "상자" = "인벤토리") {
     const virtualPath = `mgui-inventory-slot:${slot.id}`;
     if (vanillaWorkbenchActiveRef.current && selectedWorkbenchTexturePath === virtualPath) return;
 
@@ -3264,7 +3318,7 @@ function App() {
         height: 18,
         dataUrl: artwork,
       };
-      await openVanillaHudTextureEditor(virtualTexture, false, "인벤토리", baseDataUrl, true);
+      await openVanillaHudTextureEditor(virtualTexture, false, page, baseDataUrl, true);
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
       setNotice(`개별 슬롯 편집 화면을 열지 못했습니다: ${detail}`);
@@ -3286,8 +3340,9 @@ function App() {
     // 오른쪽 미리보기에는 사용자가 그린 오버레이 레이어만 별도로 전달합니다.
     const isInventorySlotArtwork = regions.every((region) => region.texturePath.startsWith("mgui-inventory-slot:"));
     const isInventoryBackgroundArtwork = regions.every((region) => region.texturePath.startsWith("mgui-inventory-background:"));
+    const isChestBackgroundArtwork = regions.every((region) => region.texturePath.startsWith("mgui-chest-background:"));
     for (const layer of layersRef.current) {
-      if (!layer.visible || ((isInventorySlotArtwork || isInventoryBackgroundArtwork) && layer.id === 1)) continue;
+      if (!layer.visible || ((isInventorySlotArtwork || isInventoryBackgroundArtwork || isChestBackgroundArtwork) && layer.id === 1)) continue;
       const source = layerCanvasesRef.current.get(layer.id);
       if (!source) continue;
       mergedContext.save();
@@ -3314,14 +3369,24 @@ function App() {
 
     const inventorySlotUpdates = new Map<string, string>();
     let inventoryBackgroundUpdate: string | null = null;
+    const chestBackgroundUpdates = new Map<string, string>();
     for (const [path, update] of updates) {
       if (path.startsWith("mgui-inventory-slot:")) {
         inventorySlotUpdates.set(path.slice("mgui-inventory-slot:".length), update.dataUrl);
       } else if (path.startsWith("mgui-inventory-background:")) {
         inventoryBackgroundUpdate = update.dataUrl;
+      } else if (path.startsWith("mgui-chest-background:")) {
+        chestBackgroundUpdates.set(path.slice("mgui-chest-background:".length), update.dataUrl);
       }
     }
     if (inventoryBackgroundUpdate) setInventoryBackgroundArtwork(inventoryBackgroundUpdate);
+    if (chestBackgroundUpdates.size > 0) {
+      setChestBackgroundArtwork((current) => {
+        const next = { ...current };
+        for (const [path, dataUrl] of chestBackgroundUpdates) next[path] = dataUrl;
+        return next;
+      });
+    }
     if (inventorySlotUpdates.size > 0) {
       setInventorySlotArtwork((current) => {
         const next = { ...current };
@@ -3359,6 +3424,7 @@ function App() {
     if (mode !== "vanilla" || !showVanillaLibrary || vanillaLibraryTextures.length === 0 || vanillaWorkbenchActiveRef.current) return;
     if (selectedVanillaPage === "HUD") void buildVanillaHudWorkbench();
     if (selectedVanillaPage === "인벤토리") void buildVanillaInventoryWorkbench();
+    if (selectedVanillaPage === "상자") void buildVanillaChestWorkbench();
     // Each page workbench opens only when that GUI page is selected or its source textures are imported.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, showVanillaLibrary, selectedVanillaPage, vanillaLibraryTextures.length]);
