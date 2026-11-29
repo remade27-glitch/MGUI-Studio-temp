@@ -3138,11 +3138,14 @@ function App() {
     se: "nwse-resize", s: "ns-resize", sw: "nesw-resize", w: "ew-resize",
   };
   const checkerboard = "conic-gradient(#c4c4c4 25%, #eeeeee 0 50%, #c4c4c4 0 75%, #eeeeee 0)";
-  const gridStep = canvasScale * (zoom >= 800 ? 1 : 16);
-  const gridBackground = showGrid
+  // 바닐라 GUI 이미지는 낮은 배율에서 큰 격자선이 원본을 타일처럼 가리지 않도록 합니다.
+  // 픽셀 경계를 구분할 수 있는 800% 이상에서만 1px 격자를 표시합니다.
+  const shouldDrawPixelGrid = showGrid && (!isVanillaWorkbench || zoom >= 800);
+  const gridStep = canvasScale;
+  const gridBackground = shouldDrawPixelGrid
     ? `linear-gradient(to right, rgba(0,0,0,.22) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,0,0,.22) 1px, transparent 1px), ${checkerboard}`
     : checkerboard;
-  const gridBackgroundSize = showGrid
+  const gridBackgroundSize = shouldDrawPixelGrid
     ? `${gridStep}px ${gridStep}px, ${gridStep}px ${gridStep}px, 32px 32px`
     : "32px 32px";
 
