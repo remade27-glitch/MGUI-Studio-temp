@@ -3550,10 +3550,12 @@ function App() {
 
   async function buildVanillaWidgetWorkbench() {
     if (vanillaWorkbenchActiveRef.current) return;
-    const firstIndividualSprite = widgetTextures.find((texture) =>
-      /(?:^|\\/)sprites\\/(?:widget|widgets)\\//i.test(texture.path.replace(/\\\\/g, "/"))
-      && !/widgets?\\.png$/i.test(texture.path)
-    );
+    const firstIndividualSprite = widgetTextures.find((texture) => {
+      const normalizedPath = texture.path.replace(/\\/g, "/").toLowerCase();
+      const isSpriteFolder = normalizedPath.includes("/sprites/widget/") || normalizedPath.includes("/sprites/widgets/");
+      const fileName = normalizedPath.split("/").pop() ?? normalizedPath;
+      return isSpriteFolder && fileName !== "widgets.png";
+    });
     const initialTexture = firstIndividualSprite ?? legacyWidgetAtlas ?? legacySpectatorWidgetAtlas ?? widgetTextures[0];
     if (!initialTexture) {
       setNotice("편집 가능한 위젯 텍스처를 찾지 못했습니다. Minecraft JAR 또는 리소스팩 ZIP을 확인해 주세요.");
