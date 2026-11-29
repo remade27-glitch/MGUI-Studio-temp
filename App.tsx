@@ -1692,6 +1692,10 @@ function App() {
     const previous = lastPointRef.current;
     if (previous) paintLine(previous, point);
     lastPointRef.current = point;
+    // 인벤토리 개별 슬롯은 지우개/연필 스트로크가 진행되는 동안에도 우측 미리보기를 갱신합니다.
+    if (vanillaWorkbenchActiveRef.current && vanillaWorkbenchRegionsRef.current.some((region) => region.texturePath.startsWith("mgui-inventory-slot:"))) {
+      syncVanillaWorkbenchTextures();
+    }
   }
 
   function finishPointerAction() {
