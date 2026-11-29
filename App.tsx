@@ -3100,12 +3100,20 @@ function App() {
 
   async function buildVanillaChestWorkbench() {
     if (vanillaWorkbenchActiveRef.current) return;
-    const texture = chestBackgroundTextures[selectedChestSize];
+    let size = selectedChestSize;
+    let texture = chestBackgroundTextures[size];
     if (!texture) {
-      setNotice("상자 배경 텍스처 generic_27.png 또는 generic_54.png를 찾지 못했습니다. Minecraft JAR 또는 리소스팩 ZIP을 확인해 주세요.");
-      return;
+      const fallbackSize = size === "single" ? "double" : "single";
+      const fallbackTexture = chestBackgroundTextures[fallbackSize];
+      if (!fallbackTexture) {
+        setNotice("상자 배경 텍스처 generic_27.png 또는 generic_54.png를 찾지 못했습니다. Minecraft JAR 또는 리소스팩 ZIP을 확인해 주세요.");
+        return;
+      }
+      size = fallbackSize;
+      texture = fallbackTexture;
+      setSelectedChestSize(fallbackSize);
     }
-    setNotice(selectedChestSize === "single" ? "일반 상자 편집 화면을 준비하고 있습니다..." : "큰 상자 편집 화면을 준비하고 있습니다...");
+    setNotice(size === "single" ? "일반 상자 편집 화면을 준비하고 있습니다..." : "큰 상자 편집 화면을 준비하고 있습니다...");
     await openVanillaHudTextureEditor(texture, true, "상자");
   }
 
