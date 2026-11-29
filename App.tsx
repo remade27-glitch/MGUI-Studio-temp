@@ -569,6 +569,8 @@ function App() {
   const [inventoryBackgroundArtwork, setInventoryBackgroundArtwork] = useState<string | null>(null);
   const [inventoryPlacedItems, setInventoryPlacedItems] = useState<Record<string, InventoryPlacedItem>>({});
   const [inventoryItemSearch, setInventoryItemSearch] = useState("");
+  const [showInventoryItemPicker, setShowInventoryItemPicker] = useState(false);
+  const [showInventoryDrawingSettings, setShowInventoryDrawingSettings] = useState(false);
   const [selectedInventoryItemPath, setSelectedInventoryItemPath] = useState<string | null>(null);
   const [selectedInventoryMoveSlotId, setSelectedInventoryMoveSlotId] = useState<string | null>(null);
   const inventoryDragPayloadRef = useRef<InventoryDragPayload | null>(null);
@@ -3690,7 +3692,7 @@ function App() {
           )}
         </section>
 
-        <aside className="right-panel" style={isVanillaWorkbench ? { display: "flex", flexDirection: "column", alignSelf: "stretch", width: "clamp(420px, 42vw, 760px)", flex: "0 0 clamp(420px, 42vw, 760px)", minWidth: 420, maxWidth: 760, minHeight: 0, overflow: "hidden", position: "relative", zIndex: 2, background: "#1c2028", borderLeft: "1px solid #343843" } : undefined}>
+        <aside className="right-panel" style={isVanillaWorkbench ? { display: "flex", flexDirection: "column", alignSelf: "stretch", width: "clamp(380px, 38vw, 620px)", flex: "0 0 clamp(380px, 38vw, 620px)", minWidth: 380, maxWidth: 620, minHeight: 0, overflow: "hidden", position: "relative", zIndex: 2, background: "#1c2028", borderLeft: "1px solid #343843" } : undefined}>
           {isHudWorkbench ? (
             <div style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, boxSizing: "border-box", padding: 14, display: "flex", flexDirection: "column", gap: 10, overflow: "hidden", background: "#20242d" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flex: "0 0 auto" }}>
@@ -3752,7 +3754,7 @@ function App() {
               </div>
             </div>
           ) : isInventoryWorkbench ? (
-            <div style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, boxSizing: "border-box", padding: 14, display: "flex", flexDirection: "column", gap: 10, overflow: "hidden", background: "#20242d" }}>
+            <div style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, boxSizing: "border-box", padding: 12, display: "flex", flexDirection: "column", gap: 8, overflow: "hidden", background: "#20242d" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flex: "0 0 auto" }}>
                 <div style={{ display: "grid", gap: 3 }}>
                   <strong style={{ color: "#e0e4ed", fontSize: 14 }}>플레이어 인벤토리 미리보기</strong>
@@ -3760,7 +3762,7 @@ function App() {
                 </div>
                 <span style={{ flex: "0 0 auto", padding: "5px 8px", border: "1px solid #454d5c", borderRadius: 4, color: "#b8c1d0", fontSize: 10 }}>실시간</span>
               </div>
-              <div style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", padding: 10, background: "#191d25", border: "1px solid #3b414e", borderRadius: 6 }}>
+              <div style={{ flex: "1 1 0", minHeight: 260, minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", padding: 10, background: "#191d25", border: "1px solid #3b414e", borderRadius: 6 }}>
                 {inventoryBackgroundTexture ? (
                   <div style={{ position: "relative", width: "min(100%, 560px)", aspectRatio: "176 / 166", maxHeight: "100%", flex: "0 1 auto", overflow: "hidden", boxShadow: "0 8px 24px rgba(0,0,0,.35)", background: "linear-gradient(135deg,#777 0%,#555 100%)" }}>
                     <img
@@ -3865,89 +3867,77 @@ function App() {
                   <div style={{ color: "#a8b0be", fontSize: 11, textAlign: "center" }}>inventory.png 텍스처를 찾을 수 없습니다.</div>
                 )}
               </div>
-              <div style={{ flex: "0 0 142px", minHeight: 0, padding: "9px 10px", border: "1px solid #3b414e", borderRadius: 6, background: "#191d25", display: "flex", flexDirection: "column", gap: 7 }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                  <strong style={{ color: "#dce2ec", fontSize: 11 }}>아이템 텍스처</strong>
-                  <span style={{ color: "#8992a3", fontSize: 9 }}>{visibleInventoryItemTextures.length} / {inventoryItemTextures.length}개</span>
-                </div>
-                <input
-                  type="search"
-                  aria-label="아이템 텍스처 검색"
-                  placeholder="아이템 검색 (영어 파일명)"
-                  value={inventoryItemSearch}
-                  onChange={(event) => setInventoryItemSearch(event.target.value)}
-                  style={{ width: "100%", minWidth: 0, boxSizing: "border-box", padding: "6px 8px", border: "1px solid #414653", borderRadius: 4, background: "#252a34", color: "#c5cbd6", fontSize: 10 }}
-                />
-                {selectedInventoryItemPath || selectedInventoryMoveSlotId ? (
-                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, color: "#cfc5ff", fontSize: 9 }}>
-                    <span>{selectedInventoryMoveSlotId ? `${inventoryPlacedItems[selectedInventoryMoveSlotId]?.displayName ?? "아이템"} 이동 대상 선택 중` : "아이템 배치 대상 슬롯 선택 중"}</span>
-                    <button type="button" onClick={clearSelectedInventoryItem} style={{ padding: "3px 6px", border: "1px solid #66509b", borderRadius: 3, background: "#39304f", color: "#e3d9ff", fontSize: 9 }}>
-                      {selectedInventoryMoveSlotId ? "선택 아이템 제거" : "선택 취소"}
-                    </button>
-                  </div>
-                ) : (
-                  <div style={{ color: "#8992a3", fontSize: 9 }}>아이템을 클릭해 선택하거나 슬롯으로 드래그하세요. 슬롯에 있는 아이템을 클릭한 뒤 다른 슬롯을 클릭하면 이동합니다.</div>
-                )}
-                <div style={{ flex: "1 1 0", minHeight: 0, overflowY: "auto", display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(58px, 1fr))", alignContent: "start", gap: 5 }}>
-                  {visibleInventoryItemTextures.map((texture) => (
-                    <button
-                      key={texture.id}
-                      type="button"
-                      draggable
-                      onClick={() => selectInventoryItem(texture.path)}
-                      onDragStart={(event) => startInventoryItemDrag(event, texture.path)}
-                      onDragEnd={finishInventoryItemDrag}
-                      title={`${texture.displayName}\n${texture.path}\n클릭하여 선택하거나 드래그하여 슬롯에 배치`}
-                      style={{ minWidth: 0, minHeight: 48, padding: 4, display: "grid", justifyItems: "center", alignContent: "center", gap: 2, border: selectedInventoryItemPath === texture.path ? "1px solid #b69aff" : "1px solid #3b414e", borderRadius: 4, background: selectedInventoryItemPath === texture.path ? "#39304f" : "#252a34", color: "#c5cbd6", cursor: "grab" }}
-                    >
-                      <img src={texture.dataUrl} alt="" draggable={false} style={{ width: 28, height: 28, objectFit: "contain", imageRendering: "pixelated" }} />
-                      <span style={{ width: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "center", fontSize: 8 }}>{texture.displayName}</span>
-                    </button>
-                  ))}
-                  {visibleInventoryItemTextures.length === 0 && (
-                    <div style={{ gridColumn: "1 / -1", padding: 8, color: "#8992a3", fontSize: 10, textAlign: "center" }}>
-                      {inventoryItemTextures.length === 0
-                        ? "아이템 텍스처가 없습니다. JAR 또는 리소스팩 ZIP을 다시 불러와 주세요."
-                        : "검색 결과가 없습니다."}
+              <div style={{ flex: "0 0 auto", padding: "7px 9px", border: "1px solid #3b414e", borderRadius: 6, background: "#191d25", display: "grid", gap: showInventoryItemPicker ? 7 : 0 }}>
+                <button
+                  type="button"
+                  aria-expanded={showInventoryItemPicker}
+                  onClick={() => setShowInventoryItemPicker((value) => !value)}
+                  style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "3px 1px", border: "none", background: "transparent", color: "#dce2ec", cursor: "pointer", textAlign: "left" }}
+                >
+                  <span style={{ display: "grid", gap: 2 }}>
+                    <strong style={{ fontSize: 11 }}>아이템 배치 (미리보기용)</strong>
+                    <span style={{ color: "#8992a3", fontSize: 9 }}>슬롯에 테스트 아이콘을 넣어 배치를 확인합니다 · {inventoryItemTextures.length}종</span>
+                  </span>
+                  <span style={{ flex: "0 0 auto", color: "#b9a4ff", fontSize: 10 }}>{showInventoryItemPicker ? "접기 ▲" : "열기 ▼"}</span>
+                </button>
+                {showInventoryItemPicker && (
+                  <div style={{ display: "grid", gap: 6, minHeight: 0 }}>
+                    <input type="search" aria-label="아이템 텍스처 검색" placeholder="아이템 검색 (영어 파일명)" value={inventoryItemSearch} onChange={(event) => setInventoryItemSearch(event.target.value)} style={{ width: "100%", minWidth: 0, boxSizing: "border-box", padding: "6px 8px", border: "1px solid #414653", borderRadius: 4, background: "#252a34", color: "#c5cbd6", fontSize: 10 }} />
+                    {selectedInventoryItemPath || selectedInventoryMoveSlotId ? (
+                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, color: "#cfc5ff", fontSize: 9 }}>
+                        <span>{selectedInventoryMoveSlotId ? `${inventoryPlacedItems[selectedInventoryMoveSlotId]?.displayName ?? "아이템"} 이동 대상 선택 중` : "아이템 배치 대상 슬롯 선택 중"}</span>
+                        <button type="button" onClick={clearSelectedInventoryItem} style={{ padding: "3px 6px", border: "1px solid #66509b", borderRadius: 3, background: "#39304f", color: "#e3d9ff", fontSize: 9 }}>{selectedInventoryMoveSlotId ? "선택 아이템 제거" : "선택 취소"}</button>
+                      </div>
+                    ) : (
+                      <span style={{ color: "#8992a3", fontSize: 9 }}>아이템을 선택한 뒤 슬롯을 클릭하거나 드래그하세요. GUI PNG 편집에는 아이콘이 합쳐지지 않습니다.</span>
+                    )}
+                    <div style={{ maxHeight: 112, minHeight: 54, overflowY: "auto", display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(58px, 1fr))", alignContent: "start", gap: 5 }}>
+                      {visibleInventoryItemTextures.map((texture) => (
+                        <button key={texture.id} type="button" draggable onClick={() => selectInventoryItem(texture.path)} onDragStart={(event) => startInventoryItemDrag(event, texture.path)} onDragEnd={finishInventoryItemDrag} title={`${texture.displayName}\n${texture.path}\n클릭하여 선택하거나 드래그하여 슬롯에 배치`} style={{ minWidth: 0, minHeight: 44, padding: 3, display: "grid", justifyItems: "center", alignContent: "center", gap: 2, border: selectedInventoryItemPath === texture.path ? "1px solid #b69aff" : "1px solid #3b414e", borderRadius: 4, background: selectedInventoryItemPath === texture.path ? "#39304f" : "#252a34", color: "#c5cbd6", cursor: "grab" }}>
+                          <img src={texture.dataUrl} alt="" draggable={false} style={{ width: 25, height: 25, objectFit: "contain", imageRendering: "pixelated" }} />
+                          <span style={{ width: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "center", fontSize: 8 }}>{texture.displayName}</span>
+                        </button>
+                      ))}
+                      {visibleInventoryItemTextures.length === 0 && <div style={{ gridColumn: "1 / -1", padding: 8, color: "#8992a3", fontSize: 10, textAlign: "center" }}>{inventoryItemTextures.length === 0 ? "아이템 텍스처가 없습니다. JAR 또는 ZIP을 다시 불러와 주세요." : "검색 결과가 없습니다."}</div>}
                     </div>
-                  )}
-                </div>
+                  </div>
+                )}
               </div>
-              <div style={{ flex: "0 0 auto", padding: "9px 10px", border: "1px solid #3b414e", borderRadius: 6, background: "#191d25", display: "grid", gap: 7 }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
-                  <strong style={{ color: "#dce2ec", fontSize: 11 }}>그리기 설정</strong>
-                  <span style={{ color: "#8992a3", fontSize: 9 }}>연필 색상 · 브러시</span>
-                </div>
-                <div style={{ display: "grid", gridTemplateColumns: "34px minmax(82px, 1fr) minmax(80px, 1fr)", alignItems: "center", gap: 7 }}>
-                  <input aria-label="인벤토리 편집 전경색 선택" type="color" value={color} onChange={(event) => { setColor(event.target.value.toUpperCase()); setSelectedPaletteColor(null); }} style={{ width: 32, height: 29, padding: 0, border: "1px solid #596273", borderRadius: 4, background: "transparent" }} />
-                  <label style={{ display: "grid", gap: 3, color: "#9da7b7", fontSize: 9 }}>색상 코드
-                    <input aria-label="인벤토리 편집 색상 HEX 코드" type="text" value={colorHexDraft} maxLength={7} spellCheck={false} onChange={(event) => { const next = event.target.value.toUpperCase(); setColorHexDraft(next); if (/^#[0-9A-F]{6}$/.test(next)) { setColor(next); setSelectedPaletteColor(null); } }} onBlur={() => { if (!/^#[0-9A-F]{6}$/.test(colorHexDraft)) setColorHexDraft(color); }} style={{ width: "100%", minWidth: 0, boxSizing: "border-box", padding: "6px 7px", border: "1px solid #414653", borderRadius: 4, background: "#252a34", color: "#e1e6ef", fontSize: 11, fontFamily: "monospace" }} />
-                  </label>
-                  <label style={{ display: "grid", gap: 3, color: "#9da7b7", fontSize: 9 }}>브러시 크기 · {brushSize}px
-                    <input aria-label="인벤토리 편집 브러시 크기" type="range" min={1} max={MAX_BRUSH_SIZE} step={1} value={brushSize} onChange={(event) => setBrushSize(Number(event.target.value))} style={{ width: "100%", accentColor: "#9273f2" }} />
-                  </label>
-                </div>
-                <div style={{ display: "grid", gridTemplateColumns: "auto minmax(70px, 1fr) auto", alignItems: "center", gap: 7 }}>
-                  <span style={{ color: "#9da7b7", fontSize: 9 }}>불투명도</span>
-                  <input aria-label="인벤토리 편집 브러시 불투명도" type="range" min={1} max={100} step={1} value={brushOpacity} onChange={(event) => setBrushOpacity(Number(event.target.value))} style={{ width: "100%", accentColor: "#9273f2" }} />
-                  <strong style={{ color: "#e1e6ef", fontSize: 9 }}>{brushOpacity}%</strong>
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
-                  <span style={{ color: "#9da7b7", fontSize: 9, marginRight: 2 }}>팔레트</span>
-                  {paletteColors.map((paletteColor) => (
-                    <button key={paletteColor} type="button" title={`${paletteColor} 선택`} aria-label={`${paletteColor} 색상 선택`} aria-pressed={selectedPaletteColor === paletteColor} onClick={() => choosePaletteColor(paletteColor)} style={{ width: 17, height: 17, padding: 0, border: selectedPaletteColor === paletteColor ? "2px solid #fff" : "1px solid #697386", borderRadius: 3, background: paletteColor, boxShadow: selectedPaletteColor === paletteColor ? "0 0 0 2px #9273f2" : "none" }} />
-                  ))}
-                </div>
-                <span style={{ color: "#8992a3", fontSize: 9, lineHeight: 1.4 }}>지우개는 선택한 편집 레이어의 연필 픽셀만 지웁니다. 편집 화면에서는 투명 격자로 보이고, 미리보기에서는 슬롯 기본 배경이 다시 나타납니다.</span>
+              <div style={{ flex: "0 0 auto", padding: "7px 9px", border: "1px solid #3b414e", borderRadius: 6, background: "#191d25", display: "grid", gap: showInventoryDrawingSettings ? 7 : 0 }}>
+                <button type="button" aria-expanded={showInventoryDrawingSettings} onClick={() => setShowInventoryDrawingSettings((value) => !value)} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "3px 1px", border: "none", background: "transparent", color: "#dce2ec", cursor: "pointer", textAlign: "left" }}>
+                  <span style={{ display: "flex", alignItems: "center", gap: 7 }}>
+                    <span style={{ width: 15, height: 15, borderRadius: 3, border: "1px solid #8c96a8", background: color }} />
+                    <strong style={{ fontSize: 11 }}>그리기 설정</strong>
+                    <span style={{ color: "#8992a3", fontSize: 9 }}>{color} · {brushSize}px</span>
+                  </span>
+                  <span style={{ color: "#b9a4ff", fontSize: 10 }}>{showInventoryDrawingSettings ? "접기 ▲" : "열기 ▼"}</span>
+                </button>
+                {showInventoryDrawingSettings && (
+                  <div style={{ display: "grid", gap: 7 }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "34px minmax(82px, 1fr) minmax(80px, 1fr)", alignItems: "center", gap: 7 }}>
+                      <input aria-label="인벤토리 편집 전경색 선택" type="color" value={color} onChange={(event) => { setColor(event.target.value.toUpperCase()); setSelectedPaletteColor(null); }} style={{ width: 32, height: 29, padding: 0, border: "1px solid #596273", borderRadius: 4, background: "transparent" }} />
+                      <label style={{ display: "grid", gap: 3, color: "#9da7b7", fontSize: 9 }}>색상 코드
+                        <input aria-label="인벤토리 편집 색상 HEX 코드" type="text" value={colorHexDraft} maxLength={7} spellCheck={false} onChange={(event) => { const next = event.target.value.toUpperCase(); setColorHexDraft(next); if (/^#[0-9A-F]{6}$/.test(next)) { setColor(next); setSelectedPaletteColor(null); } }} onBlur={() => { if (!/^#[0-9A-F]{6}$/.test(colorHexDraft)) setColorHexDraft(color); }} style={{ width: "100%", minWidth: 0, boxSizing: "border-box", padding: "6px 7px", border: "1px solid #414653", borderRadius: 4, background: "#252a34", color: "#e1e6ef", fontSize: 11, fontFamily: "monospace" }} />
+                      </label>
+                      <label style={{ display: "grid", gap: 3, color: "#9da7b7", fontSize: 9 }}>브러시 크기 · {brushSize}px
+                        <input aria-label="인벤토리 편집 브러시 크기" type="range" min={1} max={MAX_BRUSH_SIZE} step={1} value={brushSize} onChange={(event) => setBrushSize(Number(event.target.value))} style={{ width: "100%", accentColor: "#9273f2" }} />
+                      </label>
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "auto minmax(70px, 1fr) auto", alignItems: "center", gap: 7 }}>
+                      <span style={{ color: "#9da7b7", fontSize: 9 }}>불투명도</span>
+                      <input aria-label="인벤토리 편집 브러시 불투명도" type="range" min={1} max={100} step={1} value={brushOpacity} onChange={(event) => setBrushOpacity(Number(event.target.value))} style={{ width: "100%", accentColor: "#9273f2" }} />
+                      <strong style={{ color: "#e1e6ef", fontSize: 9 }}>{brushOpacity}%</strong>
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
+                      <span style={{ color: "#9da7b7", fontSize: 9, marginRight: 2 }}>팔레트</span>
+                      {paletteColors.map((paletteColor) => <button key={paletteColor} type="button" title={`${paletteColor} 선택`} aria-label={`${paletteColor} 색상 선택`} aria-pressed={selectedPaletteColor === paletteColor} onClick={() => choosePaletteColor(paletteColor)} style={{ width: 17, height: 17, padding: 0, border: selectedPaletteColor === paletteColor ? "2px solid #fff" : "1px solid #697386", borderRadius: 3, background: paletteColor, boxShadow: selectedPaletteColor === paletteColor ? "0 0 0 2px #9273f2" : "none" }} />)}
+                    </div>
+                  </div>
+                )}
               </div>
-              <div style={{ flex: "0 0 auto", padding: "10px", border: "1px solid #3b414e", borderRadius: 6, background: "#191d25", display: "grid", gap: 6 }}>
-                <strong style={{ color: "#dce2ec", fontSize: 11 }}>인벤토리 구성 요소</strong>
-                <span style={{ color: "#9da7b7", fontSize: 10 }}>{inventoryBackgroundTexture ? `${inventoryBackgroundTexture.width} × ${inventoryBackgroundTexture.height}px 배경` : "연결된 인벤토리 배경 없음"} · {inventorySlotTexture ? "공통 슬롯 텍스처 연결됨" : "슬롯 모양은 임시 표시"}</span>
-                <span style={{ color: "#8992a3", fontSize: 10, lineHeight: 1.5 }}>배경과 슬롯 그림은 각각 독립 편집됩니다. 아이템 텍스처를 위 슬롯에 드래그하면 배치되고, 아이템을 다른 슬롯으로 드래그하면 이동하거나 서로 교체됩니다. 슬롯에서 우클릭하면 아이템을 제거합니다. 캐릭터 영역은 위치 참고용 자리표시자입니다.</span>
-              </div>
-              <div style={{ flex: "0 0 auto", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, paddingTop: 8, borderTop: "1px solid #343843", color: "#8992a3", fontSize: 10 }}>
-                <span>아이템 27칸 · 핫바 9칸 · 방어구 4칸 · 제작 4칸 + 결과 · 보조 손 1칸 · 등록 아이템 {inventoryItemTextures.length}종</span>
-                <span>연결된 텍스처 {inventoryBackgroundTexture ? 1 : 0}{inventorySlotTexture ? 1 : 0}개</span>
+              <div style={{ flex: "0 0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 6, padding: "5px 2px 0", borderTop: "1px solid #343843", color: "#8992a3", fontSize: 9 }}>
+                <span>27칸 인벤토리 · 9칸 핫바 · 방어구 · 제작 · 보조 손</span>
+                <span>{inventoryBackgroundTexture ? `${inventoryBackgroundTexture.width} × ${inventoryBackgroundTexture.height}px 원본` : "원본 텍스처 없음"}</span>
               </div>
             </div>
           ) : null}
