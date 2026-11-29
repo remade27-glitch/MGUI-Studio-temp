@@ -2866,7 +2866,7 @@ function App() {
   async function buildVanillaInventoryWorkbench() {
     if (vanillaWorkbenchActiveRef.current) return;
     const texture = inventoryBackgroundTexture
-      ?? vanillaLibraryTextures.find((item) => /(?:^|\\/)inventory\\.png$/i.test(item.path.replace(/\\\\/g, "/")));
+      ?? vanillaLibraryTextures.find((item) => /(?:^|\/)inventory\.png$/i.test(item.path.replace(/\\/g, "/")));
     if (!texture) {
       setNotice("인벤토리 배경 텍스처(inventory.png)를 찾지 못했습니다. Minecraft JAR 또는 리소스팩 ZIP을 확인해 주세요.");
       return;
@@ -3183,8 +3183,8 @@ function App() {
               const droppedFiles = Array.from(event.dataTransfer.files) as File[];
               const droppedArchive = droppedFiles.find((file) => /\.(jar|zip)$/i.test(file.name));
               const droppedPng = droppedFiles.find((file) => file.type === "image/png" || file.name.toLowerCase().endsWith(".png"));
-              if (isHudWorkbench) {
-                setNotice("HUD 작업 공간에는 파일을 직접 놓지 않습니다. 원본 리소스는 기존 에셋 탭에서 한 번만 등록해 주세요.");
+              if (isVanillaWorkbench) {
+                setNotice("바닐라 GUI 작업 공간에는 파일을 직접 놓지 않습니다. 원본 리소스는 왼쪽 탐색기의 불러오기로 한 번만 등록해 주세요.");
               } else if (droppedArchive) void loadTextureArchive(droppedArchive, droppedArchive.name);
               else if (droppedPng) void loadPngFile(droppedPng);
               else setNotice("PNG, Minecraft JAR 또는 리소스팩 ZIP 파일을 끌어다 놓아 주세요.");
@@ -3351,9 +3351,9 @@ function App() {
                     onClick={() => void openVanillaHudTextureEditor(inventoryBackgroundTexture, false, "인벤토리")}
                     style={{
                       display: "block",
-                      width: "auto",
+                      width: "min(100%, 560px)",
                       height: "auto",
-                      maxWidth: "min(100%, 560px)",
+                      maxWidth: "100%",
                       maxHeight: "100%",
                       objectFit: "contain",
                       imageRendering: "pixelated",
@@ -3496,21 +3496,21 @@ function App() {
                   aria-label="픽셀 퍼펙트 연필"
                   type="checkbox"
                   checked={pixelPerfectEnabled}
-                  disabled={tool !== "pencil" || brushSize !== 1 || isHudWorkbench}
+                  disabled={tool !== "pencil" || brushSize !== 1 || isVanillaWorkbench}
                   onChange={(event) => setPixelPerfectEnabled(event.target.checked)}
                 />
                 <strong style={{ color: pixelPerfectEnabled ? "#d7caff" : "#c5cbd6" }}>픽셀 퍼펙트</strong>
                 <span style={{ color: "#8992a3", fontSize: 9 }}>Aseprite 스타일</span>
               </label>
               <div style={{ marginTop: 4, color: "#8992a3", fontSize: 9, lineHeight: 1.45 }}>
-                {isHudWorkbench ? "한 캔버스 안의 확대된 아이콘은 일반 픽셀 도구로 편집합니다." : "1px 연필의 직각 꺾임에서 불필요한 코너 픽셀을 정리합니다. 연필 도구와 브러시 1px에서 사용할 수 있습니다."}
+                {isVanillaWorkbench ? "원본 GUI 텍스처의 픽셀 단위로 편집합니다." : "1px 연필의 직각 꺾임에서 불필요한 코너 픽셀을 정리합니다. 연필 도구와 브러시 1px에서 사용할 수 있습니다."}
               </div>
               <label>브러시 단축키</label><div className="property-value">[ 감소　 /　 ] 증가</div>
               <label>격자 표시</label><div className="property-value">{showGrid ? "켜짐" : "꺼짐"}</div>
             </div>
           </div>}
 
-          <div className="layers-panel" style={isHudWorkbench ? { flex: "0 0 165px", height: 165, maxHeight: 165, minHeight: 140, overflowY: "auto", borderTop: "1px solid #343843" } : undefined}>
+          <div className="layers-panel" style={isVanillaWorkbench ? { flex: "0 0 165px", height: 165, maxHeight: 165, minHeight: 140, overflowY: "auto", borderTop: "1px solid #343843" } : undefined}>
             <div className="panel-heading"><span>레이어 ({layers.length})</span><button className="layer-add" onClick={addLayer} title="새 레이어 추가">＋</button></div>
             <div className="layers-list">
               {[...layers].reverse().map((layer) => {
