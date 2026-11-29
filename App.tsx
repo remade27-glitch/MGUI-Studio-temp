@@ -2246,8 +2246,8 @@ function App() {
   }
 
   function toggleLayerVisibility(id: number) {
-    if (vanillaWorkbenchActiveRef.current && id === 1) {
-      setNotice("바닐라 GUI의 기본 배경 레이어는 편집 화면 표시를 위해 계속 켜 둡니다.");
+    if (vanillaWorkbenchActiveRef.current && id === 1 && layersRef.current.find((layer) => layer.id === 1)?.locked) {
+      setNotice("기본 배경 레이어는 잠금 상태입니다. 개별 슬롯 편집에서는 미리보기 전용으로 숨겨져 있습니다.");
       return;
     }
     updateLayers(layersRef.current.map((layer) => layer.id === id ? { ...layer, visible: !layer.visible } : layer));
@@ -2889,7 +2889,14 @@ function App() {
       textureContext.drawImage(image, 0, 0, width, height);
 
       const backgroundLayer: LayerMeta = {
-        id: 1, name: isInventorySlotArtwork ? "슬롯 기본 모양 (편집 제외)" : "투명 배경", visible: true, locked: true, alphaLocked: false, opacity: 100,
+        // 개별 슬롯 편집에서는 기본 슬롯 이미지를 편집 캔버스에서 숨겨 투명 격자로 보여줍니다.
+        // 오른쪽 인벤토리 미리보기는 자체 슬롯 텍스처를 사용하므로 배경 이미지는 그대로 유지됩니다.
+        id: 1,
+        name: isInventorySlotArtwork ? "슬롯 기본 모양 (미리보기 전용)" : "투명 배경",
+        visible: !isInventorySlotArtwork,
+        locked: true,
+        alphaLocked: false,
+        opacity: 100,
       };
       const textureLayer: LayerMeta = {
         id: 2, name: texture.displayName, visible: true, locked: false, alphaLocked: false, opacity: 100,
@@ -3842,6 +3849,33 @@ function App() {
                     </div>
                   )}
                 </div>
+              </div>
+              <div style={{ flex: "0 0 auto", padding: "9px 10px", border: "1px solid #3b414e", borderRadius: 6, background: "#191d25", display: "grid", gap: 7 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <strong style={{ color: "#dce2ec", fontSize: 11 }}>그리기 설정</strong>
+                  <span style={{ color: "#8992a3", fontSize: 9 }}>연필 색상 · 브러시</span>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "34px minmax(82px, 1fr) minmax(80px, 1fr)", alignItems: "center", gap: 7 }}>
+                  <input aria-label="인벤토리 편집 전경색 선택" type="color" value={color} onChange={(event) => { setColor(event.target.value.toUpperCase()); setSelectedPaletteColor(null); }} style={{ width: 32, height: 29, padding: 0, border: "1px solid #596273", borderRadius: 4, background: "transparent" }} />
+                  <label style={{ display: "grid", gap: 3, color: "#9da7b7", fontSize: 9 }}>색상 코드
+                    <input aria-label="인벤토리 편집 색상 HEX 코드" type="text" value={colorHexDraft} maxLength={7} spellCheck={false} onChange={(event) => { const next = event.target.value.toUpperCase(); setColorHexDraft(next); if (/^#[0-9A-F]{6}$/.test(next)) { setColor(next); setSelectedPaletteColor(null); } }} onBlur={() => { if (!/^#[0-9A-F]{6}$/.test(colorHexDraft)) setColorHexDraft(color); }} style={{ width: "100%", minWidth: 0, boxSizing: "border-box", padding: "6px 7px", border: "1px solid #414653", borderRadius: 4, background: "#252a34", color: "#e1e6ef", fontSize: 11, fontFamily: "monospace" }} />
+                  </label>
+                  <label style={{ display: "grid", gap: 3, color: "#9da7b7", fontSize: 9 }}>브러시 크기 · {brushSize}px
+                    <input aria-label="인벤토리 편집 브러시 크기" type="range" min={1} max={MAX_BRUSH_SIZE} step={1} value={brushSize} onChange={(event) => setBrushSize(Number(event.target.value))} style={{ width: "100%", accentColor: "#9273f2" }} />
+                  </label>
+                </div>
+                <div style={{ display: "grid", gridTemplateColumns: "auto minmax(70px, 1fr) auto", alignItems: "center", gap: 7 }}>
+                  <span style={{ color: "#9da7b7", fontSize: 9 }}>불투명도</span>
+                  <input aria-label="인벤토리 편집 브러시 불투명도" type="range" min={1} max={100} step={1} value={brushOpacity} onChange={(event) => setBrushOpacity(Number(event.target.value))} style={{ width: "100%", accentColor: "#9273f2" }} />
+                  <strong style={{ color: "#e1e6ef", fontSize: 9 }}>{brushOpacity}%</strong>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
+                  <span style={{ color: "#9da7b7", fontSize: 9, marginRight: 2 }}>팔레트</span>
+                  {paletteColors.map((paletteColor) => (
+                    <button key={paletteColor} type="button" title={`${paletteColor} 선택`} aria-label={`${paletteColor} 색상 선택`} aria-pressed={selectedPaletteColor === paletteColor} onClick={() => choosePaletteColor(paletteColor)} style={{ width: 17, height: 17, padding: 0, border: selectedPaletteColor === paletteColor ? "2px solid #fff" : "1px solid #697386", borderRadius: 3, background: paletteColor, boxShadow: selectedPaletteColor === paletteColor ? "0 0 0 2px #9273f2" : "none" }} />
+                  ))}
+                </div>
+                <span style={{ color: "#8992a3", fontSize: 9, lineHeight: 1.4 }}>지우개는 선택한 편집 레이어의 연필 픽셀만 지웁니다. 편집 화면에서는 투명 격자로 보이고, 미리보기에서는 슬롯 기본 배경이 다시 나타납니다.</span>
               </div>
               <div style={{ flex: "0 0 auto", padding: "10px", border: "1px solid #3b414e", borderRadius: 6, background: "#191d25", display: "grid", gap: 6 }}>
                 <strong style={{ color: "#dce2ec", fontSize: 11 }}>인벤토리 구성 요소</strong>
