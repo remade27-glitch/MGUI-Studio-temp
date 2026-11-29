@@ -52,6 +52,10 @@ type InventoryPlacedItem = {
   displayName: string;
   dataUrl: string;
 };
+type InventoryDragPayload = {
+  texturePath: string;
+  sourceSlotId: string | null;
+};
 type VanillaWorkbenchRegion = {
   texturePath: string;
   x: number;
@@ -73,7 +77,7 @@ type ZipEntry = {
 };
 
 const MAX_ARCHIVE_FILE_SIZE = 512 * 1024 * 1024;
-const MAX_ARCHIVE_TEXTURES = 800;
+const MAX_ARCHIVE_TEXTURES = 4000;
 const MAX_ARCHIVE_TEXTURE_BYTES = 96 * 1024 * 1024;
 const MAX_ARCHIVE_ENTRY_BYTES = 12 * 1024 * 1024;
 const INITIAL_WIDTH = 800;
@@ -564,6 +568,10 @@ function App() {
   const [inventorySlotArtwork, setInventorySlotArtwork] = useState<Record<string, string>>({});
   const [inventoryPlacedItems, setInventoryPlacedItems] = useState<Record<string, InventoryPlacedItem>>({});
   const [inventoryItemSearch, setInventoryItemSearch] = useState("");
+  const [selectedInventoryItemPath, setSelectedInventoryItemPath] = useState<string | null>(null);
+  const [selectedInventoryMoveSlotId, setSelectedInventoryMoveSlotId] = useState<string | null>(null);
+  const inventoryDragPayloadRef = useRef<InventoryDragPayload | null>(null);
+  const lastInventoryDropAtRef = useRef(0);
   const [selectedInventorySlotTitle, setSelectedInventorySlotTitle] = useState("");
   const [isImportingArchive, setIsImportingArchive] = useState(false);
   const [notice, setNotice] = useState("준비 완료");
@@ -1173,7 +1181,7 @@ function App() {
 
   function paintPoint(point: Point) {
     const meta = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
-    if (!meta || meta.locked) return;
+    if (!meta) return;
     const pixelPerfectStroke = pixelPerfectStrokeRef.current;
     if (pixelPerfectStroke && pixelPerfectStroke.layerId === meta.id && tool === "pencil") {
       const previous = pixelPerfectStroke.points[pixelPerfectStroke.points.length - 1];
@@ -1195,8 +1203,17 @@ function App() {
     // HUD 스프라이트 편집은 원본 픽셀 좌표를 기준으로 브러시를 정렬합니다.
     const offset = region ? Math.floor(brushSize / 2) * scale : Math.floor(scaledBrushSize / 2);
     if (tool === "eraser") {
-      context.clearRect(paintX - offset, paintY - offset, scaledBrushSize, scaledBrushSize);
+      // 바닐라 개별 텍스처에서는 새 레이어를 선택한 상태에서도 기존 픽셀을 지울 수 있도록
+      // 잠기지 않은 표시 레이어 모두에서 같은 위치를 지웁니다. 잠긴 기본 배경은 보호합니다.
+      const eraseTargets = vanillaWorkbenchActiveRef.current
+        ? layersRef.current.filter((layer) => layer.visible && !layer.locked)
+        : (meta.locked ? [] : [meta]);
+      for (const target of eraseTargets) {
+        const targetContext = getLayerCanvas(target.id).getContext("2d");
+        targetContext?.clearRect(paintX - offset, paintY - offset, scaledBrushSize, scaledBrushSize);
+      }
     } else {
+      if (meta.locked) return;
       context.save();
       context.globalAlpha = brushOpacity / 100;
       if (meta.alphaLocked) context.globalCompositeOperation = "source-atop";
@@ -2144,6 +2161,10 @@ function App() {
   }
 
   function deleteLayer(id: number) {
+    if (vanillaWorkbenchActiveRef.current && id === 1) {
+      setNotice("바닐라 GUI의 기본 배경 레이어는 원본 이미지 보호를 위해 삭제할 수 없습니다.");
+      return;
+    }
     if (layersRef.current.length <= 1) { setNotice("마지막 레이어는 삭제할 수 없습니다."); return; }
     const next = layersRef.current.filter((layer) => layer.id !== id);
     layerCanvasesRef.current.delete(id);
@@ -2173,6 +2194,10 @@ function App() {
     if (currentIndex < 0) return;
     const targetIndex = direction === "up" ? currentIndex + 1 : currentIndex - 1;
     if (targetIndex < 0 || targetIndex >= layersRef.current.length) return;
+    if (vanillaWorkbenchActiveRef.current && (id === 1 || layersRef.current[targetIndex].id === 1)) {
+      setNotice("바닐라 GUI의 기본 배경 레이어는 항상 맨 아래에 유지됩니다.");
+      return;
+    }
     const next = [...layersRef.current];
     [next[currentIndex], next[targetIndex]] = [next[targetIndex], next[currentIndex]];
     updateLayers(next);
@@ -2215,6 +2240,10 @@ function App() {
   }
 
   function toggleLayerVisibility(id: number) {
+    if (vanillaWorkbenchActiveRef.current && id === 1) {
+      setNotice("바닐라 GUI의 기본 배경 레이어는 편집 화면 표시를 위해 계속 켜 둡니다.");
+      return;
+    }
     updateLayers(layersRef.current.map((layer) => layer.id === id ? { ...layer, visible: !layer.visible } : layer));
     commitHistory("레이어 표시 상태를 변경했습니다.");
   }
@@ -3010,45 +3039,45 @@ function App() {
   }
 
   function startInventoryItemDrag(event: ReactDragEvent<HTMLElement>, texturePath: string, sourceSlotId?: string) {
+    const payload: InventoryDragPayload = { texturePath, sourceSlotId: sourceSlotId ?? null };
+    inventoryDragPayloadRef.current = payload;
     event.dataTransfer.effectAllowed = sourceSlotId ? "move" : "copy";
-    const payload = JSON.stringify({ texturePath, sourceSlotId: sourceSlotId ?? null });
-    event.dataTransfer.setData("application/x-mgui-inventory-item", payload);
-    event.dataTransfer.setData("text/plain", texturePath);
+    try {
+      event.dataTransfer.setData("application/x-mgui-inventory-item", JSON.stringify(payload));
+      event.dataTransfer.setData("text/plain", JSON.stringify(payload));
+    } catch (error) {
+      console.warn("Could not write inventory drag payload:", error);
+    }
   }
 
-  function dropInventoryItem(event: ReactDragEvent<HTMLButtonElement>, targetSlotId: string) {
-    event.preventDefault();
-    event.stopPropagation();
-    const rawPayload = event.dataTransfer.getData("application/x-mgui-inventory-item");
-    let payload: { texturePath?: string; sourceSlotId?: string | null } = {};
-    try {
-      payload = rawPayload ? JSON.parse(rawPayload) as { texturePath?: string; sourceSlotId?: string | null } : {};
-    } catch {
-      payload = {};
-    }
-    const texturePath = payload.texturePath || event.dataTransfer.getData("text/plain");
-    if (!texturePath) return;
+  function finishInventoryItemDrag() {
+    inventoryDragPayloadRef.current = null;
+  }
 
-    if (payload.sourceSlotId) {
-      const sourceSlotId = payload.sourceSlotId;
-      if (sourceSlotId === targetSlotId) return;
-      const sourceItem = inventoryPlacedItems[sourceSlotId];
-      if (!sourceItem) return;
-      setInventoryPlacedItems((current) => {
-        const next = { ...current };
-        const targetItem = next[targetSlotId];
-        if (targetItem) next[sourceSlotId] = targetItem;
-        else delete next[sourceSlotId];
-        next[targetSlotId] = sourceItem;
-        return next;
-      });
-      setNotice(`${sourceItem.displayName}을(를) ${targetSlotId} 슬롯으로 이동했습니다.`);
-      return;
+  function getInventoryDropPayload(event: ReactDragEvent<HTMLButtonElement>): InventoryDragPayload | null {
+    if (inventoryDragPayloadRef.current) return inventoryDragPayloadRef.current;
+    const candidates = [
+      event.dataTransfer.getData("application/x-mgui-inventory-item"),
+      event.dataTransfer.getData("text/plain"),
+    ];
+    for (const candidate of candidates) {
+      if (!candidate) continue;
+      try {
+        const parsed = JSON.parse(candidate) as Partial<InventoryDragPayload>;
+        if (typeof parsed.texturePath === "string") {
+          return { texturePath: parsed.texturePath, sourceSlotId: typeof parsed.sourceSlotId === "string" ? parsed.sourceSlotId : null };
+        }
+      } catch {
+        if (candidate.toLowerCase().includes(".png")) return { texturePath: candidate, sourceSlotId: null };
+      }
     }
+    return null;
+  }
 
+  function placeInventoryTexture(texturePath: string, targetSlotId: string) {
     const texture = importedTextures.find((item) => item.path === texturePath);
     if (!texture) {
-      setNotice("드래그한 아이템 텍스처를 찾을 수 없습니다. 아이템 목록을 다시 불러와 주세요.");
+      setNotice("아이템 이미지를 찾을 수 없습니다. JAR 또는 리소스팩 ZIP을 다시 불러와 주세요.");
       return;
     }
     const placedItem: InventoryPlacedItem = {
@@ -3057,7 +3086,91 @@ function App() {
       dataUrl: texture.dataUrl,
     };
     setInventoryPlacedItems((current) => ({ ...current, [targetSlotId]: placedItem }));
+    setSelectedInventoryItemPath(null);
+    setSelectedInventoryMoveSlotId(null);
     setNotice(`${texture.displayName}을(를) ${targetSlotId} 슬롯에 배치했습니다.`);
+  }
+
+  function moveInventoryPlacedItem(sourceSlotId: string, targetSlotId: string) {
+    if (sourceSlotId === targetSlotId) {
+      setSelectedInventoryMoveSlotId(null);
+      return;
+    }
+    const movingItem = inventoryPlacedItems[sourceSlotId];
+    if (!movingItem) {
+      setSelectedInventoryMoveSlotId(null);
+      setNotice("이동할 아이템이 더 이상 해당 슬롯에 없습니다.");
+      return;
+    }
+    setInventoryPlacedItems((current) => {
+      const sourceItem = current[sourceSlotId];
+      if (!sourceItem) return current;
+      const next = { ...current };
+      const targetItem = next[targetSlotId];
+      if (targetItem) next[sourceSlotId] = targetItem;
+      else delete next[sourceSlotId];
+      next[targetSlotId] = sourceItem;
+      return next;
+    });
+    setSelectedInventoryMoveSlotId(null);
+    setNotice(`${movingItem.displayName}을(를) ${targetSlotId} 슬롯으로 이동했습니다.`);
+  }
+
+  function dropInventoryItem(event: ReactDragEvent<HTMLButtonElement>, targetSlotId: string) {
+    event.preventDefault();
+    event.stopPropagation();
+    const payload = getInventoryDropPayload(event);
+    if (!payload) {
+      setNotice("아이템 드래그 정보를 읽지 못했습니다. 아이템을 다시 끌어다 놓거나 클릭해서 선택해 주세요.");
+      return;
+    }
+    lastInventoryDropAtRef.current = Date.now();
+    if (payload.sourceSlotId) moveInventoryPlacedItem(payload.sourceSlotId, targetSlotId);
+    else placeInventoryTexture(payload.texturePath, targetSlotId);
+  }
+
+  function handleInventorySlotClick(slot: (typeof inventoryPreviewSlots)[number]) {
+    // HTML5 드래그 직후 발생하는 합성 click이 슬롯 편집 화면을 갑자기 열지 않도록 막습니다.
+    if (Date.now() - lastInventoryDropAtRef.current < 350) return;
+
+    if (selectedInventoryItemPath) {
+      placeInventoryTexture(selectedInventoryItemPath, slot.id);
+      return;
+    }
+    if (selectedInventoryMoveSlotId) {
+      moveInventoryPlacedItem(selectedInventoryMoveSlotId, slot.id);
+      return;
+    }
+    if (inventoryPlacedItems[slot.id]) {
+      setSelectedInventoryMoveSlotId(slot.id);
+      setSelectedInventoryItemPath(null);
+      setNotice(`${inventoryPlacedItems[slot.id].displayName} 선택됨 · 이동할 슬롯을 클릭하거나 우클릭으로 제거하세요.`);
+      return;
+    }
+    void openVanillaInventorySlotEditor(slot);
+  }
+
+  function selectInventoryItem(texturePath: string) {
+    setSelectedInventoryItemPath((current) => current === texturePath ? null : texturePath);
+    setSelectedInventoryMoveSlotId(null);
+    const texture = importedTextures.find((item) => item.path === texturePath);
+    setNotice(texture ? `${texture.displayName} 선택됨 · 배치할 슬롯을 클릭하거나 드래그해 주세요.` : "아이템을 선택했습니다.");
+  }
+
+  function clearSelectedInventoryItem() {
+    if (!selectedInventoryMoveSlotId) {
+      setSelectedInventoryItemPath(null);
+      setNotice("아이템 선택을 해제했습니다.");
+      return;
+    }
+    const slotId = selectedInventoryMoveSlotId;
+    setInventoryPlacedItems((current) => {
+      const next = { ...current };
+      delete next[slotId];
+      return next;
+    });
+    setSelectedInventoryMoveSlotId(null);
+    setNotice("선택한 슬롯의 아이템을 제거했습니다.");
   }
 
   function clearInventorySlotItem(event: ReactMouseEvent<HTMLButtonElement>, slotId: string) {
@@ -3069,6 +3182,7 @@ function App() {
       delete next[slotId];
       return next;
     });
+    setSelectedInventoryMoveSlotId((current) => current === slotId ? null : current);
     setNotice(`${slotId} 슬롯의 아이템을 제거했습니다.`);
   }
 
@@ -3114,9 +3228,11 @@ function App() {
     if (!mergedContext) return;
     mergedContext.imageSmoothingEnabled = false;
 
-    // 분류 안내 배경 레이어는 제외하고 실제 텍스처 및 사용자가 추가한 편집 레이어만 합칩니다.
+    // 일반 HUD/인벤토리 텍스처는 1번 레이어도 합성해 원본 그림이 사라지지 않게 합니다.
+    // 개별 슬롯 편집에서만 1번 레이어의 슬롯 기본 모양을 결과 그림에서 제외합니다.
+    const isInventorySlotArtwork = regions.every((region) => region.texturePath.startsWith("mgui-inventory-slot:"));
     for (const layer of layersRef.current) {
-      if (layer.id === 1 || !layer.visible) continue;
+      if (!layer.visible || (isInventorySlotArtwork && layer.id === 1)) continue;
       const source = layerCanvasesRef.current.get(layer.id);
       if (!source) continue;
       mergedContext.save();
@@ -3623,9 +3739,10 @@ function App() {
                         key={slot.id}
                         type="button"
                         aria-label={slot.title}
-                        title={`${slot.title} · 아이템 놓기 / 클릭으로 슬롯 편집 / 우클릭으로 아이템 제거`}
-                        onClick={() => void openVanillaInventorySlotEditor(slot)}
-                        onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "move"; }}
+                        title={`${slot.title} · 클릭: 아이템 배치/이동 또는 빈 슬롯 편집 · 더블클릭: 슬롯 편집 · 우클릭: 아이템 제거`}
+                        onClick={() => handleInventorySlotClick(slot)}
+                        onDoubleClick={(event) => { event.preventDefault(); void openVanillaInventorySlotEditor(slot); }}
+                        onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = inventoryDragPayloadRef.current?.sourceSlotId ? "move" : "copy"; }}
                         onDrop={(event) => dropInventoryItem(event, slot.id)}
                         onContextMenu={(event) => clearInventorySlotItem(event, slot.id)}
                         style={{
@@ -3660,6 +3777,7 @@ function App() {
                             title={`${inventoryPlacedItems[slot.id].displayName} · 드래그하여 이동`}
                             draggable
                             onDragStart={(event) => startInventoryItemDrag(event, inventoryPlacedItems[slot.id].texturePath, slot.id)}
+                            onDragEnd={finishInventoryItemDrag}
                             style={{ position: "absolute", inset: "8%", display: "block", width: "84%", height: "84%", objectFit: "contain", imageRendering: "pixelated", cursor: "grab", zIndex: 4 }}
                           />
                         )}
@@ -3684,15 +3802,27 @@ function App() {
                   onChange={(event) => setInventoryItemSearch(event.target.value)}
                   style={{ width: "100%", minWidth: 0, boxSizing: "border-box", padding: "6px 8px", border: "1px solid #414653", borderRadius: 4, background: "#252a34", color: "#c5cbd6", fontSize: 10 }}
                 />
+                {selectedInventoryItemPath || selectedInventoryMoveSlotId ? (
+                  <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, color: "#cfc5ff", fontSize: 9 }}>
+                    <span>{selectedInventoryMoveSlotId ? `${inventoryPlacedItems[selectedInventoryMoveSlotId]?.displayName ?? "아이템"} 이동 대상 선택 중` : "아이템 배치 대상 슬롯 선택 중"}</span>
+                    <button type="button" onClick={clearSelectedInventoryItem} style={{ padding: "3px 6px", border: "1px solid #66509b", borderRadius: 3, background: "#39304f", color: "#e3d9ff", fontSize: 9 }}>
+                      {selectedInventoryMoveSlotId ? "선택 아이템 제거" : "선택 취소"}
+                    </button>
+                  </div>
+                ) : (
+                  <div style={{ color: "#8992a3", fontSize: 9 }}>아이템을 클릭해 선택하거나 슬롯으로 드래그하세요. 슬롯에 있는 아이템을 클릭한 뒤 다른 슬롯을 클릭하면 이동합니다.</div>
+                )}
                 <div style={{ flex: "1 1 0", minHeight: 0, overflowY: "auto", display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(58px, 1fr))", alignContent: "start", gap: 5 }}>
                   {visibleInventoryItemTextures.map((texture) => (
                     <button
                       key={texture.id}
                       type="button"
                       draggable
+                      onClick={() => selectInventoryItem(texture.path)}
                       onDragStart={(event) => startInventoryItemDrag(event, texture.path)}
-                      title={`${texture.displayName}\n${texture.path}\n드래그하여 슬롯에 배치`}
-                      style={{ minWidth: 0, minHeight: 48, padding: 4, display: "grid", justifyItems: "center", alignContent: "center", gap: 2, border: "1px solid #3b414e", borderRadius: 4, background: "#252a34", color: "#c5cbd6", cursor: "grab" }}
+                      onDragEnd={finishInventoryItemDrag}
+                      title={`${texture.displayName}\n${texture.path}\n클릭하여 선택하거나 드래그하여 슬롯에 배치`}
+                      style={{ minWidth: 0, minHeight: 48, padding: 4, display: "grid", justifyItems: "center", alignContent: "center", gap: 2, border: selectedInventoryItemPath === texture.path ? "1px solid #b69aff" : "1px solid #3b414e", borderRadius: 4, background: selectedInventoryItemPath === texture.path ? "#39304f" : "#252a34", color: "#c5cbd6", cursor: "grab" }}
                     >
                       <img src={texture.dataUrl} alt="" draggable={false} style={{ width: 28, height: 28, objectFit: "contain", imageRendering: "pixelated" }} />
                       <span style={{ width: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "center", fontSize: 8 }}>{texture.displayName}</span>
