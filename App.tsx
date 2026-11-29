@@ -4200,7 +4200,24 @@ function App() {
                       <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "#c4cbd7", fontSize: 10 }}>작업대 미리보기를 준비하는 중...</div>
                     )}
                     {craftingPreviewSlots.map((slot) => (
-                      <button key={slot.id} type="button" title={`${slot.title} · 클릭하여 개별 편집`} aria-label={slot.title} onClick={() => handleInventorySlotClick(slot, "작업대")} onDoubleClick={(event) => { event.preventDefault(); void openVanillaInventorySlotEditor(slot, "작업대"); }} style={{ position: "absolute", left: `${(slot.x / 176) * 100}%`, top: `${(slot.y / 166) * 100}%`, width: `${(18 / 176) * 100}%`, height: `${(18 / 166) * 100}%`, padding: 0, border: "none", background: "transparent", cursor: "pointer", boxSizing: "border-box" }} />
+                      <button
+                        key={slot.id}
+                        type="button"
+                        title={`${slot.title} · 클릭하여 개별 편집`}
+                        aria-label={slot.title}
+                        onClick={() => handleInventorySlotClick(slot, "작업대")}
+                        onDoubleClick={(event) => { event.preventDefault(); void openVanillaInventorySlotEditor(slot, "작업대"); }}
+                        style={{ position: "absolute", left: `${(slot.x / 176) * 100}%`, top: `${(slot.y / 166) * 100}%`, width: `${(18 / 176) * 100}%`, height: `${(18 / 166) * 100}%`, padding: 0, border: "none", background: "transparent", cursor: "pointer", boxSizing: "border-box" }}
+                      >
+                        {inventorySlotArtwork[slot.id] && (
+                          <img
+                            src={inventorySlotArtwork[slot.id]}
+                            alt=""
+                            draggable={false}
+                            style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "fill", imageRendering: "pixelated", pointerEvents: "none" }}
+                          />
+                        )}
+                      </button>
                     ))}
                   </div>
                 ) : (
