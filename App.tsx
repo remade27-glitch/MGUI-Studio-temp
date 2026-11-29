@@ -419,6 +419,8 @@ function matchesVanillaPage(texture: ImportedTexture, page: string): boolean {
       return /smithing/.test(path);
     case "양조기":
       return /brewing/.test(path);
+    case "발사기·공급기":
+      return /(?:^|\/)(?:dispenser|dropper)\.png$/.test(path) || /(?:dispenser|dropper)/.test(path);
     case "위젯":
       return /widgets?\.png$|(?:^|\/)widget(?:s)?\/|button|slider|tab|spectator_widgets/.test(path);
     default:
@@ -458,7 +460,7 @@ function parseStoredPalette(value: string | null): string[] | null {
   }
 }
 
-const vanillaItems = ["인벤토리", "상자", "작업대", "화로", "모루", "대장장이 작업대", "양조기", "위젯", "HUD"];
+const vanillaItems = ["인벤토리", "상자", "작업대", "화로", "모루", "대장장이 작업대", "양조기", "발사기·공급기", "위젯", "HUD"];
 const customPages = ["메인 메뉴", "상점", "퀘스트", "워프", "스탯"];
 const toolItems: [Tool, string, string][] = [
   ["select", "선택", "V"], ["move", "이동", "M"], ["pencil", "연필", "B"],
@@ -2789,6 +2791,8 @@ function App() {
   const anvilBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/anvil.png", "/gui/container/anvil.png", "/anvil.png");
   const smithingBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/smithing.png", "/gui/container/smithing.png", "/smithing.png");
   const brewingBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/brewing_stand.png", "/gui/container/brewing_stand.png", "/brewing_stand.png");
+  const dispenserBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/dispenser.png", "/gui/container/dispenser.png", "/dispenser.png");
+  const dropperBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/dropper.png", "/gui/container/dropper.png", "/dropper.png");
   // 바닐라 상자는 일반/큰 상자가 generic_54.png를 공유합니다.
   // generic_27.png가 별도로 있으면 일반 상자에 우선 사용하고,
   // 없으면 generic_54의 상자 3줄과 아래 플레이어 인벤토리 영역을 재배치해 27칸 미리보기를 만듭니다.
@@ -3281,8 +3285,9 @@ function App() {
   const isAnvilWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "모루" && vanillaWorkbenchActive;
   const isSmithingWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "대장장이 작업대" && vanillaWorkbenchActive;
   const isBrewingWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "양조기" && vanillaWorkbenchActive;
+  const isDispenserWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "발사기·공급기" && vanillaWorkbenchActive;
   const isWidgetWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "위젯" && vanillaWorkbenchActive;
-  const isVanillaWorkbench = isHudWorkbench || isInventoryWorkbench || isChestWorkbench || isCraftingWorkbench || isFurnaceWorkbench || isAnvilWorkbench || isSmithingWorkbench || isBrewingWorkbench || isWidgetWorkbench;
+  const isVanillaWorkbench = isHudWorkbench || isInventoryWorkbench || isChestWorkbench || isCraftingWorkbench || isFurnaceWorkbench || isAnvilWorkbench || isSmithingWorkbench || isBrewingWorkbench || isDispenserWorkbench || isWidgetWorkbench;
 
   // 파일 불러오기는 캔버스 도구막대가 아닌 왼쪽 프로젝트 탐색기에서만 제공합니다.
   const explorerImportControls = (
@@ -3302,7 +3307,7 @@ function App() {
     </div>
   );
 
-  async function openVanillaHudTextureEditor(texture: ImportedTexture, initial = false, page: "HUD" | "인벤토리" | "상자" | "작업대" | "화로" | "모루" | "대장장이 작업대" | "양조기" | "위젯" = "HUD", baseLayerDataUrl?: string, isInventorySlotArtwork = false) {
+  async function openVanillaHudTextureEditor(texture: ImportedTexture, initial = false, page: "HUD" | "인벤토리" | "상자" | "작업대" | "화로" | "모루" | "대장장이 작업대" | "양조기" | "발사기·공급기" | "위젯" = "HUD", baseLayerDataUrl?: string, isInventorySlotArtwork = false) {
     if (!initial && !vanillaWorkbenchActiveRef.current) return;
     if (!initial && selectedWorkbenchTexturePath === texture.path) return;
 
@@ -3563,6 +3568,17 @@ function App() {
     }
     setNotice("위젯 편집 화면을 준비하고 있습니다...");
     await openVanillaHudTextureEditor(initialTexture, true, "위젯");
+  }
+
+  async function buildVanillaDispenserWorkbench() {
+    if (vanillaWorkbenchActiveRef.current) return;
+    const texture = dispenserBackgroundTexture ?? dropperBackgroundTexture;
+    if (!texture) {
+      setNotice("발사기 또는 공급기 GUI 텍스처 dispenser.png / dropper.png를 찾지 못했습니다. Minecraft JAR 또는 리소스팩 ZIP을 확인해 주세요.");
+      return;
+    }
+    setNotice(`${texture.displayName} GUI 편집 화면을 준비하고 있습니다...`);
+    await openVanillaHudTextureEditor(texture, true, "발사기·공급기");
   }
 
   async function buildVanillaBrewingWorkbench() {
@@ -3995,6 +4011,7 @@ function App() {
     if (selectedVanillaPage === "모루") void buildVanillaAnvilWorkbench();
     if (selectedVanillaPage === "대장장이 작업대") void buildVanillaSmithingWorkbench();
     if (selectedVanillaPage === "양조기") void buildVanillaBrewingWorkbench();
+    if (selectedVanillaPage === "발사기·공급기") void buildVanillaDispenserWorkbench();
     if (selectedVanillaPage === "위젯") void buildVanillaWidgetWorkbench();
     // Each page workbench opens only when that GUI page is selected or its source textures are imported.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -4224,6 +4241,8 @@ function App() {
                               ? "대장장이 작업대 배경 텍스처 smithing.png를 찾지 못했습니다. Minecraft JAR 또는 리소스팩 ZIP을 확인해 주세요."
                               : selectedVanillaPage === "양조기"
                                 ? "양조기 배경 텍스처 brewing_stand.png를 찾지 못했습니다. Minecraft JAR 또는 리소스팩 ZIP을 확인해 주세요."
+                                : selectedVanillaPage === "발사기·공급기"
+                                ? "발사기(dispenser.png) 또는 공급기(dropper.png) 배경 텍스처를 찾지 못했습니다. Minecraft JAR 또는 리소스팩 ZIP을 확인해 주세요."
                                 : selectedVanillaPage === "위젯"
                                   ? "편집 가능한 위젯 텍스처를 찾지 못했습니다. widgets.png 또는 gui/sprites/widget 경로를 확인해 주세요."
                                   : "이 GUI 화면의 통합 편집 작업 공간은 다음 개발 단계에서 연결할 예정입니다."}</span>
@@ -4232,7 +4251,7 @@ function App() {
             </div>
           ) : (
           <>
-          <div className="document-tab"><span className="document-icon">▧</span>{isVanillaWorkbench ? `${selectedWorkbenchTexture?.displayName ?? (isHudWorkbench ? "HUD 스프라이트" : isChestWorkbench ? "상자 텍스처" : isCraftingWorkbench ? "작업대 텍스처" : isFurnaceWorkbench ? "화로 텍스처" : isAnvilWorkbench ? "모루 텍스처" : isSmithingWorkbench ? "대장장이 작업대 텍스처" : isBrewingWorkbench ? "양조기 텍스처" : isWidgetWorkbench ? "위젯" : selectedInventorySlotTitle || "인벤토리 텍스처")} 편집` : selected}<span className="tab-close">×</span></div>
+          <div className="document-tab"><span className="document-icon">▧</span>{isVanillaWorkbench ? `${selectedWorkbenchTexture?.displayName ?? (isHudWorkbench ? "HUD 스프라이트" : isChestWorkbench ? "상자 텍스처" : isCraftingWorkbench ? "작업대 텍스처" : isFurnaceWorkbench ? "화로 텍스처" : isAnvilWorkbench ? "모루 텍스처" : isSmithingWorkbench ? "대장장이 작업대 텍스처" : isBrewingWorkbench ? "양조기 텍스처" : isDispenserWorkbench ? "발사기·공급기 텍스처" : isWidgetWorkbench ? "위젯" : selectedInventorySlotTitle || "인벤토리 텍스처")} 편집` : selected}<span className="tab-close">×</span></div>
           <div className="canvas-toolbar" style={{ overflowX: "auto", justifyContent: "flex-start" }}>
             <div className="tool-group">
               {toolItems.map(([id, label, shortcut]) => <button key={id} title={id === "select" ? "바깥 드래그: 선택 · 안쪽 드래그: 이동 · 테두리 조절점 드래그: 크기 변경 (V)" : `${label} (${shortcut})`} className={tool === id ? "tool active-tool" : "tool"} onClick={() => setTool(id)}>{label}</button>)}
