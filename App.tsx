@@ -577,6 +577,9 @@ function App() {
   const [chestBackgroundArtwork, setChestBackgroundArtwork] = useState<Record<string, string>>({});
   const [craftingBackgroundArtwork, setCraftingBackgroundArtwork] = useState<string | null>(null);
   const [craftingPreviewBackgroundDataUrl, setCraftingPreviewBackgroundDataUrl] = useState<string | null>(null);
+  const [furnaceBackgroundArtwork, setFurnaceBackgroundArtwork] = useState<Record<string, string>>({});
+  const [furnacePreviewBackgroundDataUrl, setFurnacePreviewBackgroundDataUrl] = useState<string | null>(null);
+  const [selectedFurnaceType, setSelectedFurnaceType] = useState<"furnace" | "blast_furnace" | "smoker">("furnace");
   const [selectedChestSize, setSelectedChestSize] = useState<"single" | "double">("single");
   const [chestPreviewBackgroundDataUrl, setChestPreviewBackgroundDataUrl] = useState<string | null>(null);
   const [inventoryPlacedItems, setInventoryPlacedItems] = useState<Record<string, InventoryPlacedItem>>({});
@@ -2766,6 +2769,12 @@ function App() {
   ));
   const inventoryBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/inventory.png", "/gui/container/inventory.png");
   const craftingTableTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/crafting_table.png", "/gui/container/crafting_table.png", "/crafting_table.png");
+  const furnaceBackgroundTextures = {
+    furnace: findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/furnace.png", "/gui/container/furnace.png", "/furnace.png"),
+    blast_furnace: findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/blast_furnace.png", "/gui/container/blast_furnace.png", "/blast_furnace.png"),
+    smoker: findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/smoker.png", "/gui/container/smoker.png", "/smoker.png"),
+  };
+  const selectedFurnaceTexture = furnaceBackgroundTextures[selectedFurnaceType];
   // 바닐라 상자는 일반/큰 상자가 generic_54.png를 공유합니다.
   // generic_27.png가 별도로 있으면 일반 상자에 우선 사용하고,
   // 없으면 generic_54의 상자 3줄과 아래 플레이어 인벤토리 영역을 재배치해 27칸 미리보기를 만듭니다.
@@ -2794,6 +2803,47 @@ function App() {
   const chestBackgroundArtworkForPreview = chestBackgroundTexture
     ? chestBackgroundArtwork[chestBackgroundTexture.path] ?? null
     : null;
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!selectedFurnaceTexture?.dataUrl) {
+      setFurnacePreviewBackgroundDataUrl(null);
+      return () => { cancelled = true; };
+    }
+    const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("화로 미리보기 이미지를 불러오지 못했습니다."));
+      image.src = src;
+    });
+    void (async () => {
+      try {
+        const base = await loadImage(selectedFurnaceTexture.dataUrl);
+        const overlayDataUrl = furnaceBackgroundArtwork[selectedFurnaceTexture.path] ?? null;
+        const overlay = overlayDataUrl ? await loadImage(overlayDataUrl) : null;
+        if (cancelled) return;
+        const canvas = document.createElement("canvas");
+        canvas.width = 176;
+        canvas.height = 166;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("화로 미리보기 캔버스를 만들지 못했습니다.");
+        context.imageSmoothingEnabled = false;
+        const sx = base.naturalWidth >= 256 ? base.naturalWidth / 256 : 1;
+        const sy = base.naturalHeight >= 256 ? base.naturalHeight / 256 : 1;
+        context.drawImage(base, 0, 0, Math.min(176 * sx, base.naturalWidth), Math.min(166 * sy, base.naturalHeight), 0, 0, 176, 166);
+        if (overlay) {
+          const osx = overlay.naturalWidth >= 256 ? overlay.naturalWidth / 256 : 1;
+          const osy = overlay.naturalHeight >= 256 ? overlay.naturalHeight / 256 : 1;
+          context.drawImage(overlay, 0, 0, Math.min(176 * osx, overlay.naturalWidth), Math.min(166 * osy, overlay.naturalHeight), 0, 0, 176, 166);
+        }
+        if (!cancelled) setFurnacePreviewBackgroundDataUrl(canvas.toDataURL("image/png"));
+      } catch (error) {
+        console.error("Could not compose furnace preview:", error);
+        if (!cancelled) setFurnacePreviewBackgroundDataUrl(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [selectedFurnaceTexture?.dataUrl, selectedFurnaceTexture?.path, furnaceBackgroundArtwork]);
 
   useEffect(() => {
     let cancelled = false;
@@ -2968,6 +3018,13 @@ function App() {
       title: `플레이어 핫바 슬롯 ${index + 1}`,
     })),
   ];
+  const furnacePreviewSlots: InventoryPreviewSlot[] = [
+    { id: "furnace-input", x: 56, y: 17, title: "화로 투입 슬롯" },
+    { id: "furnace-fuel", x: 56, y: 53, title: "화로 연료 슬롯" },
+    { id: "furnace-result", x: 116, y: 35, title: "화로 결과 슬롯" },
+    ...Array.from({ length: 27 }, (_, index) => ({ id: `furnace-player-inventory-${index}`, x: 8 + (index % 9) * 18, y: 84 + Math.floor(index / 9) * 18, title: `플레이어 인벤토리 슬롯 ${index + 1}` })),
+    ...Array.from({ length: 9 }, (_, index) => ({ id: `furnace-player-hotbar-${index}`, x: 8 + index * 18, y: 142, title: `플레이어 핫바 슬롯 ${index + 1}` })),
+  ];
   const craftingPreviewSlots: InventoryPreviewSlot[] = [
     ...Array.from({ length: 9 }, (_, index) => ({ id: `crafting-input-${index}`, x: 30 + (index % 3) * 18, y: 17 + Math.floor(index / 3) * 18, title: `제작 재료 슬롯 ${index + 1}` })),
     { id: "crafting-result", x: 124, y: 35, title: "제작 결과 슬롯" },
@@ -3027,7 +3084,8 @@ function App() {
   const isInventoryWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "인벤토리" && vanillaWorkbenchActive;
   const isChestWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "상자" && vanillaWorkbenchActive;
   const isCraftingWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "작업대" && vanillaWorkbenchActive;
-  const isVanillaWorkbench = isHudWorkbench || isInventoryWorkbench || isChestWorkbench || isCraftingWorkbench;
+  const isFurnaceWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "화로" && vanillaWorkbenchActive;
+  const isVanillaWorkbench = isHudWorkbench || isInventoryWorkbench || isChestWorkbench || isCraftingWorkbench || isFurnaceWorkbench;
 
   // 파일 불러오기는 캔버스 도구막대가 아닌 왼쪽 프로젝트 탐색기에서만 제공합니다.
   const explorerImportControls = (
@@ -3047,7 +3105,7 @@ function App() {
     </div>
   );
 
-  async function openVanillaHudTextureEditor(texture: ImportedTexture, initial = false, page: "HUD" | "인벤토리" | "상자" | "작업대" = "HUD", baseLayerDataUrl?: string, isInventorySlotArtwork = false) {
+  async function openVanillaHudTextureEditor(texture: ImportedTexture, initial = false, page: "HUD" | "인벤토리" | "상자" | "작업대" | "화로" = "HUD", baseLayerDataUrl?: string, isInventorySlotArtwork = false) {
     if (!initial && !vanillaWorkbenchActiveRef.current) return;
     if (!initial && selectedWorkbenchTexturePath === texture.path) return;
 
@@ -3078,6 +3136,7 @@ function App() {
       const isInventoryBackgroundArtwork = page === "인벤토리" && !isInventorySlotArtwork;
       const isChestBackgroundArtwork = page === "상자" && !isInventorySlotArtwork;
       const isCraftingBackgroundArtwork = page === "작업대" && !isInventorySlotArtwork;
+      const isFurnaceBackgroundArtwork = page === "화로" && !isInventorySlotArtwork;
       let containerOverlayImage: HTMLImageElement | null = null;
       const storedContainerOverlay = isInventoryBackgroundArtwork
         ? inventoryBackgroundArtwork
@@ -3085,8 +3144,10 @@ function App() {
           ? chestBackgroundArtwork[texture.path] ?? null
           : isCraftingBackgroundArtwork
             ? craftingBackgroundArtwork
-            : null;
-      if ((isInventoryBackgroundArtwork || isChestBackgroundArtwork || isCraftingBackgroundArtwork) && storedContainerOverlay) {
+            : isFurnaceBackgroundArtwork
+              ? furnaceBackgroundArtwork[texture.path] ?? null
+              : null;
+      if ((isInventoryBackgroundArtwork || isChestBackgroundArtwork || isCraftingBackgroundArtwork || isFurnaceBackgroundArtwork) && storedContainerOverlay) {
         containerOverlayImage = new Image();
         await new Promise<void>((resolve, reject) => {
           containerOverlayImage!.onload = () => resolve();
@@ -3121,12 +3182,12 @@ function App() {
       textureContext.clearRect(0, 0, width, height);
       if (baseImage) {
         backgroundContext.drawImage(baseImage, 0, 0, width, height);
-      } else if (isInventoryBackgroundArtwork || isChestBackgroundArtwork || isCraftingBackgroundArtwork) {
+      } else if (isInventoryBackgroundArtwork || isChestBackgroundArtwork || isCraftingBackgroundArtwork || isFurnaceBackgroundArtwork) {
         // 원본 컨테이너 텍스처는 보호된 1번 레이어에만 둡니다.
         backgroundContext.drawImage(image, 0, 0, width, height);
       }
 
-      if (isInventoryBackgroundArtwork || isChestBackgroundArtwork || isCraftingBackgroundArtwork) {
+      if (isInventoryBackgroundArtwork || isChestBackgroundArtwork || isCraftingBackgroundArtwork || isFurnaceBackgroundArtwork) {
         // 편집 레이어에는 기존에 그린 오버레이만 불러옵니다. 원본 이미지는 복사하지 않습니다.
         if (containerOverlayImage) textureContext.drawImage(containerOverlayImage, 0, 0, width, height);
       } else {
@@ -3143,7 +3204,9 @@ function App() {
               ? "원본 상자 배경 (보호)"
               : isCraftingBackgroundArtwork
                 ? "원본 작업대 배경 (보호)"
-                : "투명 배경",
+                : isFurnaceBackgroundArtwork
+                  ? "원본 화로 배경 (보호)"
+                  : "투명 배경",
         visible: !isInventorySlotArtwork,
         locked: true,
         alphaLocked: false,
@@ -3151,7 +3214,7 @@ function App() {
       };
       const textureLayer: LayerMeta = {
         id: 2,
-        name: isInventoryBackgroundArtwork || isChestBackgroundArtwork || isCraftingBackgroundArtwork ? "연필 편집 레이어" : texture.displayName,
+        name: isInventoryBackgroundArtwork || isChestBackgroundArtwork || isCraftingBackgroundArtwork || isFurnaceBackgroundArtwork ? "연필 편집 레이어" : texture.displayName,
         visible: true,
         locked: false,
         alphaLocked: false,
@@ -3189,7 +3252,9 @@ function App() {
             ? `mgui-chest-background:${texture.path}`
             : isCraftingBackgroundArtwork
               ? `mgui-crafting-background:${texture.path}`
-              : texture.path,
+              : isFurnaceBackgroundArtwork
+                ? `mgui-furnace-background:${texture.path}`
+                : texture.path,
         x: 0,
         y: 0,
         drawWidth: width,
@@ -3263,6 +3328,17 @@ function App() {
     }
     setNotice("플레이어 인벤토리 편집 화면을 준비하고 있습니다...");
     await openVanillaHudTextureEditor(texture, true, "인벤토리");
+  }
+
+  async function buildVanillaFurnaceWorkbench() {
+    if (vanillaWorkbenchActiveRef.current) return;
+    const texture = furnaceBackgroundTextures[selectedFurnaceType];
+    if (!texture) {
+      setNotice("선택한 화로 GUI 텍스처를 찾지 못했습니다. furnace.png, blast_furnace.png 또는 smoker.png를 JAR/ZIP에서 확인해 주세요.");
+      return;
+    }
+    setNotice("화로 GUI 편집 화면을 준비하고 있습니다...");
+    await openVanillaHudTextureEditor(texture, true, "화로");
   }
 
   async function buildVanillaCraftingWorkbench() {
@@ -3430,7 +3506,7 @@ function App() {
     else placeInventoryTexture(payload.texturePath, targetSlotId);
   }
 
-  function handleInventorySlotClick(slot: InventoryPreviewSlot, page: "인벤토리" | "상자" | "작업대" = "인벤토리") {
+  function handleInventorySlotClick(slot: InventoryPreviewSlot, page: "인벤토리" | "상자" | "작업대" | "화로" = "인벤토리") {
     // HTML5 드래그 직후 발생하는 합성 click이 슬롯 편집 화면을 갑자기 열지 않도록 막습니다.
     if (Date.now() - lastInventoryDropAtRef.current < 350) return;
 
@@ -3487,7 +3563,7 @@ function App() {
     setNotice(`${slotId} 슬롯의 아이템을 제거했습니다.`);
   }
 
-  async function openVanillaInventorySlotEditor(slot: InventoryPreviewSlot, page: "인벤토리" | "상자" | "작업대" = "인벤토리") {
+  async function openVanillaInventorySlotEditor(slot: InventoryPreviewSlot, page: "인벤토리" | "상자" | "작업대" | "화로" = "인벤토리") {
     const virtualPath = `mgui-inventory-slot:${slot.id}`;
     if (vanillaWorkbenchActiveRef.current && selectedWorkbenchTexturePath === virtualPath) return;
 
@@ -3535,8 +3611,9 @@ function App() {
     const isInventoryBackgroundArtwork = regions.every((region) => region.texturePath.startsWith("mgui-inventory-background:"));
     const isChestBackgroundArtwork = regions.every((region) => region.texturePath.startsWith("mgui-chest-background:"));
     const isCraftingBackgroundArtwork = regions.every((region) => region.texturePath.startsWith("mgui-crafting-background:"));
+    const isFurnaceBackgroundArtwork = regions.every((region) => region.texturePath.startsWith("mgui-furnace-background:"));
     for (const layer of layersRef.current) {
-      if (!layer.visible || ((isInventorySlotArtwork || isInventoryBackgroundArtwork || isChestBackgroundArtwork || isCraftingBackgroundArtwork) && layer.id === 1)) continue;
+      if (!layer.visible || ((isInventorySlotArtwork || isInventoryBackgroundArtwork || isChestBackgroundArtwork || isCraftingBackgroundArtwork || isFurnaceBackgroundArtwork) && layer.id === 1)) continue;
       const source = layerCanvasesRef.current.get(layer.id);
       if (!source) continue;
       mergedContext.save();
@@ -3565,6 +3642,7 @@ function App() {
     let inventoryBackgroundUpdate: string | null = null;
     const chestBackgroundUpdates = new Map<string, string>();
     let craftingBackgroundUpdate: string | null = null;
+    const furnaceBackgroundUpdates = new Map<string, string>();
     for (const [path, update] of updates) {
       if (path.startsWith("mgui-inventory-slot:")) {
         inventorySlotUpdates.set(path.slice("mgui-inventory-slot:".length), update.dataUrl);
@@ -3574,10 +3652,19 @@ function App() {
         chestBackgroundUpdates.set(path.slice("mgui-chest-background:".length), update.dataUrl);
       } else if (path.startsWith("mgui-crafting-background:")) {
         craftingBackgroundUpdate = update.dataUrl;
+      } else if (path.startsWith("mgui-furnace-background:")) {
+        furnaceBackgroundUpdates.set(path.slice("mgui-furnace-background:".length), update.dataUrl);
       }
     }
     if (inventoryBackgroundUpdate) setInventoryBackgroundArtwork(inventoryBackgroundUpdate);
     if (craftingBackgroundUpdate) setCraftingBackgroundArtwork(craftingBackgroundUpdate);
+    if (furnaceBackgroundUpdates.size > 0) {
+      setFurnaceBackgroundArtwork((current) => {
+        const next = { ...current };
+        for (const [path, dataUrl] of furnaceBackgroundUpdates) next[path] = dataUrl;
+        return next;
+      });
+    }
     if (chestBackgroundUpdates.size > 0) {
       setChestBackgroundArtwork((current) => {
         const next = { ...current };
@@ -3624,6 +3711,7 @@ function App() {
     if (selectedVanillaPage === "인벤토리") void buildVanillaInventoryWorkbench();
     if (selectedVanillaPage === "상자") void buildVanillaChestWorkbench();
     if (selectedVanillaPage === "작업대") void buildVanillaCraftingWorkbench();
+    if (selectedVanillaPage === "화로") void buildVanillaFurnaceWorkbench();
     // Each page workbench opens only when that GUI page is selected or its source textures are imported.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, showVanillaLibrary, selectedVanillaPage, vanillaLibraryTextures.length]);
@@ -3850,7 +3938,7 @@ function App() {
             </div>
           ) : (
           <>
-          <div className="document-tab"><span className="document-icon">▧</span>{isVanillaWorkbench ? `${selectedWorkbenchTexture?.displayName ?? (isHudWorkbench ? "HUD 스프라이트" : isChestWorkbench ? "상자 텍스처" : selectedInventorySlotTitle || "인벤토리 텍스처")} 편집` : selected}<span className="tab-close">×</span></div>
+          <div className="document-tab"><span className="document-icon">▧</span>{isVanillaWorkbench ? `${selectedWorkbenchTexture?.displayName ?? (isHudWorkbench ? "HUD 스프라이트" : isChestWorkbench ? "상자 텍스처" : isCraftingWorkbench ? "작업대 텍스처" : isFurnaceWorkbench ? "화로 텍스처" : selectedInventorySlotTitle || "인벤토리 텍스처")} 편집` : selected}<span className="tab-close">×</span></div>
           <div className="canvas-toolbar" style={{ overflowX: "auto", justifyContent: "flex-start" }}>
             <div className="tool-group">
               {toolItems.map(([id, label, shortcut]) => <button key={id} title={id === "select" ? "바깥 드래그: 선택 · 안쪽 드래그: 이동 · 테두리 조절점 드래그: 크기 변경 (V)" : `${label} (${shortcut})`} className={tool === id ? "tool active-tool" : "tool"} onClick={() => setTool(id)}>{label}</button>)}
@@ -3868,7 +3956,7 @@ function App() {
           </div>
 
           <div className="canvas-area" style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, display: "flex", flexDirection: "column" }}>
-            <div className="canvas-caption" style={{ flex: "0 0 auto" }}><span>{isVanillaWorkbench ? `${selectedWorkbenchTexture?.displayName ?? (selectedInventorySlotTitle || "GUI 텍스처")} 개별 편집` : selected}</span><span>{canvasWidth} × {canvasHeight}px · {isVanillaWorkbench ? "1칸 = 원본 PNG 1픽셀 · 투명 배경" : "원본 픽셀 크기 유지"}</span></div>
+            <div className="canvas-caption" style={{ flex: "0 0 auto" }}><span>{isVanillaWorkbench ? `${selectedWorkbenchTexture?.displayName ?? (isCraftingWorkbench ? "작업대 텍스처" : isFurnaceWorkbench ? "화로 텍스처" : selectedInventorySlotTitle || "GUI 텍스처")} 개별 편집` : selected}</span><span>{canvasWidth} × {canvasHeight}px · {isVanillaWorkbench ? "1칸 = 원본 PNG 1픽셀 · 투명 배경" : "원본 픽셀 크기 유지"}</span></div>
             <div ref={canvasScrollRef} className="canvas-scroll" title="마우스 휠: 포인터 위치를 기준으로 확대·축소" style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, overflow: "auto" }} onWheel={handleCanvasWheel} onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
               event.preventDefault();
               const droppedFiles = Array.from(event.dataTransfer.files) as File[];
@@ -4203,6 +4291,45 @@ function App() {
               <div style={{ flex: "0 0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 6, padding: "5px 2px 0", borderTop: "1px solid #343843", color: "#8992a3", fontSize: 9 }}>
                 <span>27칸 인벤토리 · 9칸 핫바 · 방어구 · 제작 · 보조 손</span>
                 <span>{inventoryBackgroundTexture ? `${inventoryBackgroundTexture.width} × ${inventoryBackgroundTexture.height}px 원본` : "원본 텍스처 없음"}</span>
+              </div>
+            </div>
+          ) : isFurnaceWorkbench ? (
+            <div style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, boxSizing: "border-box", padding: 12, display: "flex", flexDirection: "column", gap: 8, overflow: "hidden", background: "#20242d" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", flex: "0 0 auto" }}>
+                <div style={{ display: "grid", gap: 3 }}>
+                  <strong style={{ color: "#e0e4ed", fontSize: 14 }}>화로 GUI 미리보기</strong>
+                  <span style={{ color: "#8992a3", fontSize: 10 }}>투입·연료·결과 슬롯과 플레이어 인벤토리 슬롯을 각각 편집할 수 있습니다</span>
+                </div>
+                <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
+                  <button type="button" onClick={() => setSelectedFurnaceType("furnace")} aria-pressed={selectedFurnaceType === "furnace"} style={{ padding: "6px 9px", border: selectedFurnaceType === "furnace" ? "1px solid #9273f2" : "1px solid #454d5c", borderRadius: 4, background: selectedFurnaceType === "furnace" ? "#39304f" : "#292e38", color: "#dce2ec", fontSize: 10, cursor: "pointer" }}>화로</button>
+                  <button type="button" onClick={() => setSelectedFurnaceType("blast_furnace")} aria-pressed={selectedFurnaceType === "blast_furnace"} style={{ padding: "6px 9px", border: selectedFurnaceType === "blast_furnace" ? "1px solid #9273f2" : "1px solid #454d5c", borderRadius: 4, background: selectedFurnaceType === "blast_furnace" ? "#39304f" : "#292e38", color: "#dce2ec", fontSize: 10, cursor: "pointer" }}>용광로</button>
+                  <button type="button" onClick={() => setSelectedFurnaceType("smoker")} aria-pressed={selectedFurnaceType === "smoker"} style={{ padding: "6px 9px", border: selectedFurnaceType === "smoker" ? "1px solid #9273f2" : "1px solid #454d5c", borderRadius: 4, background: selectedFurnaceType === "smoker" ? "#39304f" : "#292e38", color: "#dce2ec", fontSize: 10, cursor: "pointer" }}>훈연기</button>
+                </div>
+              </div>
+              <div style={{ flex: "1 1 0", minHeight: 260, minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", padding: 10, background: "#191d25", border: "1px solid #3b414e", borderRadius: 6 }}>
+                {selectedFurnaceTexture ? (
+                  <div style={{ position: "relative", width: "min(100%, 560px)", aspectRatio: "176 / 166", maxHeight: "100%", flex: "0 1 auto", overflow: "hidden", boxShadow: "0 8px 24px rgba(0,0,0,.35)", background: "#777" }}>
+                    {furnacePreviewBackgroundDataUrl ? (
+                      <img src={furnacePreviewBackgroundDataUrl} alt="Minecraft 화로 GUI 미리보기" title="클릭하여 화로 배경 텍스처 편집" onClick={() => void openVanillaHudTextureEditor(selectedFurnaceTexture, false, "화로")} draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "fill", imageRendering: "pixelated", cursor: "pointer", outline: selectedWorkbenchTexturePath === selectedFurnaceTexture.path ? "2px solid #b69aff" : "none" }} />
+                    ) : (
+                      <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "#c4cbd7", fontSize: 10 }}>화로 미리보기를 준비하는 중...</div>
+                    )}
+                    {furnacePreviewSlots.map((slot) => (
+                      <button key={slot.id} type="button" title={`${slot.title} · 클릭하여 개별 편집`} aria-label={slot.title} onClick={() => handleInventorySlotClick(slot, "화로")} onDoubleClick={(event) => { event.preventDefault(); void openVanillaInventorySlotEditor(slot, "화로"); }} style={{ position: "absolute", left: `${(slot.x / 176) * 100}%`, top: `${(slot.y / 166) * 100}%`, width: `${(18 / 176) * 100}%`, height: `${(18 / 166) * 100}%`, padding: 0, border: "none", background: "transparent", cursor: "pointer", boxSizing: "border-box" }}>
+                        {inventorySlotArtwork[slot.id] && <img src={inventorySlotArtwork[slot.id]} alt="" draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "fill", imageRendering: "pixelated", pointerEvents: "none" }} />}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ maxWidth: 360, color: "#a8b0be", fontSize: 11, lineHeight: 1.7, textAlign: "center" }}>
+                    <strong style={{ display: "block", color: "#e0e4ed", marginBottom: 5 }}>{selectedFurnaceType === "furnace" ? "일반 화로" : selectedFurnaceType === "blast_furnace" ? "용광로" : "훈연기"} 텍스처를 찾을 수 없습니다.</strong>
+                    선택한 GUI PNG가 리소스팩에 없으면 해당 종류를 편집할 수 없습니다. 다른 종류를 선택하거나 JAR/ZIP을 확인해 주세요.
+                  </div>
+                )}
+              </div>
+              <div style={{ flex: "0 0 auto", padding: "7px 9px", border: "1px solid #3b414e", borderRadius: 6, background: "#191d25", color: "#8992a3", fontSize: 9, display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                <span>투입 1칸 · 연료 1칸 · 결과 1칸 · 플레이어 인벤토리 27칸 · 핫바 9칸</span>
+                <span>{selectedFurnaceTexture ? `${selectedFurnaceTexture.width} × ${selectedFurnaceTexture.height}px 원본` : "원본 텍스처 없음"}</span>
               </div>
             </div>
           ) : isCraftingWorkbench ? (
