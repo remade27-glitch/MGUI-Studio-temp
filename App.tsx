@@ -4010,7 +4010,9 @@ function App() {
                          ? "작업대 배경 텍스처 crafting_table.png를 찾지 못했습니다. JAR 또는 리소스팩 ZIP에 해당 파일이 있는지 확인해 주세요."
                          : selectedVanillaPage === "화로"
                             ? "화로 배경 텍스처 furnace.png, blast_furnace.png 또는 smoker.png를 찾지 못했습니다. JAR 또는 리소스팩 ZIP을 확인해 주세요."
-                            : "이 GUI 화면의 통합 편집 작업 공간은 다음 개발 단계에서 연결할 예정입니다."}</span>
+                            : selectedVanillaPage === "모루"
+                              ? "모루 배경 텍스처 anvil.png를 찾지 못했습니다. Minecraft JAR 또는 리소스팩 ZIP을 확인해 주세요."
+                              : "이 GUI 화면의 통합 편집 작업 공간은 다음 개발 단계에서 연결할 예정입니다."}</span>
                 <button type="button" onClick={() => { setSelectedVanillaPage("HUD"); setSelected("HUD"); }} style={{ justifySelf: "center", padding: "8px 14px", border: "1px solid #66509b", borderRadius: 4, background: "#39304f", color: "#d7caff", fontSize: 11 }}>HUD 작업 공간으로 이동</button>
               </div>
             </div>
