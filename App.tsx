@@ -2783,6 +2783,14 @@ function App() {
   const chestPlayerInventoryTop = chestGuiHeight - 82;
   const chestHotbarTop = chestGuiHeight - 24;
   const inventorySlotTexture = findTextureBySuffix(vanillaLibraryTextures, "/sprites/container/slot.png", "/gui/sprites/container/slot.png");
+  // 방어구 슬롯의 빈 아이콘은 버전에 따라 개별 GUI 스프라이트로 제공됩니다.
+  // 해당 리소스가 없는 버전에서는 undefined로 두고 기본 슬롯만 표시합니다.
+  const inventoryArmorSlotTextures = {
+    helmet: findTextureBySuffix(vanillaLibraryTextures, "/sprites/container/slot/helmet.png", "/gui/sprites/container/slot/helmet.png"),
+    chestplate: findTextureBySuffix(vanillaLibraryTextures, "/sprites/container/slot/chestplate.png", "/gui/sprites/container/slot/chestplate.png"),
+    leggings: findTextureBySuffix(vanillaLibraryTextures, "/sprites/container/slot/leggings.png", "/gui/sprites/container/slot/leggings.png"),
+    boots: findTextureBySuffix(vanillaLibraryTextures, "/sprites/container/slot/boots.png", "/gui/sprites/container/slot/boots.png"),
+  };
   const chestBackgroundArtworkForPreview = chestBackgroundTexture
     ? chestBackgroundArtwork[chestBackgroundTexture.path] ?? null
     : null;
