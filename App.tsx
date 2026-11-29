@@ -4162,6 +4162,38 @@ function App() {
                   </div>
                 )}
               </div>
+              <div style={{ flex: "0 0 auto", padding: "6px 9px", border: "1px solid #3b414e", borderRadius: 6, background: "#191d25", display: "grid", gap: showInventoryDrawingSettings ? 7 : 0 }}>
+                <button type="button" onClick={() => setShowInventoryDrawingSettings((value) => !value)} aria-expanded={showInventoryDrawingSettings} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "2px 0", border: "none", background: "transparent", color: "#dce2ec", cursor: "pointer", textAlign: "left" }}>
+                  <span style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 10 }}>
+                    <span style={{ width: 17, height: 17, borderRadius: 3, border: "1px solid #707887", background: color }} />
+                    **그리기 색상 및 브러시**
+                    <span style={{ color: "#8992a3", fontSize: 9 }}>{color} · {brushSize}px</span>
+                  </span>
+                  <span style={{ color: "#b9a4ff", fontSize: 9 }}>{showInventoryDrawingSettings ? "접기 ▲" : "열기 ▼"}</span>
+                </button>
+                {showInventoryDrawingSettings && (
+                  <div style={{ display: "grid", gap: 7 }}>
+                    <div style={{ display: "grid", gridTemplateColumns: "34px minmax(82px, 1fr) minmax(80px, 1fr)", alignItems: "center", gap: 7 }}>
+                      <input aria-label="상자 편집 전경색 선택" type="color" value={color} onChange={(event) => { setColor(event.target.value.toUpperCase()); setSelectedPaletteColor(null); }} style={{ width: 32, height: 29, padding: 0, border: "1px solid #596273", borderRadius: 4, background: "transparent" }} />
+                      <label style={{ display: "grid", gap: 3, color: "#9da7b7", fontSize: 9 }}>색상 코드
+                        <input aria-label="상자 편집 색상 HEX 코드" type="text" value={colorHexDraft} maxLength={7} spellCheck={false} onChange={(event) => { const next = event.target.value.toUpperCase(); setColorHexDraft(next); if (/^#[0-9A-F]{6}$/.test(next)) { setColor(next); setSelectedPaletteColor(null); } }} onBlur={() => { if (!/^#[0-9A-F]{6}$/.test(colorHexDraft)) setColorHexDraft(color); }} style={{ width: "100%", minWidth: 0, boxSizing: "border-box", padding: "6px 7px", border: "1px solid #414653", borderRadius: 4, background: "#252a34", color: "#e1e6ef", fontSize: 11, fontFamily: "monospace" }} />
+                      </label>
+                      <label style={{ display: "grid", gap: 3, color: "#9da7b7", fontSize: 9 }}>브러시 크기 · {brushSize}px
+                        <input aria-label="상자 편집 브러시 크기" type="range" min={1} max={MAX_BRUSH_SIZE} step={1} value={brushSize} onChange={(event) => setBrushSize(Number(event.target.value))} style={{ width: "100%", accentColor: "#9273f2" }} />
+                      </label>
+                    </div>
+                    <div style={{ display: "grid", gridTemplateColumns: "auto minmax(70px, 1fr) auto", alignItems: "center", gap: 7 }}>
+                      <span style={{ color: "#9da7b7", fontSize: 9 }}>불투명도</span>
+                      <input aria-label="상자 편집 브러시 불투명도" type="range" min={1} max={100} step={1} value={brushOpacity} onChange={(event) => setBrushOpacity(Number(event.target.value))} style={{ width: "100%", accentColor: "#9273f2" }} />
+                      <strong style={{ color: "#e1e6ef", fontSize: 9 }}>{brushOpacity}%</strong>
+                    </div>
+                    <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
+                      <span style={{ color: "#9da7b7", fontSize: 9, marginRight: 2 }}>팔레트</span>
+                      {paletteColors.map((paletteColor) => <button key={paletteColor} type="button" title={`${paletteColor} 선택`} aria-label={`${paletteColor} 색상 선택`} aria-pressed={selectedPaletteColor === paletteColor} onClick={() => choosePaletteColor(paletteColor)} style={{ width: 17, height: 17, padding: 0, border: selectedPaletteColor === paletteColor ? "2px solid #fff" : "1px solid #697386", borderRadius: 3, background: paletteColor, boxShadow: selectedPaletteColor === paletteColor ? "0 0 0 2px #9273f2" : "none" }} />)}
+                    </div>
+                  </div>
+                )}
+              </div>
               <div style={{ flex: "0 0 auto", padding: "6px 9px", border: "1px solid #3b414e", borderRadius: 6, background: "#191d25", display: "grid", gap: showInventoryItemPicker ? 6 : 0 }}>
                 <button type="button" onClick={() => setShowInventoryItemPicker((value) => !value)} aria-expanded={showInventoryItemPicker} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "2px 0", border: "none", background: "transparent", color: "#dce2ec", cursor: "pointer", textAlign: "left" }}>
                   <span style={{ fontSize: 10 }}>아이템 배치 (미리보기용) · {inventoryItemTextures.length}종</span>
