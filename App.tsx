@@ -1181,7 +1181,7 @@ function App() {
 
   function paintPoint(point: Point) {
     const meta = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
-    if (!meta) return;
+    if (!meta || (tool !== "eraser" && meta.locked)) return;
     const pixelPerfectStroke = pixelPerfectStrokeRef.current;
     if (pixelPerfectStroke && pixelPerfectStroke.layerId === meta.id && tool === "pencil") {
       const previous = pixelPerfectStroke.points[pixelPerfectStroke.points.length - 1];
@@ -1203,15 +1203,10 @@ function App() {
     // HUD 스프라이트 편집은 원본 픽셀 좌표를 기준으로 브러시를 정렬합니다.
     const offset = region ? Math.floor(brushSize / 2) * scale : Math.floor(scaledBrushSize / 2);
     if (tool === "eraser") {
-      // 바닐라 개별 텍스처에서는 새 레이어를 선택한 상태에서도 기존 픽셀을 지울 수 있도록
-      // 잠기지 않은 표시 레이어 모두에서 같은 위치를 지웁니다. 잠긴 기본 배경은 보호합니다.
-      const eraseTargets = vanillaWorkbenchActiveRef.current
-        ? layersRef.current.filter((layer) => layer.visible && !layer.locked)
-        : (meta.locked ? [] : [meta]);
-      for (const target of eraseTargets) {
-        const targetContext = getLayerCanvas(target.id).getContext("2d");
-        targetContext?.clearRect(paintX - offset, paintY - offset, scaledBrushSize, scaledBrushSize);
-      }
+      // 지우개는 현재 선택된 편집 레이어의 픽셀만 투명하게 지웁니다.
+      // 슬롯 기본 모양이 있는 잠긴 배경 레이어는 포인터 입력 단계에서 보호됩니다.
+      if (meta.locked) return;
+      context.clearRect(paintX - offset, paintY - offset, scaledBrushSize, scaledBrushSize);
     } else {
       if (meta.locked) return;
       context.save();
@@ -1240,6 +1235,10 @@ function App() {
     }
     // 한 번의 포인터 이동에서 여러 픽셀을 보간한 뒤 합성 캔버스는 한 번만 다시 그립니다.
     renderComposite();
+    // 개별 슬롯 편집은 작은 18×18 텍스처이므로 그리거나 지우는 즉시 오른쪽 미리보기에도 반영합니다.
+    if (vanillaWorkbenchActiveRef.current && vanillaWorkbenchRegionsRef.current.some((region) => region.texturePath.startsWith("mgui-inventory-slot:"))) {
+      syncVanillaWorkbenchTextures();
+    }
   }
 
   function floodFill(start: Point) {
@@ -1650,6 +1649,9 @@ function App() {
     event.currentTarget.setPointerCapture(event.pointerId);
     paintPoint(point);
     renderComposite();
+    if (vanillaWorkbenchActiveRef.current && vanillaWorkbenchRegionsRef.current.some((region) => region.texturePath.startsWith("mgui-inventory-slot:"))) {
+      syncVanillaWorkbenchTextures();
+    }
   }
 
   function handlePointerMove(event: ReactPointerEvent<HTMLCanvasElement>) {
