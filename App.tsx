@@ -2697,9 +2697,6 @@ function App() {
     bossBarProgress: findTextureBySuffix(vanillaLibraryTextures, "/sprites/boss_bar/purple_progress.png"),
   };
   const canvasScale = zoom / 100;
-  const selectedHudTexture = selectedHudTexturePath
-    ? importedTextures.find((texture) => texture.path === selectedHudTexturePath)
-    : undefined;
   const selectedWorkbenchTexture = selectedWorkbenchTexturePath
     ? importedTextures.find((texture) => texture.path === selectedWorkbenchTexturePath)
     : undefined;
