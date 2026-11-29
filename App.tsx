@@ -5,6 +5,8 @@ import {
   type PointerEvent as ReactPointerEvent,
   type WheelEvent as ReactWheelEvent,
   type ChangeEvent,
+  type DragEvent as ReactDragEvent,
+  type MouseEvent as ReactMouseEvent,
 } from "react";
 import "./App.css";
 
@@ -43,6 +45,11 @@ type ImportedTexture = {
   searchText: string;        // 한글 이름 + 영문 원본 경로 + 영어 별칭
   width: number;
   height: number;
+  dataUrl: string;
+};
+type InventoryPlacedItem = {
+  texturePath: string;
+  displayName: string;
   dataUrl: string;
 };
 type VanillaWorkbenchRegion = {
@@ -257,8 +264,17 @@ function isUiTexturePath(path: string, onlyMinecraftNamespace: boolean): boolean
   );
 }
 
+function isInventoryItemTexturePath(path: string, onlyMinecraftNamespace: boolean): boolean {
+  const normalized = path.replace(/\\/g, "/").toLowerCase();
+  const namespaceMatch = normalized.match(/(?:^|\/)assets\/([^/]+)\/textures\//);
+  if (!namespaceMatch) return false;
+  if (onlyMinecraftNamespace && namespaceMatch[1] !== "minecraft") return false;
+  return /(?:^|\/)assets\/[^/]+\/textures\/items?\/.+\.png$/i.test(normalized);
+}
+
 function classifyUiTexture(path: string): string {
   const value = path.toLowerCase();
+  if (isInventoryItemTexturePath(path, false)) return "아이템";
   if (/icons\.png$|crosshair|hotbar|heart|armor|food|air_meter|experience_bar|jump_bar|vehicle_health|\/hud\//.test(value)) return "HUD 아이콘";
   if (/inventory|player_inventory/.test(value)) return "인벤토리";
   if (/generic_54|generic_27|generic_9|chest|shulker|barrel|hopper/.test(value)) return "상자 및 보관함";
@@ -546,6 +562,8 @@ function App() {
   const [selectedHudTexturePath, setSelectedHudTexturePath] = useState<string | null>(null);
   const [selectedWorkbenchTexturePath, setSelectedWorkbenchTexturePath] = useState<string | null>(null);
   const [inventorySlotArtwork, setInventorySlotArtwork] = useState<Record<string, string>>({});
+  const [inventoryPlacedItems, setInventoryPlacedItems] = useState<Record<string, InventoryPlacedItem>>({});
+  const [inventoryItemSearch, setInventoryItemSearch] = useState("");
   const [selectedInventorySlotTitle, setSelectedInventorySlotTitle] = useState("");
   const [isImportingArchive, setIsImportingArchive] = useState(false);
   const [notice, setNotice] = useState("준비 완료");
@@ -2498,10 +2516,12 @@ function App() {
       const hasResourcePackMetadata = normalizedNames.some((path) => /(?:^|\/)pack\.mcmeta$/i.test(path));
       const hasAssetsFolder = normalizedNames.some((path) => /(?:^|\/)assets\//i.test(path));
       if (isZip && !hasResourcePackMetadata && !hasAssetsFolder) throw new Error("리소스팩 ZIP 구조가 아닙니다. pack.mcmeta 또는 assets 폴더가 있는 ZIP을 선택해 주세요.");
-      const candidates = entries.filter((entry) => isUiTexturePath(entry.name, isJar));
+      const candidates = entries.filter((entry) => (
+        isUiTexturePath(entry.name, isJar) || isInventoryItemTexturePath(entry.name, isJar)
+      ));
       if (candidates.length === 0) throw new Error(isJar
-        ? "JAR 안에서 Minecraft GUI 텍스처를 찾지 못했습니다. 실제 버전 client JAR 파일인지 확인해 주세요."
-        : "ZIP 안에서 GUI 텍스처를 찾지 못했습니다. assets/<namespace>/textures/gui 폴더가 있는 리소스팩인지 확인해 주세요.");
+        ? "JAR 안에서 Minecraft GUI 또는 아이템 텍스처를 찾지 못했습니다. 실제 버전 client JAR 파일인지 확인해 주세요."
+        : "ZIP 안에서 GUI 또는 아이템 텍스처를 찾지 못했습니다. assets/<namespace>/textures/gui 또는 textures/item 폴더가 있는 리소스팩인지 확인해 주세요.");
 
       const imported: ImportedTexture[] = [];
       const categoryCounters = new Map<string, number>();
@@ -2567,7 +2587,7 @@ function App() {
       setActiveTab(mode === "vanilla" ? "탐색기" : "에셋");
       const limitNotice = candidates.length > MAX_ARCHIVE_TEXTURES ? ` (안전 제한으로 앞의 ${MAX_ARCHIVE_TEXTURES}개 항목만 검사)` : "";
       const skippedNotice = skipped > 0 ? ` · ${skipped}개 항목 제외` : "";
-      setNotice(`${file.name}에서 GUI 텍스처 ${imported.length}개를 불러왔습니다.${skippedNotice}${limitNotice}`);
+      setNotice(`${file.name}에서 GUI·아이템 텍스처 ${imported.length}개를 불러왔습니다.${skippedNotice}${limitNotice}`);
     } catch (error) {
       console.error("Minecraft archive import failed:", error);
       const detail = error instanceof Error ? error.message : String(error);
@@ -2676,6 +2696,14 @@ function App() {
   // 바닐라 라이브러리에는 minecraft 네임스페이스의 텍스처만 표시합니다.
   // 리소스팩 ZIP에 포함된 다른 네임스페이스 텍스처는 기존 에셋 탭에서 계속 확인할 수 있습니다.
   const vanillaLibraryTextures = importedTextures.filter((texture) => isUiTexturePath(texture.path, true));
+  const inventoryItemTextures = importedTextures
+    .filter((texture) => isInventoryItemTexturePath(texture.path, false))
+    .sort((a, b) => a.displayName.localeCompare(b.displayName, "ko"));
+  const normalizedInventoryItemSearch = inventoryItemSearch.trim().toLocaleLowerCase();
+  const visibleInventoryItemTextures = inventoryItemTextures.filter((texture) => (
+    !normalizedInventoryItemSearch || texture.searchText.includes(normalizedInventoryItemSearch) ||
+    texture.path.toLocaleLowerCase().includes(normalizedInventoryItemSearch)
+  ));
   const inventoryBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/inventory.png", "/gui/container/inventory.png");
   const inventorySlotTexture = findTextureBySuffix(vanillaLibraryTextures, "/sprites/container/slot.png", "/gui/sprites/container/slot.png");
   const inventoryArmorSlotTextures = {
@@ -2981,6 +3009,69 @@ function App() {
     return canvas.toDataURL("image/png");
   }
 
+  function startInventoryItemDrag(event: ReactDragEvent<HTMLElement>, texturePath: string, sourceSlotId?: string) {
+    event.dataTransfer.effectAllowed = sourceSlotId ? "move" : "copy";
+    const payload = JSON.stringify({ texturePath, sourceSlotId: sourceSlotId ?? null });
+    event.dataTransfer.setData("application/x-mgui-inventory-item", payload);
+    event.dataTransfer.setData("text/plain", texturePath);
+  }
+
+  function dropInventoryItem(event: ReactDragEvent<HTMLButtonElement>, targetSlotId: string) {
+    event.preventDefault();
+    event.stopPropagation();
+    const rawPayload = event.dataTransfer.getData("application/x-mgui-inventory-item");
+    let payload: { texturePath?: string; sourceSlotId?: string | null } = {};
+    try {
+      payload = rawPayload ? JSON.parse(rawPayload) as { texturePath?: string; sourceSlotId?: string | null } : {};
+    } catch {
+      payload = {};
+    }
+    const texturePath = payload.texturePath || event.dataTransfer.getData("text/plain");
+    if (!texturePath) return;
+
+    if (payload.sourceSlotId) {
+      const sourceSlotId = payload.sourceSlotId;
+      if (sourceSlotId === targetSlotId) return;
+      const sourceItem = inventoryPlacedItems[sourceSlotId];
+      if (!sourceItem) return;
+      setInventoryPlacedItems((current) => {
+        const next = { ...current };
+        const targetItem = next[targetSlotId];
+        if (targetItem) next[sourceSlotId] = targetItem;
+        else delete next[sourceSlotId];
+        next[targetSlotId] = sourceItem;
+        return next;
+      });
+      setNotice(`${sourceItem.displayName}을(를) ${targetSlotId} 슬롯으로 이동했습니다.`);
+      return;
+    }
+
+    const texture = importedTextures.find((item) => item.path === texturePath);
+    if (!texture) {
+      setNotice("드래그한 아이템 텍스처를 찾을 수 없습니다. 아이템 목록을 다시 불러와 주세요.");
+      return;
+    }
+    const placedItem: InventoryPlacedItem = {
+      texturePath: texture.path,
+      displayName: texture.displayName,
+      dataUrl: texture.dataUrl,
+    };
+    setInventoryPlacedItems((current) => ({ ...current, [targetSlotId]: placedItem }));
+    setNotice(`${texture.displayName}을(를) ${targetSlotId} 슬롯에 배치했습니다.`);
+  }
+
+  function clearInventorySlotItem(event: ReactMouseEvent<HTMLButtonElement>, slotId: string) {
+    if (!inventoryPlacedItems[slotId]) return;
+    event.preventDefault();
+    event.stopPropagation();
+    setInventoryPlacedItems((current) => {
+      const next = { ...current };
+      delete next[slotId];
+      return next;
+    });
+    setNotice(`${slotId} 슬롯의 아이템을 제거했습니다.`);
+  }
+
   async function openVanillaInventorySlotEditor(slot: (typeof inventoryPreviewSlots)[number]) {
     const virtualPath = `mgui-inventory-slot:${slot.id}`;
     if (vanillaWorkbenchActiveRef.current && selectedWorkbenchTexturePath === virtualPath) return;
@@ -3256,7 +3347,7 @@ function App() {
           ) : activeTab === "에셋" ? (
             <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, overflow: "hidden" }}>
               <div title={importedArchiveSourcePath} style={{ padding: "10px 10px 8px", borderBottom: "1px solid #343843", color: "#aeb6c5", fontSize: 10, lineHeight: 1.6 }}>
-                {importedArchiveName ? <><strong style={{ display: "block", color: "#d7dce7", overflowWrap: "anywhere" }}>{importedArchiveName}</strong><span>{importedArchiveKind} · GUI 텍스처 {importedTextures.length}개</span></> : <span>마인크래프트 JAR 또는 리소스팩 ZIP을 불러오면 GUI 이미지가 여기에 표시됩니다.</span>}
+                {importedArchiveName ? <><strong style={{ display: "block", color: "#d7dce7", overflowWrap: "anywhere" }}>{importedArchiveName}</strong><span>{importedArchiveKind} · GUI·아이템 텍스처 {importedTextures.length}개</span></> : <span>마인크래프트 JAR 또는 리소스팩 ZIP을 불러오면 GUI 이미지가 여기에 표시됩니다.</span>}
               </div>
 
               {importedTextures.length > 0 ? <>
@@ -3532,8 +3623,11 @@ function App() {
                         key={slot.id}
                         type="button"
                         aria-label={slot.title}
-                        title={`${slot.title} · 이 슬롯만 개별 편집`}
+                        title={`${slot.title} · 아이템 놓기 / 클릭으로 슬롯 편집 / 우클릭으로 아이템 제거`}
                         onClick={() => void openVanillaInventorySlotEditor(slot)}
+                        onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = "move"; }}
+                        onDrop={(event) => dropInventoryItem(event, slot.id)}
+                        onContextMenu={(event) => clearInventorySlotItem(event, slot.id)}
                         style={{
                           position: "absolute",
                           left: `${(slot.x / 176) * 100}%`,
@@ -3559,6 +3653,16 @@ function App() {
                         {inventorySlotArtwork[slot.id] && (
                           <img src={inventorySlotArtwork[slot.id]} alt="" draggable={false} style={{ position: "absolute", inset: 0, display: "block", width: "100%", height: "100%", objectFit: "fill", imageRendering: "pixelated", pointerEvents: "none", zIndex: 3 }} />
                         )}
+                        {inventoryPlacedItems[slot.id] && (
+                          <img
+                            src={inventoryPlacedItems[slot.id].dataUrl}
+                            alt={inventoryPlacedItems[slot.id].displayName}
+                            title={`${inventoryPlacedItems[slot.id].displayName} · 드래그하여 이동`}
+                            draggable
+                            onDragStart={(event) => startInventoryItemDrag(event, inventoryPlacedItems[slot.id].texturePath, slot.id)}
+                            style={{ position: "absolute", inset: "8%", display: "block", width: "84%", height: "84%", objectFit: "contain", imageRendering: "pixelated", cursor: "grab", zIndex: 4 }}
+                          />
+                        )}
                       </button>
                     ))}
                     <span style={{ position: "absolute", left: "4.5%", top: "46%", color: "#d8dbe1", fontSize: "clamp(6px, .68vw, 9px)", textShadow: "1px 1px #333", pointerEvents: "none" }}>인벤토리</span>
@@ -3567,13 +3671,49 @@ function App() {
                   <div style={{ color: "#a8b0be", fontSize: 11, textAlign: "center" }}>inventory.png 텍스처를 찾을 수 없습니다.</div>
                 )}
               </div>
+              <div style={{ flex: "0 0 142px", minHeight: 0, padding: "9px 10px", border: "1px solid #3b414e", borderRadius: 6, background: "#191d25", display: "flex", flexDirection: "column", gap: 7 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <strong style={{ color: "#dce2ec", fontSize: 11 }}>아이템 텍스처</strong>
+                  <span style={{ color: "#8992a3", fontSize: 9 }}>{visibleInventoryItemTextures.length} / {inventoryItemTextures.length}개</span>
+                </div>
+                <input
+                  type="search"
+                  aria-label="아이템 텍스처 검색"
+                  placeholder="아이템 검색 (영어 파일명)"
+                  value={inventoryItemSearch}
+                  onChange={(event) => setInventoryItemSearch(event.target.value)}
+                  style={{ width: "100%", minWidth: 0, boxSizing: "border-box", padding: "6px 8px", border: "1px solid #414653", borderRadius: 4, background: "#252a34", color: "#c5cbd6", fontSize: 10 }}
+                />
+                <div style={{ flex: "1 1 0", minHeight: 0, overflowY: "auto", display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(58px, 1fr))", alignContent: "start", gap: 5 }}>
+                  {visibleInventoryItemTextures.map((texture) => (
+                    <button
+                      key={texture.id}
+                      type="button"
+                      draggable
+                      onDragStart={(event) => startInventoryItemDrag(event, texture.path)}
+                      title={`${texture.displayName}\n${texture.path}\n드래그하여 슬롯에 배치`}
+                      style={{ minWidth: 0, minHeight: 48, padding: 4, display: "grid", justifyItems: "center", alignContent: "center", gap: 2, border: "1px solid #3b414e", borderRadius: 4, background: "#252a34", color: "#c5cbd6", cursor: "grab" }}
+                    >
+                      <img src={texture.dataUrl} alt="" draggable={false} style={{ width: 28, height: 28, objectFit: "contain", imageRendering: "pixelated" }} />
+                      <span style={{ width: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "center", fontSize: 8 }}>{texture.displayName}</span>
+                    </button>
+                  ))}
+                  {visibleInventoryItemTextures.length === 0 && (
+                    <div style={{ gridColumn: "1 / -1", padding: 8, color: "#8992a3", fontSize: 10, textAlign: "center" }}>
+                      {inventoryItemTextures.length === 0
+                        ? "아이템 텍스처가 없습니다. JAR 또는 리소스팩 ZIP을 다시 불러와 주세요."
+                        : "검색 결과가 없습니다."}
+                    </div>
+                  )}
+                </div>
+              </div>
               <div style={{ flex: "0 0 auto", padding: "10px", border: "1px solid #3b414e", borderRadius: 6, background: "#191d25", display: "grid", gap: 6 }}>
                 <strong style={{ color: "#dce2ec", fontSize: 11 }}>인벤토리 구성 요소</strong>
                 <span style={{ color: "#9da7b7", fontSize: 10 }}>{inventoryBackgroundTexture ? `${inventoryBackgroundTexture.width} × ${inventoryBackgroundTexture.height}px 배경` : "연결된 인벤토리 배경 없음"} · {inventorySlotTexture ? "공통 슬롯 텍스처 연결됨" : "슬롯 모양은 임시 표시"}</span>
-                <span style={{ color: "#8992a3", fontSize: 10, lineHeight: 1.5 }}>배경은 inventory.png를 편집하고, 각 슬롯은 서로 독립된 18×18 픽셀 캔버스에서 편집합니다. 한 슬롯에 그린 이미지는 선택한 슬롯 하나에만 표시됩니다. 캐릭터 영역은 위치 참고용 자리표시자입니다.</span>
+                <span style={{ color: "#8992a3", fontSize: 10, lineHeight: 1.5 }}>배경과 슬롯 그림은 각각 독립 편집됩니다. 아이템 텍스처를 위 슬롯에 드래그하면 배치되고, 아이템을 다른 슬롯으로 드래그하면 이동하거나 서로 교체됩니다. 슬롯에서 우클릭하면 아이템을 제거합니다. 캐릭터 영역은 위치 참고용 자리표시자입니다.</span>
               </div>
               <div style={{ flex: "0 0 auto", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, paddingTop: 8, borderTop: "1px solid #343843", color: "#8992a3", fontSize: 10 }}>
-                <span>아이템 27칸 · 핫바 9칸 · 방어구 4칸 · 제작 4칸 + 결과 · 보조 손 1칸</span>
+                <span>아이템 27칸 · 핫바 9칸 · 방어구 4칸 · 제작 4칸 + 결과 · 보조 손 1칸 · 등록 아이템 {inventoryItemTextures.length}종</span>
                 <span>연결된 텍스처 {inventoryBackgroundTexture ? 1 : 0}{inventorySlotTexture ? 1 : 0}개</span>
               </div>
             </div>
