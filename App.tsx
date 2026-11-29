@@ -2635,6 +2635,7 @@ function App() {
       // 새 JAR/리소스팩을 불러오면 이전 원본에 연결된 인벤토리 오버레이/슬롯 편집 결과를 초기화합니다.
       setInventoryBackgroundArtwork(null);
       setChestBackgroundArtwork({});
+      setCraftingBackgroundArtwork(null);
       setInventorySlotArtwork({});
       setInventoryPlacedItems({});
       setImportedArchiveName(file.name);
@@ -3833,7 +3834,9 @@ function App() {
                     ? "현재 연결된 Minecraft 리소스에서 인벤토리 배경 텍스처(inventory.png)를 찾지 못했습니다. 올바른 버전의 JAR 또는 리소스팩 ZIP을 등록해 주세요."
                     : selectedVanillaPage === "상자"
                       ? "상자 배경 텍스처 generic_27.png 또는 generic_54.png를 찾지 못했습니다. JAR 또는 리소스팩 ZIP에 해당 파일이 있는지 확인해 주세요."
-                      : "이 GUI 화면의 통합 편집 작업 공간은 다음 개발 단계에서 연결할 예정입니다."}</span>
+                      : selectedVanillaPage === "작업대"
+                         ? "작업대 배경 텍스처 crafting_table.png를 찾지 못했습니다. JAR 또는 리소스팩 ZIP에 해당 파일이 있는지 확인해 주세요."
+                         : "이 GUI 화면의 통합 편집 작업 공간은 다음 개발 단계에서 연결할 예정입니다."}</span>
                 <button type="button" onClick={() => { setSelectedVanillaPage("HUD"); setSelected("HUD"); }} style={{ justifySelf: "center", padding: "8px 14px", border: "1px solid #66509b", borderRadius: 4, background: "#39304f", color: "#d7caff", fontSize: 11 }}>HUD 작업 공간으로 이동</button>
               </div>
             </div>
