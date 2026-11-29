@@ -2667,6 +2667,39 @@ function App() {
   // 리소스팩 ZIP에 포함된 다른 네임스페이스 텍스처는 기존 에셋 탭에서 계속 확인할 수 있습니다.
   const vanillaLibraryTextures = importedTextures.filter((texture) => isUiTexturePath(texture.path, true));
   const inventoryBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/inventory.png", "/gui/container/inventory.png");
+  const inventorySlotTexture = findTextureBySuffix(vanillaLibraryTextures, "/sprites/container/slot.png", "/gui/sprites/container/slot.png");
+  const inventoryArmorSlotTextures = {
+    helmet: findTextureBySuffix(vanillaLibraryTextures, "/sprites/container/slot/helmet.png", "/empty_armor_slot_helmet.png"),
+    chestplate: findTextureBySuffix(vanillaLibraryTextures, "/sprites/container/slot/chestplate.png", "/empty_armor_slot_chestplate.png"),
+    leggings: findTextureBySuffix(vanillaLibraryTextures, "/sprites/container/slot/leggings.png", "/empty_armor_slot_leggings.png"),
+    boots: findTextureBySuffix(vanillaLibraryTextures, "/sprites/container/slot/boots.png", "/empty_armor_slot_boots.png"),
+  };
+  const inventoryPreviewSlots: Array<{ id: string; x: number; y: number; title: string; armor?: keyof typeof inventoryArmorSlotTextures }> = [
+    { id: "armor-helmet", x: 8, y: 8, title: "투구 슬롯", armor: "helmet" },
+    { id: "armor-chestplate", x: 8, y: 26, title: "흉갑 슬롯", armor: "chestplate" },
+    { id: "armor-leggings", x: 8, y: 44, title: "각반 슬롯", armor: "leggings" },
+    { id: "armor-boots", x: 8, y: 62, title: "부츠 슬롯", armor: "boots" },
+    { id: "offhand", x: 77, y: 62, title: "보조 손 슬롯" },
+    ...Array.from({ length: 4 }, (_, index) => ({
+      id: `craft-${index}`,
+      x: 98 + (index % 2) * 18,
+      y: 18 + Math.floor(index / 2) * 18,
+      title: "제작 슬롯",
+    })),
+    { id: "craft-result", x: 154, y: 27, title: "제작 결과 슬롯" },
+    ...Array.from({ length: 27 }, (_, index) => ({
+      id: `inventory-${index}`,
+      x: 8 + (index % 9) * 18,
+      y: 84 + Math.floor(index / 9) * 18,
+      title: `인벤토리 슬롯 ${index + 1}`,
+    })),
+    ...Array.from({ length: 9 }, (_, index) => ({
+      id: `hotbar-${index}`,
+      x: 8 + index * 18,
+      y: 142,
+      title: `핫바 슬롯 ${index + 1}`,
+    })),
+  ];
   const vanillaPageCounts = vanillaItems.map((page) => ({
     page,
     // 인벤토리는 현재 한 개의 배경 텍스처를 편집하므로 관련 파일 전체 수가 아니라 배경 이미지 존재 여부를 표시합니다.
@@ -3344,36 +3377,82 @@ function App() {
               </div>
               <div style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", padding: 10, background: "#191d25", border: "1px solid #3b414e", borderRadius: 6 }}>
                 {inventoryBackgroundTexture ? (
-                  <img
-                    src={inventoryBackgroundTexture.dataUrl}
-                    alt="Minecraft 플레이어 인벤토리 배경 텍스처"
-                    title="클릭하여 인벤토리 배경 텍스처 편집"
-                    onClick={() => void openVanillaHudTextureEditor(inventoryBackgroundTexture, false, "인벤토리")}
-                    style={{
-                      display: "block",
-                      width: "min(100%, 560px)",
-                      height: "auto",
-                      maxWidth: "100%",
-                      maxHeight: "100%",
-                      objectFit: "contain",
-                      imageRendering: "pixelated",
-                      cursor: "pointer",
-                      outline: selectedWorkbenchTexturePath === inventoryBackgroundTexture.path ? "2px solid #b69aff" : "none",
-                      boxShadow: "0 8px 24px rgba(0,0,0,.35)",
-                    }}
-                  />
+                  <div style={{ position: "relative", width: "min(100%, 560px)", aspectRatio: "176 / 166", maxHeight: "100%", flex: "0 1 auto", overflow: "hidden", boxShadow: "0 8px 24px rgba(0,0,0,.35)", background: "linear-gradient(135deg,#777 0%,#555 100%)" }}>
+                    <img
+                      src={inventoryBackgroundTexture.dataUrl}
+                      alt="Minecraft 플레이어 인벤토리 배경 텍스처"
+                      title="클릭하여 인벤토리 배경 텍스처 편집"
+                      onClick={() => void openVanillaHudTextureEditor(inventoryBackgroundTexture, false, "인벤토리")}
+                      style={{
+                        position: "absolute",
+                        left: 0,
+                        top: 0,
+                        width: `${(inventoryBackgroundTexture.width / 176) * 100}%`,
+                        height: `${(inventoryBackgroundTexture.height / 166) * 100}%`,
+                        maxWidth: "none",
+                        maxHeight: "none",
+                        imageRendering: "pixelated",
+                        cursor: "pointer",
+                        outline: selectedWorkbenchTexturePath === inventoryBackgroundTexture.path ? "2px solid #b69aff" : "none",
+                      }}
+                    />
+                    <div style={{ position: "absolute", left: "28.4%", top: "4.8%", width: "14.8%", height: "43.4%", pointerEvents: "none" }} title="플레이어 캐릭터 표시 영역">
+                      <div style={{ position: "absolute", left: "31%", top: "4%", width: "38%", height: "18%", borderRadius: 2, background: "#c0c5cc", border: "1px solid #535b67" }} />
+                      <div style={{ position: "absolute", left: "28%", top: "24%", width: "44%", height: "30%", borderRadius: 2, background: "#71839a", border: "1px solid #3d4b5d" }} />
+                      <div style={{ position: "absolute", left: "7%", top: "26%", width: "20%", height: "29%", borderRadius: 2, background: "#8794a5" }} />
+                      <div style={{ position: "absolute", right: "7%", top: "26%", width: "20%", height: "29%", borderRadius: 2, background: "#8794a5" }} />
+                      <div style={{ position: "absolute", left: "29%", top: "55%", width: "19%", height: "38%", borderRadius: 2, background: "#596b86" }} />
+                      <div style={{ position: "absolute", right: "29%", top: "55%", width: "19%", height: "38%", borderRadius: 2, background: "#596b86" }} />
+                    </div>
+                    <span style={{ position: "absolute", left: "55.7%", top: "4.5%", color: "#e5e7eb", fontSize: "clamp(6px, .72vw, 10px)", textShadow: "1px 1px #353535", pointerEvents: "none" }}>제작</span>
+                    <span style={{ position: "absolute", left: "79%", top: "18%", width: "7%", color: "#d4d8df", fontSize: "clamp(8px, .9vw, 13px)", textAlign: "center", pointerEvents: "none" }}>→</span>
+                    {inventoryPreviewSlots.map((slot) => (
+                      <button
+                        key={slot.id}
+                        type="button"
+                        aria-label={slot.title}
+                        title={inventorySlotTexture ? `${slot.title} · 클릭하여 공통 슬롯 텍스처 편집` : `${slot.title} · 이 버전에는 별도 슬롯 텍스처가 없습니다`}
+                        onClick={() => {
+                          if (inventorySlotTexture) void openVanillaHudTextureEditor(inventorySlotTexture, false, "인벤토리");
+                          else setNotice("현재 Minecraft 버전은 별도 슬롯 텍스처를 사용하지 않습니다. 인벤토리 배경 텍스처를 편집해 주세요.");
+                        }}
+                        style={{
+                          position: "absolute",
+                          left: `${(slot.x / 176) * 100}%`,
+                          top: `${(slot.y / 166) * 100}%`,
+                          width: `${(18 / 176) * 100}%`,
+                          height: `${(18 / 166) * 100}%`,
+                          padding: 0,
+                          border: "none",
+                          background: "transparent",
+                          cursor: inventorySlotTexture ? "pointer" : "default",
+                          zIndex: selectedWorkbenchTexturePath === inventorySlotTexture?.path ? 5 : 2,
+                        }}
+                      >
+                        {inventorySlotTexture ? (
+                          <img src={inventorySlotTexture.dataUrl} alt="" draggable={false} style={{ display: "block", width: "100%", height: "100%", imageRendering: "pixelated", pointerEvents: "none" }} />
+                        ) : (
+                          <span style={{ display: "block", width: "100%", height: "100%", boxSizing: "border-box", background: "linear-gradient(135deg,#8a8a8a,#686868)", border: "2px solid #3e3e3e", boxShadow: "inset 1px 1px 0 #b9b9b9,inset -1px -1px 0 #4b4b4b" }} />
+                        )}
+                        {slot.armor && inventoryArmorSlotTextures[slot.armor] && (
+                          <img src={inventoryArmorSlotTextures[slot.armor]!.dataUrl} alt="" draggable={false} style={{ position: "absolute", left: "5.5%", top: "5.5%", width: "89%", height: "89%", objectFit: "contain", imageRendering: "pixelated", pointerEvents: "none" }} />
+                        )}
+                      </button>
+                    ))}
+                    <span style={{ position: "absolute", left: "4.5%", top: "46%", color: "#d8dbe1", fontSize: "clamp(6px, .68vw, 9px)", textShadow: "1px 1px #333", pointerEvents: "none" }}>인벤토리</span>
+                  </div>
                 ) : (
                   <div style={{ color: "#a8b0be", fontSize: 11, textAlign: "center" }}>inventory.png 텍스처를 찾을 수 없습니다.</div>
                 )}
               </div>
               <div style={{ flex: "0 0 auto", padding: "10px", border: "1px solid #3b414e", borderRadius: 6, background: "#191d25", display: "grid", gap: 6 }}>
-                <strong style={{ color: "#dce2ec", fontSize: 11 }}>인벤토리 배경 텍스처</strong>
-                <span style={{ color: "#9da7b7", fontSize: 10 }}>{inventoryBackgroundTexture ? `${inventoryBackgroundTexture.width} × ${inventoryBackgroundTexture.height}px · 원본 이미지` : "연결된 인벤토리 텍스처 없음"}</span>
-                <span style={{ color: "#8992a3", fontSize: 10, lineHeight: 1.5 }}>편집 캔버스에서 수정한 픽셀은 이 미리보기에 자동 반영됩니다. 텍스처에 포함되지 않는 슬롯이나 플레이어 모델 렌더링은 다음 인벤토리 구성 단계에서 연결합니다.</span>
+                <strong style={{ color: "#dce2ec", fontSize: 11 }}>인벤토리 구성 요소</strong>
+                <span style={{ color: "#9da7b7", fontSize: 10 }}>{inventoryBackgroundTexture ? `${inventoryBackgroundTexture.width} × ${inventoryBackgroundTexture.height}px 배경` : "연결된 인벤토리 배경 없음"} · {inventorySlotTexture ? "공통 슬롯 텍스처 연결됨" : "슬롯 모양은 임시 표시"}</span>
+                <span style={{ color: "#8992a3", fontSize: 10, lineHeight: 1.5 }}>배경을 클릭하면 inventory.png를, 빈 슬롯을 클릭하면 슬롯 공통 텍스처를 편집합니다. 캐릭터 영역은 위치 참고용 자리표시자이며 실제 3D 스킨 렌더링은 아직 연결하지 않았습니다.</span>
               </div>
               <div style={{ flex: "0 0 auto", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, paddingTop: 8, borderTop: "1px solid #343843", color: "#8992a3", fontSize: 10 }}>
-                <span>원본 PNG의 픽셀 크기와 투명 영역을 그대로 유지합니다.</span>
-                <span>연결된 텍스처 1개</span>
+                <span>아이템 27칸 · 핫바 9칸 · 방어구 4칸 · 제작 4칸 + 결과 · 보조 손 1칸</span>
+                <span>연결된 텍스처 {inventoryBackgroundTexture ? 1 : 0}{inventorySlotTexture ? 1 : 0}개</span>
               </div>
             </div>
           ) : null}
