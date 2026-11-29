@@ -2774,8 +2774,10 @@ function App() {
   const chestBackgroundTexture = chestBackgroundTextures[selectedChestSize];
   const chestRowCount = selectedChestSize === "single" ? 3 : 6;
   const chestGuiHeight = selectedChestSize === "single" ? 168 : 222;
-  const chestPlayerInventoryTop = chestGuiHeight - 84;
-  const chestHotbarTop = chestPlayerInventoryTop + 58;
+  // 바닐라 컨테이너 슬롯 좌표: 플레이어 인벤토리는 화면 하단에서 82px 위,
+  // 핫바는 하단에서 24px 위에 배치됩니다.
+  const chestPlayerInventoryTop = chestGuiHeight - 82;
+  const chestHotbarTop = chestGuiHeight - 24;
   const inventorySlotTexture = findTextureBySuffix(vanillaLibraryTextures, "/sprites/container/slot.png", "/gui/sprites/container/slot.png");
   const chestBackgroundArtworkForPreview = chestBackgroundTexture
     ? chestBackgroundArtwork[chestBackgroundTexture.path] ?? null
@@ -2821,8 +2823,8 @@ function App() {
           const scaleX = image.naturalWidth >= 256 ? image.naturalWidth / 256 : 1;
           const scaleY = image.naturalHeight >= 256 ? image.naturalHeight / 256 : 1;
           if (usesShared54Layout) {
-            // 상단의 3줄(0~72px)은 그대로 두고,
-            // 플레이어 인벤토리 영역(126~222px)을 54px 위로 옮깁니다.
+            // 상단의 상자 3줄(18~72px)은 그대로 두고,
+            // 플레이어 인벤토리 영역(140~222px)을 일반 상자 위치(86~168px)로 옮깁니다.
             context.drawImage(
               image,
               0, 0, 176 * scaleX, 72 * scaleY,
@@ -2830,8 +2832,8 @@ function App() {
             );
             context.drawImage(
               image,
-              0, 126 * scaleY, 176 * scaleX, 96 * scaleY,
-              0, 72, 176, 96
+              0, 140 * scaleY, 176 * scaleX, 82 * scaleY,
+              0, 86, 176, 82
             );
           } else {
             const sourceWidth = Math.min(176 * scaleX, image.naturalWidth);
