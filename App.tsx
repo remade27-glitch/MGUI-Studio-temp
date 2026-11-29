@@ -3273,7 +3273,7 @@ function App() {
         </section>
 
         <aside className="right-panel" style={isVanillaWorkbench ? { display: "flex", flexDirection: "column", alignSelf: "stretch", width: "clamp(420px, 42vw, 760px)", flex: "0 0 clamp(420px, 42vw, 760px)", minWidth: 420, maxWidth: 760, minHeight: 0, overflow: "hidden", position: "relative", zIndex: 2, background: "#1c2028", borderLeft: "1px solid #343843" } : undefined}>
-          {isHudWorkbench && (
+          {isHudWorkbench ? (
             <div style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, boxSizing: "border-box", padding: 14, display: "flex", flexDirection: "column", gap: 10, overflow: "hidden", background: "#20242d" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flex: "0 0 auto" }}>
                 <div style={{ display: "grid", gap: 3 }}>
