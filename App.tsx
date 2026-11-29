@@ -1186,7 +1186,6 @@ function App() {
       context.fillRect(paintX - offset, paintY - offset, scaledBrushSize, scaledBrushSize);
       context.restore();
     }
-    renderComposite();
   }
 
   function paintLine(from: Point, to: Point) {
@@ -1204,6 +1203,8 @@ function App() {
       if (twiceError >= dy) { error += dy; x += sx; }
       if (twiceError <= dx) { error += dx; y += sy; }
     }
+    // 한 번의 포인터 이동에서 여러 픽셀을 보간한 뒤 합성 캔버스는 한 번만 다시 그립니다.
+    renderComposite();
   }
 
   function floodFill(start: Point) {
@@ -1607,15 +1608,22 @@ function App() {
     }
     isDrawingRef.current = true;
     lastPointRef.current = point;
+    // 그리는 동안에는 React 기반 브러시 미리보기를 숨겨 캔버스 전체가 반복 갱신되는 것을 막습니다.
+    setHoverPoint(null);
+    setHoverCanvasGeometry(null);
     if (tool === "pencil" && pixelPerfectEnabled && brushSize === 1) beginPixelPerfectStroke(activeMeta.id);
     event.currentTarget.setPointerCapture(event.pointerId);
     paintPoint(point);
+    renderComposite();
   }
 
   function handlePointerMove(event: ReactPointerEvent<HTMLCanvasElement>) {
     const point = getCanvasPoint(event);
-    setPointerPosition(`X: ${point.x}  Y: ${point.y}`);
-    updateHoverCursor(event, point);
+    // 연필 스트로크 중에는 좌표/브러시 오버레이용 상태 변경을 생략해 그리기 화면의 깜빡임을 줄입니다.
+    if (!isDrawingRef.current) {
+      setPointerPosition(`X: ${point.x}  Y: ${point.y}`);
+      updateHoverCursor(event, point);
+    }
     if (isSelectingRef.current) {
       const start = selectionStartRef.current;
       if (start) updateSelection(normalizeRect(start, point));
@@ -3346,7 +3354,7 @@ function App() {
                   imageRendering: "pixelated",
                   touchAction: "none",
                   cursor: tool === "pencil" || tool === "eraser"
-                    ? "none"
+                    ? (isVanillaWorkbench ? "crosshair" : "none")
                     : tool === "select" && hoverSelectionHandle
                       ? selectionHandleCursor[hoverSelectionHandle]
                       : tool === "move" || (tool === "select" && isPointerOverSelection)
