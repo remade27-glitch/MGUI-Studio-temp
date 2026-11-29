@@ -576,6 +576,7 @@ function App() {
   const [inventoryBackgroundArtwork, setInventoryBackgroundArtwork] = useState<string | null>(null);
   const [chestBackgroundArtwork, setChestBackgroundArtwork] = useState<Record<string, string>>({});
   const [selectedChestSize, setSelectedChestSize] = useState<"single" | "double">("single");
+  const [chestPreviewBackgroundDataUrl, setChestPreviewBackgroundDataUrl] = useState<string | null>(null);
   const [inventoryPlacedItems, setInventoryPlacedItems] = useState<Record<string, InventoryPlacedItem>>({});
   const [inventoryItemSearch, setInventoryItemSearch] = useState("");
   const [showInventoryItemPicker, setShowInventoryItemPicker] = useState(false);
@@ -2761,13 +2762,13 @@ function App() {
     texture.path.toLocaleLowerCase().includes(normalizedInventoryItemSearch)
   ));
   const inventoryBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/inventory.png", "/gui/container/inventory.png");
-  // Minecraft는 일반/큰 상자 모두 generic_54.png를 공통 배경으로 사용하고,
-  // 일반 상자는 상단 168px, 큰 상자는 상단 222px 영역만 화면에 표시합니다.
-  // 구버전/커스텀 팩에 generic_27만 있으면 일반 상자용 대체 텍스처로 사용합니다.
+  // 바닐라 상자는 일반/큰 상자가 generic_54.png를 공유합니다.
+  // generic_27.png가 별도로 있으면 일반 상자에 우선 사용하고,
+  // 없으면 generic_54의 상자 3줄과 아래 플레이어 인벤토리 영역을 재배치해 27칸 미리보기를 만듭니다.
   const generic54Texture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/generic_54.png", "/gui/container/generic_54.png", "/generic_54.png");
-  const generic27Texture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/generic_27.png", "/gui/container/generic_27.png", "/generic_27.png");
+  const generic27Texture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/generic_27.png", "/generic_27.png");
   const chestBackgroundTextures = {
-    single: generic54Texture ?? generic27Texture,
+    single: generic27Texture ?? generic54Texture,
     double: generic54Texture,
   };
   const chestBackgroundTexture = chestBackgroundTextures[selectedChestSize];
@@ -2776,6 +2777,91 @@ function App() {
   const chestPlayerInventoryTop = chestGuiHeight - 84;
   const chestHotbarTop = chestPlayerInventoryTop + 58;
   const inventorySlotTexture = findTextureBySuffix(vanillaLibraryTextures, "/sprites/container/slot.png", "/gui/sprites/container/slot.png");
+  const chestBackgroundArtworkForPreview = chestBackgroundTexture
+    ? chestBackgroundArtwork[chestBackgroundTexture.path] ?? null
+    : null;
+
+  // 미리보기는 실제 화면 크기(176px 폭)로 합성합니다.
+  // generic_54에서 27칸을 표시할 때는 상자 슬롯 3줄만 남기고,
+  // 원본 하단의 플레이어 인벤토리/핫바 영역을 위로 54px 이동합니다.
+  useEffect(() => {
+    let cancelled = false;
+    const sourceDataUrl = chestBackgroundTexture?.dataUrl;
+    if (!sourceDataUrl) {
+      setChestPreviewBackgroundDataUrl(null);
+      return () => { cancelled = true; };
+    }
+
+    const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("상자 미리보기 이미지를 불러오지 못했습니다."));
+      image.src = src;
+    });
+
+    void (async () => {
+      try {
+        const baseImage = await loadImage(sourceDataUrl);
+        const overlayImage = chestBackgroundArtworkForPreview
+          ? await loadImage(chestBackgroundArtworkForPreview)
+          : null;
+        if (cancelled) return;
+
+        const output = document.createElement("canvas");
+        output.width = 176;
+        output.height = chestGuiHeight;
+        const context = output.getContext("2d");
+        if (!context) throw new Error("상자 미리보기 캔버스를 만들지 못했습니다.");
+        context.imageSmoothingEnabled = false;
+
+        const usesShared54Layout = selectedChestSize === "single"
+          && !/generic_27(?:\.png)?$/i.test(chestBackgroundTexture?.path ?? "");
+
+        const drawGuiLayer = (image: HTMLImageElement) => {
+          const scaleX = image.naturalWidth >= 256 ? image.naturalWidth / 256 : 1;
+          const scaleY = image.naturalHeight >= 256 ? image.naturalHeight / 256 : 1;
+          if (usesShared54Layout) {
+            // 상단의 3줄(0~72px)은 그대로 두고,
+            // 플레이어 인벤토리 영역(126~222px)을 54px 위로 옮깁니다.
+            context.drawImage(
+              image,
+              0, 0, 176 * scaleX, 72 * scaleY,
+              0, 0, 176, 72
+            );
+            context.drawImage(
+              image,
+              0, 126 * scaleY, 176 * scaleX, 96 * scaleY,
+              0, 72, 176, 96
+            );
+          } else {
+            const sourceWidth = Math.min(176 * scaleX, image.naturalWidth);
+            const sourceHeight = Math.min(chestGuiHeight * scaleY, image.naturalHeight);
+            context.drawImage(
+              image,
+              0, 0, sourceWidth, sourceHeight,
+              0, 0, 176, chestGuiHeight
+            );
+          }
+        };
+
+        drawGuiLayer(baseImage);
+        if (overlayImage) drawGuiLayer(overlayImage);
+
+        if (!cancelled) setChestPreviewBackgroundDataUrl(output.toDataURL("image/png"));
+      } catch (error) {
+        console.error("Could not compose chest preview:", error);
+        if (!cancelled) setChestPreviewBackgroundDataUrl(null);
+      }
+    })();
+
+    return () => { cancelled = true; };
+  }, [
+    chestBackgroundTexture?.dataUrl,
+    chestBackgroundTexture?.path,
+    chestBackgroundArtworkForPreview,
+    selectedChestSize,
+    chestGuiHeight,
+  ]);
   const inventoryPreviewSlots: InventoryPreviewSlot[] = [
     { id: "armor-helmet", x: 8, y: 8, title: "투구 슬롯", armor: "helmet" },
     { id: "armor-chestplate", x: 8, y: 26, title: "흉갑 슬롯", armor: "chestplate" },
@@ -4037,16 +4123,17 @@ function App() {
               <div style={{ flex: "1 1 0", minHeight: 260, minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", overflow: "auto", padding: 10, background: "#191d25", border: "1px solid #3b414e", borderRadius: 6 }}>
                 {chestBackgroundTexture ? (
                   <div style={{ position: "relative", width: "min(100%, 560px)", aspectRatio: `176 / ${chestGuiHeight}`, maxHeight: "100%", flex: "0 1 auto", overflow: "hidden", boxShadow: "0 8px 24px rgba(0,0,0,.35)", background: "linear-gradient(135deg,#777 0%,#555 100%)" }}>
-                    <img
-                      src={chestBackgroundTexture.dataUrl}
-                      alt={selectedChestSize === "single" ? "Minecraft 일반 상자 배경" : "Minecraft 큰 상자 배경"}
-                      title="클릭하여 상자 배경 텍스처 편집"
-                      onClick={() => void openVanillaHudTextureEditor(chestBackgroundTexture, false, "상자")}
-                      draggable={false}
-                      style={{ position: "absolute", left: 0, top: 0, width: `${(chestBackgroundTexture.width / 176) * 100}%`, height: `${(chestBackgroundTexture.height / chestGuiHeight) * 100}%`, maxWidth: "none", maxHeight: "none", imageRendering: "pixelated", cursor: "pointer", outline: selectedWorkbenchTexturePath === chestBackgroundTexture.path ? "2px solid #b69aff" : "none" }}
-                    />
-                    {chestBackgroundArtwork[chestBackgroundTexture.path] && (
-                      <img src={chestBackgroundArtwork[chestBackgroundTexture.path]} alt="상자 배경 편집 레이어" draggable={false} style={{ position: "absolute", left: 0, top: 0, width: `${(chestBackgroundTexture.width / 176) * 100}%`, height: `${(chestBackgroundTexture.height / chestGuiHeight) * 100}%`, maxWidth: "none", maxHeight: "none", imageRendering: "pixelated", pointerEvents: "none", zIndex: 1 }} />
+                    {chestPreviewBackgroundDataUrl ? (
+                      <img
+                        src={chestPreviewBackgroundDataUrl}
+                        alt={selectedChestSize === "single" ? "Minecraft 일반 상자 27칸 미리보기" : "Minecraft 큰 상자 54칸 미리보기"}
+                        title="클릭하여 상자 배경 텍스처 편집"
+                        onClick={() => void openVanillaHudTextureEditor(chestBackgroundTexture, false, "상자")}
+                        draggable={false}
+                        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "fill", imageRendering: "pixelated", cursor: "pointer", outline: selectedWorkbenchTexturePath === chestBackgroundTexture.path ? "2px solid #b69aff" : "none" }}
+                      />
+                    ) : (
+                      <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "#c4cbd7", fontSize: 10 }}>상자 미리보기를 준비하는 중...</div>
                     )}
                     {chestPreviewSlots.map((slot) => (
                       <button
@@ -4058,13 +4145,9 @@ function App() {
                         onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = inventoryDragPayloadRef.current?.sourceSlotId ? "move" : "copy"; }}
                         onDrop={(event) => dropInventoryItem(event, slot.id)}
                         onContextMenu={(event) => clearInventorySlotItem(event, slot.id)}
-                        style={{ position: "absolute", left: `${(slot.x / 176) * 100}%`, top: `${(slot.y / chestGuiHeight) * 100}%`, width: `${(18 / 176) * 100}%`, height: `${(18 / chestGuiHeight) * 100}%`, padding: 0, border: "1px solid rgba(255,255,255,.18)", background: "transparent", cursor: "pointer", zIndex: 2 }}
+                        style={{ position: "absolute", left: `${(slot.x / 176) * 100}%`, top: `${(slot.y / chestGuiHeight) * 100}%`, width: `${(18 / 176) * 100}%`, height: `${(18 / chestGuiHeight) * 100}%`, padding: 0, border: "none", background: "transparent", boxSizing: "border-box", cursor: "pointer", zIndex: 2 }}
                       >
-                        {inventorySlotTexture ? (
-                          <img src={inventorySlotTexture.dataUrl} alt="" draggable={false} style={{ display: "block", width: "100%", height: "100%", imageRendering: "pixelated", pointerEvents: "none" }} />
-                        ) : (
-                          <span style={{ display: "block", width: "100%", height: "100%", boxSizing: "border-box", background: "linear-gradient(135deg,#8a8a8a,#686868)", border: "2px solid #3e3e3e", boxShadow: "inset 1px 1px 0 #b9b9b9,inset -1px -1px 0 #4b4b4b" }} />
-                        )}
+                        {/* 상자 원본 배경에 슬롯 테두리가 있으므로 클릭 영역만 투명하게 둡니다. */}
                         {inventorySlotArtwork[slot.id] && <img src={inventorySlotArtwork[slot.id]} alt="" draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "fill", imageRendering: "pixelated", pointerEvents: "none", zIndex: 3 }} />}
                         {inventoryPlacedItems[slot.id] && <img src={inventoryPlacedItems[slot.id].dataUrl} alt={inventoryPlacedItems[slot.id].displayName} title={`${inventoryPlacedItems[slot.id].displayName} · 드래그하여 이동`} draggable onDragStart={(event) => startInventoryItemDrag(event, inventoryPlacedItems[slot.id].texturePath, slot.id)} onDragEnd={finishInventoryItemDrag} style={{ position: "absolute", inset: "8%", width: "84%", height: "84%", objectFit: "contain", imageRendering: "pixelated", cursor: "grab", zIndex: 4 }} />}
                       </button>
