@@ -4045,7 +4045,7 @@ function App() {
                       style={{ position: "absolute", left: 0, top: 0, width: `${(chestBackgroundTexture.width / 176) * 100}%`, height: `${(chestBackgroundTexture.height / chestGuiHeight) * 100}%`, maxWidth: "none", maxHeight: "none", imageRendering: "pixelated", cursor: "pointer", outline: selectedWorkbenchTexturePath === chestBackgroundTexture.path ? "2px solid #b69aff" : "none" }}
                     />
                     {chestBackgroundArtwork[chestBackgroundTexture.path] && (
-                      <img src={chestBackgroundArtwork[chestBackgroundTexture.path]} alt="상자 배경 편집 레이어" draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "fill", imageRendering: "pixelated", pointerEvents: "none", zIndex: 1 }} />
+                      <img src={chestBackgroundArtwork[chestBackgroundTexture.path]} alt="상자 배경 편집 레이어" draggable={false} style={{ position: "absolute", left: 0, top: 0, width: `${(chestBackgroundTexture.width / 176) * 100}%`, height: `${(chestBackgroundTexture.height / chestGuiHeight) * 100}%`, maxWidth: "none", maxHeight: "none", imageRendering: "pixelated", pointerEvents: "none", zIndex: 1 }} />
                     )}
                     {chestPreviewSlots.map((slot) => (
                       <button
@@ -4073,6 +4073,25 @@ function App() {
                   <div style={{ maxWidth: 360, color: "#a8b0be", fontSize: 11, lineHeight: 1.7, textAlign: "center" }}>
                     <strong style={{ display: "block", color: "#e0e4ed", marginBottom: 5 }}>상자 배경 텍스처를 찾을 수 없습니다.</strong>
                     현재 선택한 크기의 {selectedChestSize === "single" ? "generic_27.png" : "generic_54.png"}가 필요합니다. Minecraft JAR 또는 리소스팩 ZIP을 다시 불러와 주세요.
+                  </div>
+                )}
+              </div>
+              <div style={{ flex: "0 0 auto", padding: "6px 9px", border: "1px solid #3b414e", borderRadius: 6, background: "#191d25", display: "grid", gap: showInventoryItemPicker ? 6 : 0 }}>
+                <button type="button" onClick={() => setShowInventoryItemPicker((value) => !value)} aria-expanded={showInventoryItemPicker} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "2px 0", border: "none", background: "transparent", color: "#dce2ec", cursor: "pointer", textAlign: "left" }}>
+                  <span style={{ fontSize: 10 }}>아이템 배치 (미리보기용) · {inventoryItemTextures.length}종</span>
+                  <span style={{ color: "#b9a4ff", fontSize: 9 }}>{showInventoryItemPicker ? "접기 ▲" : "열기 ▼"}</span>
+                </button>
+                {showInventoryItemPicker && (
+                  <div style={{ display: "grid", gap: 5 }}>
+                    <input type="search" aria-label="상자 아이템 검색" placeholder="아이템 검색" value={inventoryItemSearch} onChange={(event) => setInventoryItemSearch(event.target.value)} style={{ width: "100%", minWidth: 0, boxSizing: "border-box", padding: "6px 8px", border: "1px solid #414653", borderRadius: 4, background: "#252a34", color: "#c5cbd6", fontSize: 10 }} />
+                    <div style={{ maxHeight: 90, overflowY: "auto", display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(54px, 1fr))", gap: 4 }}>
+                      {visibleInventoryItemTextures.map((texture) => (
+                        <button key={texture.id} type="button" draggable onClick={() => selectInventoryItem(texture.path)} onDragStart={(event) => startInventoryItemDrag(event, texture.path)} onDragEnd={finishInventoryItemDrag} title={texture.displayName} style={{ minWidth: 0, padding: 3, display: "grid", justifyItems: "center", gap: 2, border: selectedInventoryItemPath === texture.path ? "1px solid #b69aff" : "1px solid #3b414e", borderRadius: 4, background: selectedInventoryItemPath === texture.path ? "#39304f" : "#252a34", color: "#c5cbd6", cursor: "grab" }}>
+                          <img src={texture.dataUrl} alt="" draggable={false} style={{ width: 24, height: 24, objectFit: "contain", imageRendering: "pixelated" }} />
+                          <span style={{ width: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "center", fontSize: 8 }}>{texture.displayName}</span>
+                        </button>
+                      ))}
+                    </div>
                   </div>
                 )}
               </div>
