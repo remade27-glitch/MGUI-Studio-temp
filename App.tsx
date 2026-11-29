@@ -3435,7 +3435,7 @@ function App() {
                           <span style={{ display: "block", width: "100%", height: "100%", boxSizing: "border-box", background: "linear-gradient(135deg,#8a8a8a,#686868)", border: "2px solid #3e3e3e", boxShadow: "inset 1px 1px 0 #b9b9b9,inset -1px -1px 0 #4b4b4b" }} />
                         )}
                         {slot.armor && inventoryArmorSlotTextures[slot.armor] && (
-                          <img src={inventoryArmorSlotTextures[slot.armor]!.dataUrl} alt="" draggable={false} style={{ position: "absolute", left: "5.5%", top: "5.5%", width: "89%", height: "89%", objectFit: "contain", imageRendering: "pixelated", pointerEvents: "none" }} />
+                          <img src={inventoryArmorSlotTextures[slot.armor]!.dataUrl} alt="" draggable={false} title={`${slot.title} 빈 슬롯 아이콘 편집`} onClick={(event) => { event.stopPropagation(); const armorTexture = inventoryArmorSlotTextures[slot.armor!]; if (armorTexture) void openVanillaHudTextureEditor(armorTexture, false, "인벤토리"); }} style={{ position: "absolute", left: "5.5%", top: "5.5%", width: "89%", height: "89%", objectFit: "contain", imageRendering: "pixelated", cursor: "pointer" }} />
                         )}
                       </button>
                     ))}
