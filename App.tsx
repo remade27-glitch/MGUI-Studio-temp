@@ -2809,8 +2809,20 @@ function App() {
         const context = canvas.getContext("2d");
         if (!context) throw new Error("작업대 미리보기 캔버스를 만들지 못했습니다.");
         context.imageSmoothingEnabled = false;
-        context.drawImage(base, 0, 0, 176, 166);
-        if (overlay) context.drawImage(overlay, 0, 0, 176, 166);
+        // crafting_table.png는 보통 256×256 텍스처이며,
+        // 실제 GUI는 좌측 상단 176×166 영역만 사용합니다.
+        const baseScaleX = base.naturalWidth >= 256 ? base.naturalWidth / 256 : 1;
+        const baseScaleY = base.naturalHeight >= 256 ? base.naturalHeight / 256 : 1;
+        const baseSourceWidth = Math.min(176 * baseScaleX, base.naturalWidth);
+        const baseSourceHeight = Math.min(166 * baseScaleY, base.naturalHeight);
+        context.drawImage(base, 0, 0, baseSourceWidth, baseSourceHeight, 0, 0, 176, 166);
+        if (overlay) {
+          const overlayScaleX = overlay.naturalWidth >= 256 ? overlay.naturalWidth / 256 : 1;
+          const overlayScaleY = overlay.naturalHeight >= 256 ? overlay.naturalHeight / 256 : 1;
+          const overlaySourceWidth = Math.min(176 * overlayScaleX, overlay.naturalWidth);
+          const overlaySourceHeight = Math.min(166 * overlayScaleY, overlay.naturalHeight);
+          context.drawImage(overlay, 0, 0, overlaySourceWidth, overlaySourceHeight, 0, 0, 176, 166);
+        }
         if (!cancelled) setCraftingPreviewBackgroundDataUrl(canvas.toDataURL("image/png"));
       } catch (error) {
         console.error("Could not compose crafting preview:", error);
