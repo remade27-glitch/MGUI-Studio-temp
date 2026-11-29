@@ -544,6 +544,7 @@ function App() {
   const [textureSearch, setTextureSearch] = useState("");
   const [selectedTexturePath, setSelectedTexturePath] = useState<string | null>(null);
   const [selectedHudTexturePath, setSelectedHudTexturePath] = useState<string | null>(null);
+  const [selectedWorkbenchTexturePath, setSelectedWorkbenchTexturePath] = useState<string | null>(null);
   const [isImportingArchive, setIsImportingArchive] = useState(false);
   const [notice, setNotice] = useState("준비 완료");
 
@@ -763,7 +764,7 @@ function App() {
     setHistoryVersion((value) => value + 1);
     setSaved(false);
     setNotice(message);
-    // HUD 작업 공간에서는 편집 확정 직후 변경된 텍스처를 오른쪽 미리보기에 반영합니다.
+    // 바닐라 GUI 작업 공간에서는 편집 확정 직후 변경된 텍스처를 오른쪽 미리보기에 반영합니다.
     if (vanillaWorkbenchActiveRef.current) syncVanillaWorkbenchTextures();
   }
 
@@ -2699,9 +2700,15 @@ function App() {
   const selectedHudTexture = selectedHudTexturePath
     ? importedTextures.find((texture) => texture.path === selectedHudTexturePath)
     : undefined;
+  const selectedWorkbenchTexture = selectedWorkbenchTexturePath
+    ? importedTextures.find((texture) => texture.path === selectedWorkbenchTexturePath)
+    : undefined;
+  const inventoryBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/inventory.png", "/gui/container/inventory.png");
   // 선택 조절점은 stage가 아닌 실제 canvas의 화면 좌표를 기준으로 배치합니다.
   // 캔버스가 stage 안에서 패딩/정렬 등의 이유로 이동해도 조절점이 선택 테두리와 어긋나지 않습니다.
   const isHudWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "HUD" && vanillaWorkbenchActive;
+  const isInventoryWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "인벤토리" && vanillaWorkbenchActive;
+  const isVanillaWorkbench = isHudWorkbench || isInventoryWorkbench;
 
   // 파일 불러오기는 캔버스 도구막대가 아닌 왼쪽 프로젝트 탐색기에서만 제공합니다.
   const explorerImportControls = (
@@ -2721,9 +2728,9 @@ function App() {
     </div>
   );
 
-  async function openVanillaHudTextureEditor(texture: ImportedTexture, initial = false) {
+  async function openVanillaHudTextureEditor(texture: ImportedTexture, initial = false, page: "HUD" | "인벤토리" = "HUD") {
     if (!initial && !vanillaWorkbenchActiveRef.current) return;
-    if (!initial && selectedHudTexturePath === texture.path) return;
+    if (!initial && selectedWorkbenchTexturePath === texture.path) return;
 
     // 기존 스프라이트의 현재 편집 결과를 먼저 원본 텍스처 데이터에 반영합니다.
     if (!initial) syncVanillaWorkbenchTextures();
@@ -2734,7 +2741,7 @@ function App() {
       const image = new Image();
       await new Promise<void>((resolve, reject) => {
         image.onload = () => resolve();
-        image.onerror = () => reject(new Error("HUD 텍스처 이미지를 열지 못했습니다."));
+        image.onerror = () => reject(new Error("GUI 텍스처 이미지를 열지 못했습니다."));
         image.src = texture.dataUrl;
       });
       if (loadSequence !== vanillaHudLoadSequenceRef.current) return;
@@ -2745,7 +2752,7 @@ function App() {
 
       if (!vanillaWorkbenchBackupRef.current) vanillaWorkbenchBackupRef.current = createSnapshot();
 
-      // 개별 HUD 스프라이트는 합성 보드에 확대해 얹지 않고 원본 픽셀 크기 그대로 편집합니다.
+      // GUI 텍스처는 합성 보드에 확대해 얹지 않고 원본 픽셀 크기 그대로 편집합니다.
       // 따라서 캔버스 좌표 1칸이 원본 PNG의 픽셀 1개와 정확히 대응합니다.
       const width = image.naturalWidth;
       const height = image.naturalHeight;
@@ -2811,10 +2818,11 @@ function App() {
 
       vanillaWorkbenchActiveRef.current = true;
       setVanillaWorkbenchActive(true);
-      setSelectedVanillaPage("HUD");
-      setSelected("HUD");
+      setSelectedVanillaPage(page);
+      setSelected(page);
       setSelectedTexturePath(texture.path);
-      setSelectedHudTexturePath(texture.path);
+      setSelectedWorkbenchTexturePath(texture.path);
+      setSelectedHudTexturePath(page === "HUD" ? texture.path : null);
       setShowVanillaLibrary(true);
       setShowGrid(true);
       if (initial) {
@@ -2824,9 +2832,9 @@ function App() {
       renderComposite();
       setNotice(`${texture.displayName} · ${width} × ${height}px 개별 편집 캔버스를 열었습니다. 1칸이 원본 1픽셀입니다.`);
     } catch (error) {
-      console.error("Could not open a HUD texture editor:", error);
+      console.error("Could not open a vanilla GUI texture editor:", error);
       const detail = error instanceof Error ? error.message : String(error);
-      setNotice(`HUD 텍스처 편집 화면을 열지 못했습니다: ${detail}`);
+      setNotice(`GUI 텍스처 편집 화면을 열지 못했습니다: ${detail}`);
     }
   }
 
@@ -2853,6 +2861,18 @@ function App() {
 
     setNotice("HUD 개별 스프라이트 편집 화면을 준비하고 있습니다...");
     await openVanillaHudTextureEditor(initialTexture, true);
+  }
+
+  async function buildVanillaInventoryWorkbench() {
+    if (vanillaWorkbenchActiveRef.current) return;
+    const texture = inventoryBackgroundTexture
+      ?? vanillaLibraryTextures.find((item) => /(?:^|\\/)inventory\\.png$/i.test(item.path.replace(/\\\\/g, "/")));
+    if (!texture) {
+      setNotice("인벤토리 배경 텍스처(inventory.png)를 찾지 못했습니다. Minecraft JAR 또는 리소스팩 ZIP을 확인해 주세요.");
+      return;
+    }
+    setNotice("플레이어 인벤토리 편집 화면을 준비하고 있습니다...");
+    await openVanillaHudTextureEditor(texture, true, "인벤토리");
   }
 
   function syncVanillaWorkbenchTextures() {
@@ -2919,10 +2939,10 @@ function App() {
   }
 
   useEffect(() => {
-    if (mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "HUD" && vanillaLibraryTextures.length > 0 && !vanillaWorkbenchActiveRef.current) {
-      void buildVanillaHudWorkbench();
-    }
-    // The workbench is built only when the HUD screen is opened or its source textures are imported.
+    if (mode !== "vanilla" || !showVanillaLibrary || vanillaLibraryTextures.length === 0 || vanillaWorkbenchActiveRef.current) return;
+    if (selectedVanillaPage === "HUD") void buildVanillaHudWorkbench();
+    if (selectedVanillaPage === "인벤토리") void buildVanillaInventoryWorkbench();
+    // Each page workbench opens only when that GUI page is selected or its source textures are imported.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, showVanillaLibrary, selectedVanillaPage, vanillaLibraryTextures.length]);
 
@@ -2934,10 +2954,10 @@ function App() {
   }, [vanillaWorkbenchActive, historyVersion, layers]);
 
   useEffect(() => {
-    if (!vanillaWorkbenchActive || !isHudWorkbench) return;
+    if (!vanillaWorkbenchActive || !isVanillaWorkbench) return;
     window.requestAnimationFrame(() => fitVanillaHudTextureToView());
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [vanillaWorkbenchActive, isHudWorkbench, canvasWidth, canvasHeight, selectedHudTexturePath]);
+  }, [vanillaWorkbenchActive, isVanillaWorkbench, canvasWidth, canvasHeight, selectedWorkbenchTexturePath]);
 
   const canvasOverlayGeometry = (() => {
     const canvas = canvasRef.current;
@@ -2995,10 +3015,10 @@ function App() {
         </div>
         <div className="project-name"><span className="status-dot" />새 프로젝트 {!saved && <span className="unsaved">*</span>}</div>
         <div className="top-actions">
-          <button onClick={isHudWorkbench ? () => { syncVanillaWorkbenchTextures(); setNotice("HUD 텍스처를 미리보기 데이터에 반영했습니다."); } : downloadPng}>{isHudWorkbench ? "미리보기 갱신" : "PNG 저장"}</button>
+          <button onClick={isVanillaWorkbench ? () => { syncVanillaWorkbenchTextures(); setNotice(`${isHudWorkbench ? "HUD" : "인벤토리"} 텍스처를 미리보기 데이터에 반영했습니다.`); } : downloadPng}>{isVanillaWorkbench ? "미리보기 갱신" : "PNG 저장"}</button>
           <button onClick={undo} disabled={!canUndo}>실행 취소</button>
           <button onClick={redo} disabled={!canRedo}>다시 실행</button>
-          {!isHudWorkbench && <button onClick={() => window.alert("인게임 미리보기는 다음 개발 단계에서 연결할게요.")}>미리보기</button>}
+          {!isVanillaWorkbench && <button onClick={() => window.alert("인게임 미리보기는 다음 개발 단계에서 연결할게요.")}>미리보기</button>}
           <button className="primary-button" onClick={() => window.alert("리소스팩 및 플러그인 내보내기는 다음 개발 단계에서 구현할게요.")}>내보내기</button>
         </div>
       </header>
@@ -3009,8 +3029,8 @@ function App() {
         <div className="mode-description">{mode === "vanilla" ? "Minecraft 기본 인터페이스 텍스처 편집" : "서버 전용 커스텀 인벤토리 GUI 제작"}</div>
       </nav>
 
-      <div className="workspace" style={isHudWorkbench ? { display: "flex", flexDirection: "row", alignItems: "stretch", minWidth: 0, minHeight: 0, overflow: "hidden" } : undefined}>
-        <aside className="left-panel" style={isHudWorkbench ? { flex: "0 0 190px", width: 190, minWidth: 190, maxWidth: 190, minHeight: 0, overflow: "hidden" } : undefined}>
+      <div className="workspace" style={isVanillaWorkbench ? { display: "flex", flexDirection: "row", alignItems: "stretch", minWidth: 0, minHeight: 0, overflow: "hidden" } : undefined}>
+        <aside className="left-panel" style={isVanillaWorkbench ? { flex: "0 0 190px", width: 190, minWidth: 190, maxWidth: 190, minHeight: 0, overflow: "hidden" } : undefined}>
           <div className="panel-heading"><span>프로젝트 탐색기</span><span className="muted">•••</span></div>
           <div className="side-tabs">
             {["탐색기", "에셋", "기록"].map((tab) => (
@@ -3040,7 +3060,7 @@ function App() {
                       type="button"
                       aria-pressed={selectedVanillaPage === page}
                       onClick={() => {
-                        if (vanillaWorkbenchActiveRef.current && page !== "HUD") leaveVanillaWorkbench(false);
+                        if (vanillaWorkbenchActiveRef.current && page !== selectedVanillaPage) leaveVanillaWorkbench(false);
                         setSelectedVanillaPage(page);
                         setSelected(page);
                         setShowVanillaLibrary(true);
@@ -3120,7 +3140,7 @@ function App() {
           <div className="left-footer"><div>프로젝트 상태</div><span className="footer-status">● 로컬 작업 공간</span></div>
         </aside>
 
-        <section className="editor" style={isHudWorkbench ? { flex: "1 1 0", width: 0, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden" } : undefined}>
+        <section className="editor" style={isVanillaWorkbench ? { flex: "1 1 0", width: 0, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column", overflow: "hidden" } : undefined}>
           {showVanillaLibrary && mode === "vanilla" && selectedVanillaPage === "HUD" && !vanillaWorkbenchActive ? (
             <div style={{ display: "grid", placeItems: "center", flex: "1 1 0", minWidth: 0, minHeight: 0, padding: 28, background: "#20232b", color: "#d7dce7", textAlign: "center" }}>
               <div style={{ maxWidth: 460, display: "grid", gap: 10 }}>
@@ -3129,7 +3149,7 @@ function App() {
                 <button type="button" onClick={() => leaveVanillaWorkbench(false)} style={{ justifySelf: "center", padding: "8px 14px", border: "1px solid #66509b", borderRadius: 4, background: "#39304f", color: "#d7caff", fontSize: 11 }}>기존 편집 화면으로 돌아가기</button>
               </div>
             </div>
-          ) : showVanillaLibrary && mode === "vanilla" && selectedVanillaPage !== "HUD" ? (
+          ) : showVanillaLibrary && mode === "vanilla" && selectedVanillaPage !== "HUD" && !vanillaWorkbenchActive ? (
             <div style={{ display: "grid", placeItems: "center", flex: "1 1 0", minWidth: 0, minHeight: 0, padding: 28, background: "#20232b", color: "#d7dce7", textAlign: "center" }}>
               <div style={{ maxWidth: 500, display: "grid", gap: 10 }}>
                 <strong style={{ fontSize: 15 }}>{selectedVanillaPage} 통합 편집 작업 공간</strong>
@@ -3139,13 +3159,13 @@ function App() {
             </div>
           ) : (
           <>
-          <div className="document-tab"><span className="document-icon">▧</span>{isHudWorkbench ? `${selectedHudTexture?.displayName ?? "HUD 스프라이트"} 편집` : selected}<span className="tab-close">×</span></div>
+          <div className="document-tab"><span className="document-icon">▧</span>{isVanillaWorkbench ? `${selectedWorkbenchTexture?.displayName ?? (isHudWorkbench ? "HUD 스프라이트" : "인벤토리 텍스처")} 편집` : selected}<span className="tab-close">×</span></div>
           <div className="canvas-toolbar" style={{ overflowX: "auto", justifyContent: "flex-start" }}>
             <div className="tool-group">
               {toolItems.map(([id, label, shortcut]) => <button key={id} title={id === "select" ? "바깥 드래그: 선택 · 안쪽 드래그: 이동 · 테두리 조절점 드래그: 크기 변경 (V)" : `${label} (${shortcut})`} className={tool === id ? "tool active-tool" : "tool"} onClick={() => setTool(id)}>{label}</button>)}
             </div>
             <div className="canvas-options">
-              {mode === "vanilla" && selectedTexturePath && !isHudWorkbench && <button type="button" className="import-button" onClick={returnToVanillaPreview} title="수정한 텍스처를 GUI 화면 미리보기에 반영">← GUI 미리보기</button>}
+              {mode === "vanilla" && selectedTexturePath && !isVanillaWorkbench && <button type="button" className="import-button" onClick={returnToVanillaPreview} title="수정한 텍스처를 GUI 화면 미리보기에 반영">← GUI 미리보기</button>}
               <label className="grid-toggle"><input type="checkbox" checked={showGrid} onChange={(event) => setShowGrid(event.target.checked)} />격자</label>
               <button title="축소" onClick={() => applyZoom(zoomRef.current - getZoomStep(zoomRef.current))}>−</button>
               <span>{zoom.toLocaleString()}%</span>
@@ -3157,7 +3177,7 @@ function App() {
           </div>
 
           <div className="canvas-area" style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, display: "flex", flexDirection: "column" }}>
-            <div className="canvas-caption" style={{ flex: "0 0 auto" }}><span>{isHudWorkbench ? `${selectedHudTexture?.displayName ?? "HUD 스프라이트"} 개별 편집` : selected}</span><span>{canvasWidth} × {canvasHeight}px · {isHudWorkbench ? "1칸 = 원본 PNG 1픽셀 · 투명 배경" : "원본 픽셀 크기 유지"}</span></div>
+            <div className="canvas-caption" style={{ flex: "0 0 auto" }}><span>{isVanillaWorkbench ? `${selectedWorkbenchTexture?.displayName ?? "GUI 텍스처"} 개별 편집` : selected}</span><span>{canvasWidth} × {canvasHeight}px · {isVanillaWorkbench ? "1칸 = 원본 PNG 1픽셀 · 투명 배경" : "원본 픽셀 크기 유지"}</span></div>
             <div ref={canvasScrollRef} className="canvas-scroll" title="마우스 휠: 포인터 위치를 기준으로 확대·축소" style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, overflow: "auto" }} onWheel={handleCanvasWheel} onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
               event.preventDefault();
               const droppedFiles = Array.from(event.dataTransfer.files) as File[];
@@ -3252,7 +3272,7 @@ function App() {
           )}
         </section>
 
-        <aside className="right-panel" style={isHudWorkbench ? { display: "flex", flexDirection: "column", alignSelf: "stretch", width: "clamp(420px, 42vw, 760px)", flex: "0 0 clamp(420px, 42vw, 760px)", minWidth: 420, maxWidth: 760, minHeight: 0, overflow: "hidden", position: "relative", zIndex: 2, background: "#1c2028", borderLeft: "1px solid #343843" } : undefined}>
+        <aside className="right-panel" style={isVanillaWorkbench ? { display: "flex", flexDirection: "column", alignSelf: "stretch", width: "clamp(420px, 42vw, 760px)", flex: "0 0 clamp(420px, 42vw, 760px)", minWidth: 420, maxWidth: 760, minHeight: 0, overflow: "hidden", position: "relative", zIndex: 2, background: "#1c2028", borderLeft: "1px solid #343843" } : undefined}>
           {isHudWorkbench && (
             <div style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, boxSizing: "border-box", padding: 14, display: "flex", flexDirection: "column", gap: 10, overflow: "hidden", background: "#20242d" }}>
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flex: "0 0 auto" }}>
@@ -3313,8 +3333,51 @@ function App() {
                 <span>연결된 텍스처 {vanillaWorkbenchRegions.length}개</span>
               </div>
             </div>
-          )}
-          {!isHudWorkbench && <div className="inspector">
+          ) : isInventoryWorkbench ? (
+            <div style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, boxSizing: "border-box", padding: 14, display: "flex", flexDirection: "column", gap: 10, overflow: "hidden", background: "#20242d" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flex: "0 0 auto" }}>
+                <div style={{ display: "grid", gap: 3 }}>
+                  <strong style={{ color: "#e0e4ed", fontSize: 14 }}>플레이어 인벤토리 미리보기</strong>
+                  <span style={{ color: "#8992a3", fontSize: 10 }}>인벤토리 배경을 클릭하면 원본 픽셀 편집 화면이 열립니다</span>
+                </div>
+                <span style={{ flex: "0 0 auto", padding: "5px 8px", border: "1px solid #454d5c", borderRadius: 4, color: "#b8c1d0", fontSize: 10 }}>실시간</span>
+              </div>
+              <div style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", padding: 10, background: "#191d25", border: "1px solid #3b414e", borderRadius: 6 }}>
+                {inventoryBackgroundTexture ? (
+                  <img
+                    src={inventoryBackgroundTexture.dataUrl}
+                    alt="Minecraft 플레이어 인벤토리 배경 텍스처"
+                    title="클릭하여 인벤토리 배경 텍스처 편집"
+                    onClick={() => void openVanillaHudTextureEditor(inventoryBackgroundTexture, false, "인벤토리")}
+                    style={{
+                      display: "block",
+                      width: "auto",
+                      height: "auto",
+                      maxWidth: "min(100%, 560px)",
+                      maxHeight: "100%",
+                      objectFit: "contain",
+                      imageRendering: "pixelated",
+                      cursor: "pointer",
+                      outline: selectedWorkbenchTexturePath === inventoryBackgroundTexture.path ? "2px solid #b69aff" : "none",
+                      boxShadow: "0 8px 24px rgba(0,0,0,.35)",
+                    }}
+                  />
+                ) : (
+                  <div style={{ color: "#a8b0be", fontSize: 11, textAlign: "center" }}>inventory.png 텍스처를 찾을 수 없습니다.</div>
+                )}
+              </div>
+              <div style={{ flex: "0 0 auto", padding: "10px", border: "1px solid #3b414e", borderRadius: 6, background: "#191d25", display: "grid", gap: 6 }}>
+                <strong style={{ color: "#dce2ec", fontSize: 11 }}>인벤토리 배경 텍스처</strong>
+                <span style={{ color: "#9da7b7", fontSize: 10 }}>{inventoryBackgroundTexture ? `${inventoryBackgroundTexture.width} × ${inventoryBackgroundTexture.height}px · 원본 이미지` : "연결된 인벤토리 텍스처 없음"}</span>
+                <span style={{ color: "#8992a3", fontSize: 10, lineHeight: 1.5 }}>편집 캔버스에서 수정한 픽셀은 이 미리보기에 자동 반영됩니다. 텍스처에 포함되지 않는 슬롯이나 플레이어 모델 렌더링은 다음 인벤토리 구성 단계에서 연결합니다.</span>
+              </div>
+              <div style={{ flex: "0 0 auto", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, paddingTop: 8, borderTop: "1px solid #343843", color: "#8992a3", fontSize: 10 }}>
+                <span>원본 PNG의 픽셀 크기와 투명 영역을 그대로 유지합니다.</span>
+                <span>연결된 텍스처 1개</span>
+              </div>
+            </div>
+          ) : null}
+          {!isVanillaWorkbench && <div className="inspector">
             <div className="panel-heading">속성 검사기</div>
             <div className="inspector-tabs"><span className="inspector-tab active-inspector">속성</span><span className="inspector-tab">슬롯</span><span className="inspector-tab">액션</span></div>
             <div className="property-group">
