@@ -3153,7 +3153,7 @@ function App() {
             <div style={{ display: "grid", placeItems: "center", flex: "1 1 0", minWidth: 0, minHeight: 0, padding: 28, background: "#20232b", color: "#d7dce7", textAlign: "center" }}>
               <div style={{ maxWidth: 500, display: "grid", gap: 10 }}>
                 <strong style={{ fontSize: 15 }}>{selectedVanillaPage} 통합 편집 작업 공간</strong>
-                <span style={{ color: "#a8b0be", fontSize: 12, lineHeight: 1.7 }}>이 화면도 HUD처럼 여러 텍스처를 종류별로 한 캔버스에 배치하고, 오른쪽 미리보기에서 전체 구성을 확인하는 방식으로 연결할 예정입니다. 현재는 HUD 작업 공간부터 구현하고 있습니다.</span>
+                <span style={{ color: "#a8b0be", fontSize: 12, lineHeight: 1.7 }}>{selectedVanillaPage === "인벤토리" ? "현재 연결된 Minecraft 리소스에서 인벤토리 배경 텍스처(inventory.png)를 찾지 못했습니다. 올바른 버전의 JAR 또는 리소스팩 ZIP을 등록해 주세요." : "이 GUI 화면의 통합 편집 작업 공간은 다음 개발 단계에서 연결할 예정입니다."}</span>
                 <button type="button" onClick={() => { setSelectedVanillaPage("HUD"); setSelected("HUD"); }} style={{ justifySelf: "center", padding: "8px 14px", border: "1px solid #66509b", borderRadius: 4, background: "#39304f", color: "#d7caff", fontSize: 11 }}>HUD 작업 공간으로 이동</button>
               </div>
             </div>
