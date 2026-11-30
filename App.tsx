@@ -3,6 +3,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useLayoutEffect,
   type PointerEvent as ReactPointerEvent,
   type WheelEvent as ReactWheelEvent,
   type ChangeEvent,
@@ -1134,9 +1135,12 @@ function App() {
     }
   }, []);
 
-  useEffect(() => {
-    renderComposite();
-  }, [layers, canvasWidth, canvasHeight, selectionRect]);
+  // 캔버스 화면이 전환되어 DOM 요소가 새로 연결된 직후에도 실제 합성 결과를 그립니다.
+  // 이전 화면의 캔버스를 대상으로 예약된 RAF가 먼저 실행되어 새 캔버스가 비는 문제를 막습니다.
+  useLayoutEffect(() => {
+    if (!canvasRef.current) return;
+    renderCompositeNow();
+  }, [layers, canvasWidth, canvasHeight, selectionRect, showVanillaLibrary, vanillaWorkbenchActive]);
 
   useEffect(() => {
     setCanvasSizeDraftWidth(canvasWidth);
@@ -2988,24 +2992,47 @@ function App() {
           const name = pathParts[pathParts.length - 1] || entry.name;
           let width = 0;
           let height = 0;
+          let previewDataUrl = "";
           if (typeof createImageBitmap === "function") {
             const bitmap = await createImageBitmap(blob);
-            width = bitmap.width;
-            height = bitmap.height;
-            bitmap.close();
+            try {
+              width = bitmap.width;
+              height = bitmap.height;
+              if (width > 0 && height > 0 && width <= MAX_CANVAS_SIDE && height <= MAX_CANVAS_SIDE) {
+                // 브라우저에서 실제 디코딩된 픽셀을 새 PNG로 인코딩해 썸네일/편집기가 공유합니다.
+                const previewCanvas = document.createElement("canvas");
+                previewCanvas.width = width;
+                previewCanvas.height = height;
+                const previewContext = previewCanvas.getContext("2d");
+                if (!previewContext) throw new Error("PNG 미리보기 캔버스를 만들지 못했습니다.");
+                previewContext.imageSmoothingEnabled = false;
+                previewContext.clearRect(0, 0, width, height);
+                previewContext.drawImage(bitmap, 0, 0);
+                previewDataUrl = previewCanvas.toDataURL("image/png");
+              }
+            } finally {
+              bitmap.close();
+            }
           } else {
             const fallbackImage = await readPngAsImage(new File([blob], name, { type: "image/png" }));
             width = fallbackImage.naturalWidth;
             height = fallbackImage.naturalHeight;
+            if (width > 0 && height > 0 && width <= MAX_CANVAS_SIDE && height <= MAX_CANVAS_SIDE) {
+              const previewCanvas = document.createElement("canvas");
+              previewCanvas.width = width;
+              previewCanvas.height = height;
+              const previewContext = previewCanvas.getContext("2d");
+              if (!previewContext) throw new Error("PNG 미리보기 캔버스를 만들지 못했습니다.");
+              previewContext.imageSmoothingEnabled = false;
+              previewContext.drawImage(fallbackImage, 0, 0);
+              previewDataUrl = previewCanvas.toDataURL("image/png");
+            }
           }
-          if (!width || !height || width > MAX_CANVAS_SIDE || height > MAX_CANVAS_SIDE) { skipped += 1; continue; }
+          if (!width || !height || width > MAX_CANVAS_SIDE || height > MAX_CANVAS_SIDE || !previewDataUrl.startsWith("data:image/png;base64,")) { skipped += 1; continue; }
           const category = classifyUiTexture(entry.name);
           const categoryIndex = (categoryCounters.get(category) ?? 0) + 1;
           categoryCounters.set(category, categoryIndex);
           const displayName = getTextureDisplayName(entry.name, category, categoryIndex);
-          // 미리보기와 편집기는 수명이 제한된 blob: 주소가 아니라
-          // 압축에서 추출한 PNG 자체의 안정적인 data URL을 공유합니다.
-          const previewDataUrl = await readBlobAsDataUrl(blob);
           imported.push({
             id: entry.name,
             name,
