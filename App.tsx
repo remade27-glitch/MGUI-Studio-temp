@@ -1,17 +1,18 @@
 import {
   useEffect,
+  useMemo,
   useRef,
   useState,
   type PointerEvent as ReactPointerEvent,
   type WheelEvent as ReactWheelEvent,
   type ChangeEvent,
-  type DragEvent as ReactDragEvent,
-  type MouseEvent as ReactMouseEvent,
 } from "react";
 import "./App.css";
 
 type Mode = "vanilla" | "custom";
 type ShapeTool = "line" | "rectangle" | "ellipse";
+type BrushShape = "square" | "circle";
+type ShapeFillMode = "outline" | "filled";
 type Tool = "select" | "move" | "pencil" | "eraser" | "fill" | "eyedropper" | ShapeTool;
 type Point = { x: number; y: number };
 type HoverCanvasGeometry = { left: number; top: number; scaleX: number; scaleY: number };
@@ -54,15 +55,6 @@ type InventoryPreviewSlot = {
   title: string;
   armor?: "helmet" | "chestplate" | "leggings" | "boots";
 };
-type InventoryPlacedItem = {
-  texturePath: string;
-  displayName: string;
-  dataUrl: string;
-};
-type InventoryDragPayload = {
-  texturePath: string;
-  sourceSlotId: string | null;
-};
 type VanillaWorkbenchRegion = {
   texturePath: string;
   x: number;
@@ -85,6 +77,7 @@ type ZipEntry = {
 
 const MAX_ARCHIVE_FILE_SIZE = 512 * 1024 * 1024;
 const MAX_ARCHIVE_TEXTURES = 4000;
+const INITIAL_TEXTURE_LIST_LIMIT = 120;
 const MAX_ARCHIVE_TEXTURE_BYTES = 96 * 1024 * 1024;
 const MAX_ARCHIVE_ENTRY_BYTES = 12 * 1024 * 1024;
 const INITIAL_WIDTH = 800;
@@ -567,18 +560,6 @@ function findTextureBySuffix(textures: ImportedTexture[], ...suffixes: string[])
   });
 }
 
-function blobToDataUrl(blob: Blob): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("이미지 미리보기를 생성하지 못했습니다."));
-    reader.onload = () => {
-      if (typeof reader.result === "string") resolve(reader.result);
-      else reject(new Error("이미지 미리보기 데이터가 올바르지 않습니다."));
-    };
-    reader.readAsDataURL(blob);
-  });
-}
-
 function parseStoredPalette(value: string | null): string[] | null {
   if (!value) return null;
   try {
@@ -635,6 +616,9 @@ function App() {
   const canvasScrollRef = useRef<HTMLDivElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
   const layerCanvasesRef = useRef<Map<number, HTMLCanvasElement>>(new Map());
+  const compositeFrameRef = useRef<number | null>(null);
+  const importedObjectUrlsRef = useRef<string[]>([]);
+  const circleBrushMasksRef = useRef<Map<number, Point[]>>(new Map());
   const isDrawingRef = useRef(false);
   const isSelectingRef = useRef(false);
   const isMovingRef = useRef(false);
@@ -674,6 +658,9 @@ function App() {
   const [colorHexDraft, setColorHexDraft] = useState("#252830");
   const [brushSize, setBrushSize] = useState(1);
   const [brushOpacity, setBrushOpacity] = useState(100);
+  const [brushShape, setBrushShape] = useState<BrushShape>("square");
+  const [shapeFillMode, setShapeFillMode] = useState<ShapeFillMode>("outline");
+  const [fillTolerance, setFillTolerance] = useState(0);
   const [pixelPerfectEnabled, setPixelPerfectEnabled] = useState(false);
   const [paletteColors, setPaletteColors] = useState<string[]>(DEFAULT_PALETTE);
   const [selectedPaletteColor, setSelectedPaletteColor] = useState<string | null>(null);
@@ -703,6 +690,7 @@ function App() {
   const [importedArchiveSourcePath, setImportedArchiveSourcePath] = useState("");
   const [textureCategoryFilter, setTextureCategoryFilter] = useState("전체");
   const [textureSearch, setTextureSearch] = useState("");
+  const [textureListLimit, setTextureListLimit] = useState(INITIAL_TEXTURE_LIST_LIMIT);
   const [selectedTexturePath, setSelectedTexturePath] = useState<string | null>(null);
   const [selectedHudTexturePath, setSelectedHudTexturePath] = useState<string | null>(null);
   const [selectedWorkbenchTexturePath, setSelectedWorkbenchTexturePath] = useState<string | null>(null);
@@ -753,14 +741,6 @@ function App() {
   const [selectedFurnaceType, setSelectedFurnaceType] = useState<"furnace" | "blast_furnace" | "smoker">("furnace");
   const [selectedChestSize, setSelectedChestSize] = useState<"single" | "double">("single");
   const [chestPreviewBackgroundDataUrl, setChestPreviewBackgroundDataUrl] = useState<string | null>(null);
-  const [inventoryPlacedItems, setInventoryPlacedItems] = useState<Record<string, InventoryPlacedItem>>({});
-  const [inventoryItemSearch, setInventoryItemSearch] = useState("");
-  const [showInventoryItemPicker, setShowInventoryItemPicker] = useState(false);
-  const [showInventoryDrawingSettings, setShowInventoryDrawingSettings] = useState(false);
-  const [selectedInventoryItemPath, setSelectedInventoryItemPath] = useState<string | null>(null);
-  const [selectedInventoryMoveSlotId, setSelectedInventoryMoveSlotId] = useState<string | null>(null);
-  const inventoryDragPayloadRef = useRef<InventoryDragPayload | null>(null);
-  const lastInventoryDropAtRef = useRef(0);
   const [selectedInventorySlotTitle, setSelectedInventorySlotTitle] = useState("");
   const [isImportingArchive, setIsImportingArchive] = useState(false);
   const [notice, setNotice] = useState("준비 완료");
@@ -787,6 +767,33 @@ function App() {
     return layerCanvas;
   }
 
+  function stampBrush(context: CanvasRenderingContext2D, left: number, top: number, size: number, erase = false) {
+    if (brushShape === "square") {
+      if (erase) context.clearRect(left, top, size, size);
+      else context.fillRect(left, top, size, size);
+      return;
+    }
+    let mask = circleBrushMasksRef.current.get(size);
+    if (!mask) {
+      mask = [];
+      const center = (size - 1) / 2;
+      const radius = size % 2 === 0 ? size / 2 : Math.max(0.5, center + 0.2);
+      const radiusSquared = radius * radius;
+      for (let y = 0; y < size; y += 1) {
+        for (let x = 0; x < size; x += 1) {
+          const dx = x - center;
+          const dy = y - center;
+          if (dx * dx + dy * dy <= radiusSquared) mask.push({ x, y });
+        }
+      }
+      circleBrushMasksRef.current.set(size, mask);
+    }
+    for (const pixel of mask) {
+      if (erase) context.clearRect(left + pixel.x, top + pixel.y, 1, 1);
+      else context.fillRect(left + pixel.x, top + pixel.y, 1, 1);
+    }
+  }
+
   function drawShape(context: CanvasRenderingContext2D, preview: ShapePreview, preserveAlpha = false) {
     const { start, end, tool: shapeTool } = preview;
     context.save();
@@ -804,7 +811,7 @@ function App() {
       const scaledBrushSize = Math.max(1, brushSize * scale);
       // 확대 배치된 HUD 영역에서는 브러시 중심을 확대 배율이 아닌 원본 픽셀 단위로 계산합니다.
       const offset = region ? Math.floor(brushSize / 2) * scale : Math.floor(scaledBrushSize / 2);
-      context.fillRect(snappedX - offset, snappedY - offset, scaledBrushSize, scaledBrushSize);
+      stampBrush(context, snappedX - offset, snappedY - offset, scaledBrushSize);
     };
     const drawPixelLine = (from: Point, to: Point) => {
       let x = from.x;
@@ -830,11 +837,15 @@ function App() {
       const right = Math.max(start.x, end.x);
       const top = Math.min(start.y, end.y);
       const bottom = Math.max(start.y, end.y);
-      drawPixelLine({ x: left, y: top }, { x: right, y: top });
-      if (bottom !== top) drawPixelLine({ x: left, y: bottom }, { x: right, y: bottom });
-      if (right !== left) {
-        drawPixelLine({ x: left, y: top }, { x: left, y: bottom });
-        drawPixelLine({ x: right, y: top }, { x: right, y: bottom });
+      if (shapeFillMode === "filled") {
+        for (let y = top; y <= bottom; y += 1) drawPixelLine({ x: left, y }, { x: right, y });
+      } else {
+        drawPixelLine({ x: left, y: top }, { x: right, y: top });
+        if (bottom !== top) drawPixelLine({ x: left, y: bottom }, { x: right, y: bottom });
+        if (right !== left) {
+          drawPixelLine({ x: left, y: top }, { x: left, y: bottom });
+          drawPixelLine({ x: right, y: top }, { x: right, y: bottom });
+        }
       }
     } else {
       const left = Math.min(start.x, end.x);
@@ -845,7 +856,13 @@ function App() {
       const radiusY = (bottom - top) / 2;
       const centerX = (left + right) / 2;
       const centerY = (top + bottom) / 2;
-      if (radiusX === 0) {
+      if (shapeFillMode === "filled" && radiusX > 0 && radiusY > 0) {
+        for (let x = left; x <= right; x += 1) {
+          const normalizedX = (x - centerX) / radiusX;
+          const verticalRadius = radiusY * Math.sqrt(Math.max(0, 1 - normalizedX * normalizedX));
+          drawPixelLine({ x, y: Math.ceil(centerY - verticalRadius) }, { x, y: Math.floor(centerY + verticalRadius) });
+        }
+      } else if (radiusX === 0) {
         drawPixelLine({ x: left, y: top }, { x: left, y: bottom });
       } else if (radiusY === 0) {
         drawPixelLine({ x: left, y: top }, { x: right, y: top });
@@ -873,6 +890,14 @@ function App() {
   }
 
   function renderComposite() {
+    if (compositeFrameRef.current !== null) return;
+    compositeFrameRef.current = window.requestAnimationFrame(() => {
+      compositeFrameRef.current = null;
+      renderCompositeNow();
+    });
+  }
+
+  function renderCompositeNow() {
     const display = canvasRef.current;
     if (!display) return;
     const { width, height } = sizeRef.current;
@@ -996,6 +1021,12 @@ function App() {
     historyIndexRef.current = 0;
     setHistoryVersion((value) => value + 1);
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  useEffect(() => () => {
+    if (compositeFrameRef.current !== null) window.cancelAnimationFrame(compositeFrameRef.current);
+    importedObjectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+    importedObjectUrlsRef.current = [];
   }, []);
 
   useEffect(() => {
@@ -1265,14 +1296,21 @@ function App() {
     const { width, height } = sizeRef.current;
     const scaleX = canvasBounds.width / width;
     const scaleY = canvasBounds.height / height;
-    setHoverPoint(point);
+    setHoverPoint((current) => current?.x === point.x && current?.y === point.y ? current : point);
     setHoverSelectionHandle(tool === "select" ? getSelectionResizeHandle(event, selectionRef.current) : null);
-    setHoverCanvasGeometry({
+    const nextGeometry = {
       left: canvasBounds.left - (stageBounds?.left ?? canvasBounds.left),
       top: canvasBounds.top - (stageBounds?.top ?? canvasBounds.top),
       scaleX,
       scaleY,
-    });
+    };
+    setHoverCanvasGeometry((current) => current &&
+      current.left === nextGeometry.left &&
+      current.top === nextGeometry.top &&
+      current.scaleX === nextGeometry.scaleX &&
+      current.scaleY === nextGeometry.scaleY
+        ? current
+        : nextGeometry);
   }
 
   function beginPixelPerfectStroke(layerId: number) {
@@ -1395,14 +1433,14 @@ function App() {
       // 지우개는 현재 선택된 편집 레이어의 픽셀만 투명하게 지웁니다.
       // 슬롯 기본 모양이 있는 잠긴 배경 레이어는 포인터 입력 단계에서 보호됩니다.
       if (meta.locked) return;
-      context.clearRect(paintX - offset, paintY - offset, scaledBrushSize, scaledBrushSize);
+      stampBrush(context, paintX - offset, paintY - offset, scaledBrushSize, true);
     } else {
       if (meta.locked) return;
       context.save();
       context.globalAlpha = brushOpacity / 100;
       if (meta.alphaLocked) context.globalCompositeOperation = "source-atop";
       context.fillStyle = color;
-      context.fillRect(paintX - offset, paintY - offset, scaledBrushSize, scaledBrushSize);
+      stampBrush(context, paintX - offset, paintY - offset, scaledBrushSize);
       context.restore();
     }
   }
@@ -1451,6 +1489,12 @@ function App() {
     const data = image.data;
     const startIndex = (start.y * width + start.x) * 4;
     const target = [data[startIndex], data[startIndex + 1], data[startIndex + 2], data[startIndex + 3]];
+    const matchesTargetColor = (offset: number) => (
+      Math.abs(data[offset] - target[0]) <= fillTolerance &&
+      Math.abs(data[offset + 1] - target[1]) <= fillTolerance &&
+      Math.abs(data[offset + 2] - target[2]) <= fillTolerance &&
+      Math.abs(data[offset + 3] - target[3]) <= fillTolerance
+    );
     if (meta.alphaLocked && target[3] === 0) {
       setNotice("투명 픽셀 잠금이 켜져 있어 투명한 영역에는 색을 채울 수 없습니다.");
       return;
@@ -1465,7 +1509,7 @@ function App() {
       if (visited[pixel]) continue;
       visited[pixel] = 1;
       const offset = pixel * 4;
-      if (data[offset] !== target[0] || data[offset + 1] !== target[1] || data[offset + 2] !== target[2] || data[offset + 3] !== target[3]) continue;
+      if (!matchesTargetColor(offset)) continue;
       const destinationAlpha = data[offset + 3] / 255;
       if (meta.alphaLocked) {
         // 투명 픽셀은 시작 지점 검사와 RGBA 경계 검사로 제외되고, 기존 알파값은 그대로 보존합니다.
@@ -2737,6 +2781,7 @@ function App() {
 
     setIsImportingArchive(true);
     setNotice(`${file.name} 내부의 GUI 텍스처를 검색하고 있습니다...`);
+    const nextObjectUrls: string[] = [];
     try {
       const buffer = await file.arrayBuffer();
       const entries = readZipDirectory(buffer);
@@ -2744,12 +2789,10 @@ function App() {
       const hasResourcePackMetadata = normalizedNames.some((path) => /(?:^|\/)pack\.mcmeta$/i.test(path));
       const hasAssetsFolder = normalizedNames.some((path) => /(?:^|\/)assets\//i.test(path));
       if (isZip && !hasResourcePackMetadata && !hasAssetsFolder) throw new Error("리소스팩 ZIP 구조가 아닙니다. pack.mcmeta 또는 assets 폴더가 있는 ZIP을 선택해 주세요.");
-      const candidates = entries.filter((entry) => (
-        isUiTexturePath(entry.name, isJar) || isInventoryItemTexturePath(entry.name, isJar)
-      ));
+      const candidates = entries.filter((entry) => isUiTexturePath(entry.name, isJar));
       if (candidates.length === 0) throw new Error(isJar
-        ? "JAR 안에서 Minecraft GUI 또는 아이템 텍스처를 찾지 못했습니다. 실제 버전 client JAR 파일인지 확인해 주세요."
-        : "ZIP 안에서 GUI 또는 아이템 텍스처를 찾지 못했습니다. assets/<namespace>/textures/gui 또는 textures/item 폴더가 있는 리소스팩인지 확인해 주세요.");
+        ? "JAR 안에서 Minecraft GUI 텍스처를 찾지 못했습니다. 실제 버전 client JAR 파일인지 확인해 주세요."
+        : "ZIP 안에서 GUI 텍스처를 찾지 못했습니다. assets/<namespace>/textures/gui 또는 textures/item 폴더가 있는 리소스팩인지 확인해 주세요.");
 
       const imported: ImportedTexture[] = [];
       const categoryCounters = new Map<string, number>();
@@ -2783,6 +2826,8 @@ function App() {
           const categoryIndex = (categoryCounters.get(category) ?? 0) + 1;
           categoryCounters.set(category, categoryIndex);
           const displayName = getTextureDisplayName(entry.name, category, categoryIndex);
+          const imageUrl = URL.createObjectURL(blob);
+          nextObjectUrls.push(imageUrl);
           imported.push({
             id: entry.name,
             name,
@@ -2792,7 +2837,7 @@ function App() {
             searchText: createTextureSearchText(entry.name, name, category, displayName),
             width,
             height,
-            dataUrl: await blobToDataUrl(blob),
+            dataUrl: imageUrl,
           });
           totalBytes += entry.uncompressedSize;
         } catch (entryError) {
@@ -2805,8 +2850,10 @@ function App() {
         }
       }
       if (imported.length === 0) throw new Error("편집 가능한 PNG GUI 텍스처를 찾지 못했습니다. 지원 형식은 일반 PNG 이미지입니다.");
+      importedObjectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
+      importedObjectUrlsRef.current = nextObjectUrls;
       setImportedTextures(imported);
-      // 새 JAR/리소스팩을 불러오면 이전 원본에 연결된 인벤토리 오버레이/슬롯 편집 결과를 초기화합니다.
+      // 새 JAR/리소스팩을 불러오면 이전 원본에 연결된 바닐라 GUI 편집 결과를 초기화합니다.
       setInventoryBackgroundArtwork(null);
       setChestBackgroundArtwork({});
       setCraftingBackgroundArtwork(null);
@@ -2815,18 +2862,19 @@ function App() {
       setSmithingBackgroundArtwork(null);
       setBrewingBackgroundArtwork(null);
       setInventorySlotArtwork({});
-      setInventoryPlacedItems({});
       setImportedArchiveName(file.name);
       setImportedArchiveKind(isJar ? "JAR" : "ZIP");
       setImportedArchiveSourcePath(sourcePath || file.name);
       setTextureCategoryFilter("전체");
       setTextureSearch("");
+      setTextureListLimit(INITIAL_TEXTURE_LIST_LIMIT);
       setSelectedTexturePath(null);
       setActiveTab(mode === "vanilla" ? "탐색기" : "에셋");
       const limitNotice = candidates.length > MAX_ARCHIVE_TEXTURES ? ` (안전 제한으로 앞의 ${MAX_ARCHIVE_TEXTURES}개 항목만 검사)` : "";
       const skippedNotice = skipped > 0 ? ` · ${skipped}개 항목 제외` : "";
-      setNotice(`${file.name}에서 GUI·아이템 텍스처 ${imported.length}개를 불러왔습니다.${skippedNotice}${limitNotice}`);
+      setNotice(`${file.name}에서 GUI 텍스처 ${imported.length}개를 불러왔습니다.${skippedNotice}${limitNotice}`);
     } catch (error) {
+      nextObjectUrls.forEach((url) => URL.revokeObjectURL(url));
       console.error("Minecraft archive import failed:", error);
       const detail = error instanceof Error ? error.message : String(error);
       setNotice(`압축 파일을 불러오지 못했습니다: ${detail}`);
@@ -2923,25 +2971,24 @@ function App() {
     if (next === "vanilla") setSelectedVanillaPage("인벤토리");
   }
 
-  const importedCategories = Array.from(new Set(importedTextures.map((texture) => texture.category))).sort((a, b) => a.localeCompare(b, "ko"));
+  const importedCategories = useMemo(
+    () => Array.from(new Set(importedTextures.map((texture) => texture.category))).sort((a, b) => a.localeCompare(b, "ko")),
+    [importedTextures],
+  );
   const normalizedTextureSearch = textureSearch.trim().toLocaleLowerCase();
-  const visibleImportedTextures = importedTextures.filter((texture) => {
+  const visibleImportedTextures = useMemo(() => importedTextures.filter((texture) => {
     const categoryMatches = textureCategoryFilter === "전체" || texture.category === textureCategoryFilter;
     const searchMatches = !normalizedTextureSearch || texture.searchText.includes(normalizedTextureSearch);
     return categoryMatches && searchMatches;
-  });
+  }), [importedTextures, textureCategoryFilter, normalizedTextureSearch]);
+  const displayedImportedTextures = visibleImportedTextures.slice(0, textureListLimit);
 
   // 바닐라 라이브러리에는 minecraft 네임스페이스의 텍스처만 표시합니다.
   // 리소스팩 ZIP에 포함된 다른 네임스페이스 텍스처는 기존 에셋 탭에서 계속 확인할 수 있습니다.
-  const vanillaLibraryTextures = importedTextures.filter((texture) => isUiTexturePath(texture.path, true));
-  const inventoryItemTextures = importedTextures
-    .filter((texture) => isInventoryItemTexturePath(texture.path, false))
-    .sort((a, b) => a.displayName.localeCompare(b.displayName, "ko"));
-  const normalizedInventoryItemSearch = inventoryItemSearch.trim().toLocaleLowerCase();
-  const visibleInventoryItemTextures = inventoryItemTextures.filter((texture) => (
-    !normalizedInventoryItemSearch || texture.searchText.includes(normalizedInventoryItemSearch) ||
-    texture.path.toLocaleLowerCase().includes(normalizedInventoryItemSearch)
-  ));
+  const vanillaLibraryTextures = useMemo(
+    () => importedTextures.filter((texture) => isUiTexturePath(texture.path, true)),
+    [importedTextures],
+  );
   const inventoryBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/inventory.png", "/gui/container/inventory.png");
   const craftingTableTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/crafting_table.png", "/gui/container/crafting_table.png", "/crafting_table.png");
   const crafterBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/crafter.png", "/gui/container/crafter.png", "/crafter.png");
@@ -3956,14 +4003,6 @@ function App() {
     ...Array.from({ length: 27 }, (_, index) => ({ id: `crafter-player-inventory-${index}`, x: 8 + (index % 9) * 18, y: 84 + Math.floor(index / 9) * 18, title: `플레이어 인벤토리 슬롯 ${index + 1}` })),
     ...Array.from({ length: 9 }, (_, index) => ({ id: `crafter-player-hotbar-${index}`, x: 8 + index * 18, y: 142, title: `플레이어 핫바 슬롯 ${index + 1}` })),
   ];
-  const placedChestItems = Object.entries(inventoryPlacedItems)
-    .filter(([slotId]) => slotId.startsWith("chest-"))
-    .map(([slotId, item]) => ({
-      slotId,
-      item,
-      slot: chestPreviewSlots.find((candidate) => candidate.id === slotId),
-    }))
-    .filter((entry) => Boolean(entry.slot));
   const creativeInventoryTextures = vanillaLibraryTextures.filter((texture) => matchesVanillaPage(texture, "크리에이티브 인벤토리"));
   const creativeInventorySearchText = creativeInventoryAssetSearch.trim().toLocaleLowerCase();
   const filteredCreativeInventoryTextures = creativeInventoryTextures.filter((texture) =>
@@ -4756,152 +4795,8 @@ function App() {
     return canvas.toDataURL("image/png");
   }
 
-  function startInventoryItemDrag(event: ReactDragEvent<HTMLElement>, texturePath: string, sourceSlotId?: string) {
-    const payload: InventoryDragPayload = { texturePath, sourceSlotId: sourceSlotId ?? null };
-    inventoryDragPayloadRef.current = payload;
-    event.dataTransfer.effectAllowed = sourceSlotId ? "move" : "copy";
-    try {
-      event.dataTransfer.setData("application/x-mgui-inventory-item", JSON.stringify(payload));
-      event.dataTransfer.setData("text/plain", JSON.stringify(payload));
-    } catch (error) {
-      console.warn("Could not write inventory drag payload:", error);
-    }
-  }
-
-  function finishInventoryItemDrag() {
-    inventoryDragPayloadRef.current = null;
-  }
-
-  function getInventoryDropPayload(event: ReactDragEvent<HTMLButtonElement>): InventoryDragPayload | null {
-    if (inventoryDragPayloadRef.current) return inventoryDragPayloadRef.current;
-    const candidates = [
-      event.dataTransfer.getData("application/x-mgui-inventory-item"),
-      event.dataTransfer.getData("text/plain"),
-    ];
-    for (const candidate of candidates) {
-      if (!candidate) continue;
-      try {
-        const parsed = JSON.parse(candidate) as Partial<InventoryDragPayload>;
-        if (typeof parsed.texturePath === "string") {
-          return { texturePath: parsed.texturePath, sourceSlotId: typeof parsed.sourceSlotId === "string" ? parsed.sourceSlotId : null };
-        }
-      } catch {
-        if (candidate.toLowerCase().includes(".png")) return { texturePath: candidate, sourceSlotId: null };
-      }
-    }
-    return null;
-  }
-
-  function placeInventoryTexture(texturePath: string, targetSlotId: string) {
-    const texture = importedTextures.find((item) => item.path === texturePath);
-    if (!texture) {
-      setNotice("아이템 이미지를 찾을 수 없습니다. JAR 또는 리소스팩 ZIP을 다시 불러와 주세요.");
-      return;
-    }
-    const placedItem: InventoryPlacedItem = {
-      texturePath: texture.path,
-      displayName: texture.displayName,
-      dataUrl: texture.dataUrl,
-    };
-    setInventoryPlacedItems((current) => ({ ...current, [targetSlotId]: placedItem }));
-    setSelectedInventoryItemPath(null);
-    setSelectedInventoryMoveSlotId(null);
-    setNotice(`${texture.displayName}을(를) ${targetSlotId} 슬롯에 배치했습니다.`);
-  }
-
-  function moveInventoryPlacedItem(sourceSlotId: string, targetSlotId: string) {
-    if (sourceSlotId === targetSlotId) {
-      setSelectedInventoryMoveSlotId(null);
-      return;
-    }
-    const movingItem = inventoryPlacedItems[sourceSlotId];
-    if (!movingItem) {
-      setSelectedInventoryMoveSlotId(null);
-      setNotice("이동할 아이템이 더 이상 해당 슬롯에 없습니다.");
-      return;
-    }
-    setInventoryPlacedItems((current) => {
-      const sourceItem = current[sourceSlotId];
-      if (!sourceItem) return current;
-      const next = { ...current };
-      const targetItem = next[targetSlotId];
-      if (targetItem) next[sourceSlotId] = targetItem;
-      else delete next[sourceSlotId];
-      next[targetSlotId] = sourceItem;
-      return next;
-    });
-    setSelectedInventoryMoveSlotId(null);
-    setNotice(`${movingItem.displayName}을(를) ${targetSlotId} 슬롯으로 이동했습니다.`);
-  }
-
-  function dropInventoryItem(event: ReactDragEvent<HTMLButtonElement>, targetSlotId: string) {
-    event.preventDefault();
-    event.stopPropagation();
-    const payload = getInventoryDropPayload(event);
-    if (!payload) {
-      setNotice("아이템 드래그 정보를 읽지 못했습니다. 아이템을 다시 끌어다 놓거나 클릭해서 선택해 주세요.");
-      return;
-    }
-    lastInventoryDropAtRef.current = Date.now();
-    if (payload.sourceSlotId) moveInventoryPlacedItem(payload.sourceSlotId, targetSlotId);
-    else placeInventoryTexture(payload.texturePath, targetSlotId);
-  }
-
   function handleInventorySlotClick(slot: InventoryPreviewSlot, page: "인벤토리" | "상자" | "작업대" | "화로" | "모루" | "대장장이 작업대" | "양조기" | "호퍼" | "마법 부여대" | "베틀" | "지도 제작대" | "숫돌" | "돌절단기" | "신호기" | "주민 거래" | "말 인벤토리" | "자동 제작기" = "인벤토리") {
-    // HTML5 드래그 직후 발생하는 합성 click이 슬롯 편집 화면을 갑자기 열지 않도록 막습니다.
-    if (Date.now() - lastInventoryDropAtRef.current < 350) return;
-
-    if (selectedInventoryItemPath) {
-      placeInventoryTexture(selectedInventoryItemPath, slot.id);
-      return;
-    }
-    if (selectedInventoryMoveSlotId) {
-      moveInventoryPlacedItem(selectedInventoryMoveSlotId, slot.id);
-      return;
-    }
-    if (inventoryPlacedItems[slot.id]) {
-      setSelectedInventoryMoveSlotId(slot.id);
-      setSelectedInventoryItemPath(null);
-      setNotice(`${inventoryPlacedItems[slot.id].displayName} 선택됨 · 이동할 슬롯을 클릭하거나 우클릭으로 제거하세요.`);
-      return;
-    }
     void openVanillaInventorySlotEditor(slot, page);
-  }
-
-  function selectInventoryItem(texturePath: string) {
-    setSelectedInventoryItemPath((current) => current === texturePath ? null : texturePath);
-    setSelectedInventoryMoveSlotId(null);
-    const texture = importedTextures.find((item) => item.path === texturePath);
-    setNotice(texture ? `${texture.displayName} 선택됨 · 배치할 슬롯을 클릭하거나 드래그해 주세요.` : "아이템을 선택했습니다.");
-  }
-
-  function clearSelectedInventoryItem() {
-    if (!selectedInventoryMoveSlotId) {
-      setSelectedInventoryItemPath(null);
-      setNotice("아이템 선택을 해제했습니다.");
-      return;
-    }
-    const slotId = selectedInventoryMoveSlotId;
-    setInventoryPlacedItems((current) => {
-      const next = { ...current };
-      delete next[slotId];
-      return next;
-    });
-    setSelectedInventoryMoveSlotId(null);
-    setNotice("선택한 슬롯의 아이템을 제거했습니다.");
-  }
-
-  function clearInventorySlotItem(event: ReactMouseEvent<HTMLButtonElement>, slotId: string) {
-    if (!inventoryPlacedItems[slotId]) return;
-    event.preventDefault();
-    event.stopPropagation();
-    setInventoryPlacedItems((current) => {
-      const next = { ...current };
-      delete next[slotId];
-      return next;
-    });
-    setSelectedInventoryMoveSlotId((current) => current === slotId ? null : current);
-    setNotice(`${slotId} 슬롯의 아이템을 제거했습니다.`);
   }
 
   async function openVanillaInventorySlotEditor(slot: InventoryPreviewSlot, page: "인벤토리" | "상자" | "작업대" | "화로" | "모루" | "대장장이 작업대" | "양조기" | "호퍼" | "마법 부여대" | "베틀" | "지도 제작대" | "숫돌" | "돌절단기" | "신호기" | "주민 거래" | "말 인벤토리" | "자동 제작기" = "인벤토리") {
@@ -5307,7 +5202,7 @@ function App() {
           ) : activeTab === "에셋" ? (
             <div style={{ display: "flex", flexDirection: "column", flex: 1, minHeight: 0, overflow: "hidden" }}>
               <div title={importedArchiveSourcePath} style={{ padding: "10px 10px 8px", borderBottom: "1px solid #343843", color: "#aeb6c5", fontSize: 10, lineHeight: 1.6 }}>
-                {importedArchiveName ? <><strong style={{ display: "block", color: "#d7dce7", overflowWrap: "anywhere" }}>{importedArchiveName}</strong><span>{importedArchiveKind} · GUI·아이템 텍스처 {importedTextures.length}개</span></> : <span>마인크래프트 JAR 또는 리소스팩 ZIP을 불러오면 GUI 이미지가 여기에 표시됩니다.</span>}
+                {importedArchiveName ? <><strong style={{ display: "block", color: "#d7dce7", overflowWrap: "anywhere" }}>{importedArchiveName}</strong><span>{importedArchiveKind} · GUI 텍스처 {importedTextures.length}개</span></> : <span>마인크래프트 JAR 또는 리소스팩 ZIP을 불러오면 GUI 이미지가 여기에 표시됩니다.</span>}
               </div>
 
               {importedTextures.length > 0 ? <>
@@ -5317,17 +5212,17 @@ function App() {
                     aria-label="한글 또는 영어로 GUI 텍스처 검색"
                     placeholder="텍스처 검색 (한글 / English)"
                     value={textureSearch}
-                    onChange={(event) => setTextureSearch(event.target.value)}
+                    onChange={(event) => { setTextureSearch(event.target.value); setTextureListLimit(INITIAL_TEXTURE_LIST_LIMIT); }}
                     style={{ width: "100%", minWidth: 0, padding: 7, border: "1px solid #414653", borderRadius: 4, background: "#191c23", color: "#c5cbd6", fontSize: 11 }}
                   />
-                  <select aria-label="GUI 텍스처 분류 필터" value={textureCategoryFilter} onChange={(event) => setTextureCategoryFilter(event.target.value)} style={{ width: "100%", padding: 7, border: "1px solid #414653", borderRadius: 4, background: "#191c23", color: "#c5cbd6", fontSize: 11 }}>
+                  <select aria-label="GUI 텍스처 분류 필터" value={textureCategoryFilter} onChange={(event) => { setTextureCategoryFilter(event.target.value); setTextureListLimit(INITIAL_TEXTURE_LIST_LIMIT); }} style={{ width: "100%", padding: 7, border: "1px solid #414653", borderRadius: 4, background: "#191c23", color: "#c5cbd6", fontSize: 11 }}>
                     <option value="전체">전체 분류 ({importedTextures.length})</option>
                     {importedCategories.map((category) => <option key={category} value={category}>{category} ({importedTextures.filter((texture) => texture.category === category).length})</option>)}
                   </select>
-                  <div style={{ color: "#8992a3", fontSize: 9 }}>검색 결과 {visibleImportedTextures.length}개 · 영어 파일명과 한글 이름 모두 검색 가능</div>
+                  <div style={{ color: "#8992a3", fontSize: 9 }}>검색 결과 {visibleImportedTextures.length}개 · 현재 {displayedImportedTextures.length}개 표시 · 영어 파일명과 한글 이름 모두 검색 가능</div>
                 </div>
                 <div style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: 6 }}>
-                  {visibleImportedTextures.map((texture) => (
+                  {displayedImportedTextures.map((texture) => (
                     <button key={texture.id} type="button" title={`${texture.displayName}\n${texture.path}\n${texture.width} × ${texture.height}px`} onClick={() => { if (vanillaWorkbenchActiveRef.current) void openVanillaHudTextureEditor(texture); else void loadImportedTexture(texture); }} style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", minWidth: 0, padding: 6, marginBottom: 5, border: selectedTexturePath === texture.path ? "1px solid #9273f2" : "1px solid #3b414e", borderRadius: 4, background: selectedTexturePath === texture.path ? "#39304f" : "#191c23", color: "#c5cbd6", textAlign: "left" }}>
                       <img src={texture.dataUrl} alt={texture.displayName} loading="lazy" style={{ width: 42, height: 42, flex: "0 0 42px", objectFit: "contain", imageRendering: "pixelated", background: "#30343f", borderRadius: 2 }} />
                       <span style={{ display: "block", flex: 1, minWidth: 0, overflow: "hidden" }}>
@@ -5337,6 +5232,11 @@ function App() {
                     </button>
                   ))}
                   {visibleImportedTextures.length === 0 && <div className="empty-panel">검색 결과가 없습니다. 한글 이름 또는 원본 영어 파일명으로 검색해 보세요.</div>}
+                  {displayedImportedTextures.length < visibleImportedTextures.length && (
+                    <button type="button" onClick={() => setTextureListLimit((current) => Math.min(current + INITIAL_TEXTURE_LIST_LIMIT, visibleImportedTextures.length))} style={{ width: "100%", padding: "8px 6px", marginTop: 5, border: "1px solid #66509b", borderRadius: 4, background: "#302941", color: "#d7caff", fontSize: 10, cursor: "pointer" }}>
+                      더 불러오기 · {displayedImportedTextures.length}/{visibleImportedTextures.length}
+                    </button>
+                  )}
                 </div>
               </> : <div className="empty-panel">PNG 텍스처를 불러오면 자동 분류된 이미지 목록이 여기에 표시됩니다.</div>}
             </div>
@@ -5499,6 +5399,7 @@ function App() {
                     background: tool === "eraser" ? "rgba(255, 75, 75, 0.28)" : color,
                     opacity: 0.58,
                     border: "1px solid rgba(255,255,255,0.95)",
+                    borderRadius: brushShape === "circle" ? "50%" : 0,
                     outline: "1px solid rgba(0,0,0,0.95)",
                     pointerEvents: "none",
                     zIndex: 2,
@@ -5543,30 +5444,6 @@ function App() {
                  {hudTextures.offhandLeft && <img src={hudTextures.offhandLeft.dataUrl} alt="왼손 슬롯" title="클릭하여 왼손 슬롯 편집" onClick={() => void openVanillaHudTextureEditor(hudTextures.offhandLeft!)} style={{ position: "absolute", left: "2.5%", bottom: "2%", width: "10%", height: "18%", imageRendering: "pixelated", cursor: "pointer", outline: selectedHudTexturePath === hudTextures.offhandLeft.path ? "2px solid #b69aff" : "none" }} />}
                  {hudTextures.offhandRight && <img src={hudTextures.offhandRight.dataUrl} alt="오른손 슬롯" title="클릭하여 오른손 슬롯 편집" onClick={() => void openVanillaHudTextureEditor(hudTextures.offhandRight!)} style={{ position: "absolute", right: "2.5%", bottom: "2%", width: "10%", height: "18%", imageRendering: "pixelated", cursor: "pointer", outline: selectedHudTexturePath === hudTextures.offhandRight.path ? "2px solid #b69aff" : "none" }} />}
                  {hudTextures.crosshair && <img src={hudTextures.crosshair.dataUrl} alt="조준점" title="클릭하여 조준점 편집" onClick={() => void openVanillaHudTextureEditor(hudTextures.crosshair!)} style={{ position: "absolute", left: "47%", top: "43%", width: "6%", height: "11%", imageRendering: "pixelated", cursor: "pointer", filter: "drop-shadow(0 0 1px rgba(0,0,0,.9))", outline: selectedHudTexturePath === hudTextures.crosshair.path ? "2px solid #b69aff" : "none" }} />}
-                </div>
-              </div>
-              <div style={{ flex: "0 0 auto", padding: "10px", border: "1px solid #3b414e", borderRadius: 6, background: "#191d25", display: "grid", gap: 9 }}>
-                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
-                  <strong style={{ color: "#dce2ec", fontSize: 11 }}>그리기 설정</strong>
-                  <span style={{ color: "#8992a3", fontSize: 10 }}>전경색 · 브러시</span>
-                </div>
-                <div style={{ display: "grid", gridTemplateColumns: "38px minmax(110px, 1fr) minmax(95px, 1fr)", alignItems: "center", gap: 8 }}>
-                  <input aria-label="전경색 선택" type="color" value={color} onChange={(event) => { setColor(event.target.value.toUpperCase()); setSelectedPaletteColor(null); }} style={{ width: 36, height: 32, padding: 0, border: "1px solid #596273", borderRadius: 4, background: "transparent" }} />
-                  <label style={{ display: "grid", gap: 3, color: "#9da7b7", fontSize: 9 }}>색상 코드
-                    <input aria-label="색상 HEX 코드" type="text" value={colorHexDraft} maxLength={7} spellCheck={false} onChange={(event) => { const next = event.target.value.toUpperCase(); setColorHexDraft(next); if (/^#[0-9A-F]{6}$/.test(next)) setColor(next); }} onBlur={() => { if (!/^#[0-9A-F]{6}$/.test(colorHexDraft)) setColorHexDraft(color); }} style={{ width: "100%", minWidth: 0, boxSizing: "border-box", padding: "7px 8px", border: "1px solid #414653", borderRadius: 4, background: "#252a34", color: "#e1e6ef", fontSize: 12, fontFamily: "monospace" }} />
-                  </label>
-                  <div style={{ display: "grid", gap: 3, color: "#9da7b7", fontSize: 9 }}>브러시 크기 <strong style={{ color: "#e1e6ef", fontSize: 11 }}>{brushSize}px</strong>
-                    <input aria-label="브러시 크기" type="range" min={1} max={MAX_BRUSH_SIZE} step={1} value={brushSize} onChange={(event) => setBrushSize(Number(event.target.value))} style={{ width: "100%", accentColor: "#9273f2" }} />
-                  </div>
-                </div>
-                <div style={{ display: "grid", gridTemplateColumns: "auto minmax(80px, 1fr) auto", alignItems: "center", gap: 8 }}>
-                  <span style={{ color: "#9da7b7", fontSize: 9 }}>불투명도</span>
-                  <input aria-label="브러시 불투명도" type="range" min={1} max={100} step={1} value={brushOpacity} onChange={(event) => setBrushOpacity(Number(event.target.value))} style={{ width: "100%", accentColor: "#9273f2" }} />
-                  <strong style={{ color: "#e1e6ef", fontSize: 10 }}>{brushOpacity}%</strong>
-                </div>
-                <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
-                  <span style={{ color: "#9da7b7", fontSize: 9, marginRight: 3 }}>팔레트</span>
-                  {paletteColors.map((paletteColor) => <button key={paletteColor} type="button" title={`${paletteColor} 선택`} aria-label={`${paletteColor} 색상 선택`} aria-pressed={selectedPaletteColor === paletteColor} onClick={() => choosePaletteColor(paletteColor)} style={{ width: 20, height: 20, padding: 0, border: selectedPaletteColor === paletteColor ? "2px solid #fff" : "1px solid #697386", borderRadius: 3, background: paletteColor, boxShadow: selectedPaletteColor === paletteColor ? "0 0 0 2px #9273f2" : "none" }} />)}
                 </div>
               </div>
               <div style={{ flex: "0 0 auto", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 8, paddingTop: 8, borderTop: "1px solid #343843", color: "#8992a3", fontSize: 10 }}>
@@ -5638,12 +5515,9 @@ function App() {
                         key={slot.id}
                         type="button"
                         aria-label={slot.title}
-                        title={`${slot.title} · 클릭: 아이템 배치/이동 또는 빈 슬롯 편집 · 더블클릭: 슬롯 편집 · 우클릭: 아이템 제거`}
+                        title={`${slot.title} · 클릭하여 슬롯 텍스처 개별 편집`}
                         onClick={() => handleInventorySlotClick(slot)}
                         onDoubleClick={(event) => { event.preventDefault(); void openVanillaInventorySlotEditor(slot); }}
-                        onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = inventoryDragPayloadRef.current?.sourceSlotId ? "move" : "copy"; }}
-                        onDrop={(event) => dropInventoryItem(event, slot.id)}
-                        onContextMenu={(event) => clearInventorySlotItem(event, slot.id)}
                         style={{
                           position: "absolute",
                           left: `${(slot.x / 176) * 100}%`,
@@ -5663,91 +5537,12 @@ function App() {
                         {inventorySlotArtwork[slot.id] && (
                           <img src={inventorySlotArtwork[slot.id]} alt="" draggable={false} style={{ position: "absolute", inset: 0, display: "block", width: "100%", height: "100%", objectFit: "fill", imageRendering: "pixelated", pointerEvents: "none", zIndex: 3 }} />
                         )}
-                        {inventoryPlacedItems[slot.id] && (
-                          <img
-                            src={inventoryPlacedItems[slot.id].dataUrl}
-                            alt={inventoryPlacedItems[slot.id].displayName}
-                            title={`${inventoryPlacedItems[slot.id].displayName} · 드래그하여 이동`}
-                            draggable
-                            onDragStart={(event) => startInventoryItemDrag(event, inventoryPlacedItems[slot.id].texturePath, slot.id)}
-                            onDragEnd={finishInventoryItemDrag}
-                            style={{ position: "absolute", inset: "8%", display: "block", width: "84%", height: "84%", objectFit: "contain", imageRendering: "pixelated", cursor: "grab", zIndex: 4 }}
-                          />
-                        )}
                       </button>
                     ))}
                     <span style={{ position: "absolute", left: "4.5%", top: "46%", color: "#d8dbe1", fontSize: "clamp(6px, .68vw, 9px)", textShadow: "1px 1px #333", pointerEvents: "none" }}>인벤토리</span>
                   </div>
                 ) : (
                   <div style={{ color: "#a8b0be", fontSize: 11, textAlign: "center" }}>inventory.png 텍스처를 찾을 수 없습니다.</div>
-                )}
-              </div>
-              <div style={{ flex: "0 0 auto", padding: "7px 9px", border: "1px solid #3b414e", borderRadius: 6, background: "#191d25", display: "grid", gap: showInventoryItemPicker ? 7 : 0 }}>
-                <button
-                  type="button"
-                  aria-expanded={showInventoryItemPicker}
-                  onClick={() => setShowInventoryItemPicker((value) => !value)}
-                  style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "3px 1px", border: "none", background: "transparent", color: "#dce2ec", cursor: "pointer", textAlign: "left" }}
-                >
-                  <span style={{ display: "grid", gap: 2 }}>
-                    <strong style={{ fontSize: 11 }}>아이템 배치 (미리보기용)</strong>
-                    <span style={{ color: "#8992a3", fontSize: 9 }}>슬롯에 테스트 아이콘을 넣어 배치를 확인합니다 · {inventoryItemTextures.length}종</span>
-                  </span>
-                  <span style={{ flex: "0 0 auto", color: "#b9a4ff", fontSize: 10 }}>{showInventoryItemPicker ? "접기 ▲" : "열기 ▼"}</span>
-                </button>
-                {showInventoryItemPicker && (
-                  <div style={{ display: "grid", gap: 6, minHeight: 0 }}>
-                    <input type="search" aria-label="아이템 텍스처 검색" placeholder="아이템 검색 (영어 파일명)" value={inventoryItemSearch} onChange={(event) => setInventoryItemSearch(event.target.value)} style={{ width: "100%", minWidth: 0, boxSizing: "border-box", padding: "6px 8px", border: "1px solid #414653", borderRadius: 4, background: "#252a34", color: "#c5cbd6", fontSize: 10 }} />
-                    {selectedInventoryItemPath || selectedInventoryMoveSlotId ? (
-                      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6, color: "#cfc5ff", fontSize: 9 }}>
-                        <span>{selectedInventoryMoveSlotId ? `${inventoryPlacedItems[selectedInventoryMoveSlotId]?.displayName ?? "아이템"} 이동 대상 선택 중` : "아이템 배치 대상 슬롯 선택 중"}</span>
-                        <button type="button" onClick={clearSelectedInventoryItem} style={{ padding: "3px 6px", border: "1px solid #66509b", borderRadius: 3, background: "#39304f", color: "#e3d9ff", fontSize: 9 }}>{selectedInventoryMoveSlotId ? "선택 아이템 제거" : "선택 취소"}</button>
-                      </div>
-                    ) : (
-                      <span style={{ color: "#8992a3", fontSize: 9 }}>아이템을 선택한 뒤 슬롯을 클릭하거나 드래그하세요. GUI PNG 편집에는 아이콘이 합쳐지지 않습니다.</span>
-                    )}
-                    <div style={{ maxHeight: 112, minHeight: 54, overflowY: "auto", display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(58px, 1fr))", alignContent: "start", gap: 5 }}>
-                      {visibleInventoryItemTextures.map((texture) => (
-                        <button key={texture.id} type="button" draggable onClick={() => selectInventoryItem(texture.path)} onDragStart={(event) => startInventoryItemDrag(event, texture.path)} onDragEnd={finishInventoryItemDrag} title={`${texture.displayName}\n${texture.path}\n클릭하여 선택하거나 드래그하여 슬롯에 배치`} style={{ minWidth: 0, minHeight: 44, padding: 3, display: "grid", justifyItems: "center", alignContent: "center", gap: 2, border: selectedInventoryItemPath === texture.path ? "1px solid #b69aff" : "1px solid #3b414e", borderRadius: 4, background: selectedInventoryItemPath === texture.path ? "#39304f" : "#252a34", color: "#c5cbd6", cursor: "grab" }}>
-                          <img src={texture.dataUrl} alt="" draggable={false} style={{ width: 25, height: 25, objectFit: "contain", imageRendering: "pixelated" }} />
-                          <span style={{ width: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "center", fontSize: 8 }}>{texture.displayName}</span>
-                        </button>
-                      ))}
-                      {visibleInventoryItemTextures.length === 0 && <div style={{ gridColumn: "1 / -1", padding: 8, color: "#8992a3", fontSize: 10, textAlign: "center" }}>{inventoryItemTextures.length === 0 ? "아이템 텍스처가 없습니다. JAR 또는 ZIP을 다시 불러와 주세요." : "검색 결과가 없습니다."}</div>}
-                    </div>
-                  </div>
-                )}
-              </div>
-              <div style={{ flex: "0 0 auto", padding: "7px 9px", border: "1px solid #3b414e", borderRadius: 6, background: "#191d25", display: "grid", gap: showInventoryDrawingSettings ? 7 : 0 }}>
-                <button type="button" aria-expanded={showInventoryDrawingSettings} onClick={() => setShowInventoryDrawingSettings((value) => !value)} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "3px 1px", border: "none", background: "transparent", color: "#dce2ec", cursor: "pointer", textAlign: "left" }}>
-                  <span style={{ display: "flex", alignItems: "center", gap: 7 }}>
-                    <span style={{ width: 15, height: 15, borderRadius: 3, border: "1px solid #8c96a8", background: color }} />
-                    <strong style={{ fontSize: 11 }}>그리기 설정</strong>
-                    <span style={{ color: "#8992a3", fontSize: 9 }}>{color} · {brushSize}px</span>
-                  </span>
-                  <span style={{ color: "#b9a4ff", fontSize: 10 }}>{showInventoryDrawingSettings ? "접기 ▲" : "열기 ▼"}</span>
-                </button>
-                {showInventoryDrawingSettings && (
-                  <div style={{ display: "grid", gap: 7 }}>
-                    <div style={{ display: "grid", gridTemplateColumns: "34px minmax(82px, 1fr) minmax(80px, 1fr)", alignItems: "center", gap: 7 }}>
-                      <input aria-label="인벤토리 편집 전경색 선택" type="color" value={color} onChange={(event) => { setColor(event.target.value.toUpperCase()); setSelectedPaletteColor(null); }} style={{ width: 32, height: 29, padding: 0, border: "1px solid #596273", borderRadius: 4, background: "transparent" }} />
-                      <label style={{ display: "grid", gap: 3, color: "#9da7b7", fontSize: 9 }}>색상 코드
-                        <input aria-label="인벤토리 편집 색상 HEX 코드" type="text" value={colorHexDraft} maxLength={7} spellCheck={false} onChange={(event) => { const next = event.target.value.toUpperCase(); setColorHexDraft(next); if (/^#[0-9A-F]{6}$/.test(next)) { setColor(next); setSelectedPaletteColor(null); } }} onBlur={() => { if (!/^#[0-9A-F]{6}$/.test(colorHexDraft)) setColorHexDraft(color); }} style={{ width: "100%", minWidth: 0, boxSizing: "border-box", padding: "6px 7px", border: "1px solid #414653", borderRadius: 4, background: "#252a34", color: "#e1e6ef", fontSize: 11, fontFamily: "monospace" }} />
-                      </label>
-                      <label style={{ display: "grid", gap: 3, color: "#9da7b7", fontSize: 9 }}>브러시 크기 · {brushSize}px
-                        <input aria-label="인벤토리 편집 브러시 크기" type="range" min={1} max={MAX_BRUSH_SIZE} step={1} value={brushSize} onChange={(event) => setBrushSize(Number(event.target.value))} style={{ width: "100%", accentColor: "#9273f2" }} />
-                      </label>
-                    </div>
-                    <div style={{ display: "grid", gridTemplateColumns: "auto minmax(70px, 1fr) auto", alignItems: "center", gap: 7 }}>
-                      <span style={{ color: "#9da7b7", fontSize: 9 }}>불투명도</span>
-                      <input aria-label="인벤토리 편집 브러시 불투명도" type="range" min={1} max={100} step={1} value={brushOpacity} onChange={(event) => setBrushOpacity(Number(event.target.value))} style={{ width: "100%", accentColor: "#9273f2" }} />
-                      <strong style={{ color: "#e1e6ef", fontSize: 9 }}>{brushOpacity}%</strong>
-                    </div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
-                      <span style={{ color: "#9da7b7", fontSize: 9, marginRight: 2 }}>팔레트</span>
-                      {paletteColors.map((paletteColor) => <button key={paletteColor} type="button" title={`${paletteColor} 선택`} aria-label={`${paletteColor} 색상 선택`} aria-pressed={selectedPaletteColor === paletteColor} onClick={() => choosePaletteColor(paletteColor)} style={{ width: 17, height: 17, padding: 0, border: selectedPaletteColor === paletteColor ? "2px solid #fff" : "1px solid #697386", borderRadius: 3, background: paletteColor, boxShadow: selectedPaletteColor === paletteColor ? "0 0 0 2px #9273f2" : "none" }} />)}
-                    </div>
-                  </div>
                 )}
               </div>
               <div style={{ flex: "0 0 auto", display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 6, padding: "5px 2px 0", borderTop: "1px solid #343843", color: "#8992a3", fontSize: 9 }}>
@@ -6938,14 +6733,10 @@ function App() {
                         title={`${slot.title} · 클릭하여 개별 편집`}
                         onClick={() => handleInventorySlotClick(slot, "상자")}
                         onDoubleClick={(event) => { event.preventDefault(); void openVanillaInventorySlotEditor(slot, "상자"); }}
-                        onDragOver={(event) => { event.preventDefault(); event.dataTransfer.dropEffect = inventoryDragPayloadRef.current?.sourceSlotId ? "move" : "copy"; }}
-                        onDrop={(event) => dropInventoryItem(event, slot.id)}
-                        onContextMenu={(event) => clearInventorySlotItem(event, slot.id)}
                         style={{ position: "absolute", left: `${(slot.x / 176) * 100}%`, top: `${(slot.y / chestGuiHeight) * 100}%`, width: `${(18 / 176) * 100}%`, height: `${(18 / chestGuiHeight) * 100}%`, padding: 0, border: "none", background: "transparent", boxSizing: "border-box", cursor: "pointer", zIndex: 2 }}
                       >
                         {/* 상자 원본 배경에 슬롯 테두리가 있으므로 클릭 영역만 투명하게 둡니다. */}
                         {inventorySlotArtwork[slot.id] && <img src={inventorySlotArtwork[slot.id]} alt="" draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "fill", imageRendering: "pixelated", pointerEvents: "none", zIndex: 3 }} />}
-                        {inventoryPlacedItems[slot.id] && <img src={inventoryPlacedItems[slot.id].dataUrl} alt={inventoryPlacedItems[slot.id].displayName} title={`${inventoryPlacedItems[slot.id].displayName} · 드래그하여 이동`} draggable onDragStart={(event) => startInventoryItemDrag(event, inventoryPlacedItems[slot.id].texturePath, slot.id)} onDragEnd={finishInventoryItemDrag} style={{ position: "absolute", inset: "8%", width: "84%", height: "84%", objectFit: "contain", imageRendering: "pixelated", cursor: "grab", zIndex: 4 }} />}
                       </button>
                     ))}
                   </div>
@@ -6956,88 +6747,42 @@ function App() {
                   </div>
                 )}
               </div>
-              <div style={{ flex: "0 0 auto", padding: "6px 9px", border: "1px solid #3b414e", borderRadius: 6, background: "#191d25", display: "grid", gap: showInventoryDrawingSettings ? 7 : 0 }}>
-                <button type="button" onClick={() => setShowInventoryDrawingSettings((value) => !value)} aria-expanded={showInventoryDrawingSettings} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "2px 0", border: "none", background: "transparent", color: "#dce2ec", cursor: "pointer", textAlign: "left" }}>
-                  <span style={{ display: "flex", alignItems: "center", gap: 7, fontSize: 10 }}>
-                    <span style={{ width: 17, height: 17, borderRadius: 3, border: "1px solid #707887", background: color }} />
-                    **그리기 색상 및 브러시**
-                    <span style={{ color: "#8992a3", fontSize: 9 }}>{color} · {brushSize}px</span>
-                  </span>
-                  <span style={{ color: "#b9a4ff", fontSize: 9 }}>{showInventoryDrawingSettings ? "접기 ▲" : "열기 ▼"}</span>
-                </button>
-                {showInventoryDrawingSettings && (
-                  <div style={{ display: "grid", gap: 7 }}>
-                    <div style={{ display: "grid", gridTemplateColumns: "34px minmax(82px, 1fr) minmax(80px, 1fr)", alignItems: "center", gap: 7 }}>
-                      <input aria-label="상자 편집 전경색 선택" type="color" value={color} onChange={(event) => { setColor(event.target.value.toUpperCase()); setSelectedPaletteColor(null); }} style={{ width: 32, height: 29, padding: 0, border: "1px solid #596273", borderRadius: 4, background: "transparent" }} />
-                      <label style={{ display: "grid", gap: 3, color: "#9da7b7", fontSize: 9 }}>색상 코드
-                        <input aria-label="상자 편집 색상 HEX 코드" type="text" value={colorHexDraft} maxLength={7} spellCheck={false} onChange={(event) => { const next = event.target.value.toUpperCase(); setColorHexDraft(next); if (/^#[0-9A-F]{6}$/.test(next)) { setColor(next); setSelectedPaletteColor(null); } }} onBlur={() => { if (!/^#[0-9A-F]{6}$/.test(colorHexDraft)) setColorHexDraft(color); }} style={{ width: "100%", minWidth: 0, boxSizing: "border-box", padding: "6px 7px", border: "1px solid #414653", borderRadius: 4, background: "#252a34", color: "#e1e6ef", fontSize: 11, fontFamily: "monospace" }} />
-                      </label>
-                      <label style={{ display: "grid", gap: 3, color: "#9da7b7", fontSize: 9 }}>브러시 크기 · {brushSize}px
-                        <input aria-label="상자 편집 브러시 크기" type="range" min={1} max={MAX_BRUSH_SIZE} step={1} value={brushSize} onChange={(event) => setBrushSize(Number(event.target.value))} style={{ width: "100%", accentColor: "#9273f2" }} />
-                      </label>
-                    </div>
-                    <div style={{ display: "grid", gridTemplateColumns: "auto minmax(70px, 1fr) auto", alignItems: "center", gap: 7 }}>
-                      <span style={{ color: "#9da7b7", fontSize: 9 }}>불투명도</span>
-                      <input aria-label="상자 편집 브러시 불투명도" type="range" min={1} max={100} step={1} value={brushOpacity} onChange={(event) => setBrushOpacity(Number(event.target.value))} style={{ width: "100%", accentColor: "#9273f2" }} />
-                      <strong style={{ color: "#e1e6ef", fontSize: 9 }}>{brushOpacity}%</strong>
-                    </div>
-                    <div style={{ display: "flex", alignItems: "center", gap: 5, flexWrap: "wrap" }}>
-                      <span style={{ color: "#9da7b7", fontSize: 9, marginRight: 2 }}>팔레트</span>
-                      {paletteColors.map((paletteColor) => <button key={paletteColor} type="button" title={`${paletteColor} 선택`} aria-label={`${paletteColor} 색상 선택`} aria-pressed={selectedPaletteColor === paletteColor} onClick={() => choosePaletteColor(paletteColor)} style={{ width: 17, height: 17, padding: 0, border: selectedPaletteColor === paletteColor ? "2px solid #fff" : "1px solid #697386", borderRadius: 3, background: paletteColor, boxShadow: selectedPaletteColor === paletteColor ? "0 0 0 2px #9273f2" : "none" }} />)}
-                    </div>
-                  </div>
-                )}
-              </div>
-              <div style={{ flex: "0 0 auto", padding: "6px 9px", border: "1px solid #3b414e", borderRadius: 6, background: "#191d25", display: "grid", gap: showInventoryItemPicker ? 6 : 0 }}>
-                <button type="button" onClick={() => setShowInventoryItemPicker((value) => !value)} aria-expanded={showInventoryItemPicker} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, padding: "2px 0", border: "none", background: "transparent", color: "#dce2ec", cursor: "pointer", textAlign: "left" }}>
-                  <span style={{ fontSize: 10 }}>아이템 배치 (미리보기용) · {inventoryItemTextures.length}종</span>
-                  <span style={{ color: "#b9a4ff", fontSize: 9 }}>{showInventoryItemPicker ? "접기 ▲" : "열기 ▼"}</span>
-                </button>
-                {showInventoryItemPicker && (
-                  <div style={{ display: "grid", gap: 5 }}>
-                    <input type="search" aria-label="상자 아이템 검색" placeholder="아이템 검색" value={inventoryItemSearch} onChange={(event) => setInventoryItemSearch(event.target.value)} style={{ width: "100%", minWidth: 0, boxSizing: "border-box", padding: "6px 8px", border: "1px solid #414653", borderRadius: 4, background: "#252a34", color: "#c5cbd6", fontSize: 10 }} />
-                    <div style={{ maxHeight: 90, overflowY: "auto", display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(54px, 1fr))", gap: 4 }}>
-                      {visibleInventoryItemTextures.map((texture) => (
-                        <button key={texture.id} type="button" draggable onClick={() => selectInventoryItem(texture.path)} onDragStart={(event) => startInventoryItemDrag(event, texture.path)} onDragEnd={finishInventoryItemDrag} title={texture.displayName} style={{ minWidth: 0, padding: 3, display: "grid", justifyItems: "center", gap: 2, border: selectedInventoryItemPath === texture.path ? "1px solid #b69aff" : "1px solid #3b414e", borderRadius: 4, background: selectedInventoryItemPath === texture.path ? "#39304f" : "#252a34", color: "#c5cbd6", cursor: "grab" }}>
-                          <img src={texture.dataUrl} alt="" draggable={false} style={{ width: 24, height: 24, objectFit: "contain", imageRendering: "pixelated" }} />
-                          <span style={{ width: "100%", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", textAlign: "center", fontSize: 8 }}>{texture.displayName}</span>
-                        </button>
-                      ))}
-                      {visibleInventoryItemTextures.length === 0 && <div style={{ gridColumn: "1 / -1", padding: 7, color: "#8992a3", fontSize: 9, textAlign: "center" }}>검색 결과가 없습니다.</div>}
-                    </div>
-                  </div>
-                )}
-                <div style={{ display: "grid", gap: 5, paddingTop: 6, borderTop: "1px solid #343843" }}>
-                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 6 }}>
-                    <strong style={{ color: "#dce2ec", fontSize: 10 }}>배치된 아이템 관리</strong>
-                    <span style={{ color: "#a99ad5", fontSize: 9 }}>{placedChestItems.length}개</span>
-                  </div>
-                  {placedChestItems.length === 0 ? (
-                    <div style={{ padding: "8px 5px", color: "#8992a3", fontSize: 9, textAlign: "center" }}>아직 배치된 아이템이 없습니다. 위 목록에서 아이템을 선택하고 상자 슬롯을 클릭하세요.</div>
-                  ) : (
-                    <div style={{ maxHeight: 142, overflowY: "auto", display: "grid", gap: 4 }}>
-                      {placedChestItems.map(({ slotId, item, slot }) => (
-                        <div key={slotId} style={{ display: "grid", gridTemplateColumns: "26px minmax(0, 1fr) auto auto", alignItems: "center", gap: 5, padding: "4px 5px", border: selectedInventoryMoveSlotId === slotId ? "1px solid #9273f2" : "1px solid #343b48", borderRadius: 4, background: selectedInventoryMoveSlotId === slotId ? "#302941" : "#202630" }}>
-                          <img src={item.dataUrl} alt="" draggable={false} style={{ width: 24, height: 24, objectFit: "contain", imageRendering: "pixelated" }} />
-                          <div style={{ minWidth: 0, display: "grid", gap: 2 }}>
-                            <span title={item.displayName} style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: "#dce2ec", fontSize: 9 }}>{item.displayName}</span>
-                            <span style={{ color: "#8992a3", fontSize: 8 }}>{slot?.title ?? slotId}</span>
-                          </div>
-                          <button type="button" onClick={() => { setSelectedInventoryMoveSlotId(slotId); setSelectedInventoryItemPath(null); setNotice(`${item.displayName} 선택됨 · 옮길 슬롯을 클릭하세요.`); }} style={{ padding: "4px 6px", border: "1px solid #66509b", borderRadius: 3, background: "#39304f", color: "#e3d9ff", fontSize: 8, cursor: "pointer" }}>이동</button>
-                          <button type="button" onClick={() => { setInventoryPlacedItems((current) => { const next = { ...current }; delete next[slotId]; return next; }); setSelectedInventoryMoveSlotId((current) => current === slotId ? null : current); setNotice(`${item.displayName}을(를) 제거했습니다.`); }} style={{ padding: "4px 6px", border: "1px solid #75444b", borderRadius: 3, background: "#3b252b", color: "#ffc8ce", fontSize: 8, cursor: "pointer" }}>제거</button>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              </div>
               <div style={{ flex: "0 0 auto", display: "flex", justifyContent: "space-between", flexWrap: "wrap", gap: 6, padding: "5px 2px 0", borderTop: "1px solid #343843", color: "#8992a3", fontSize: 9 }}>
                 <span>{selectedChestSize === "single" ? "상자 27칸" : "상자 54칸"} · 플레이어 인벤토리 27칸 · 핫바 9칸</span>
                 <span>{chestBackgroundTexture ? `${chestBackgroundTexture.width} × ${chestBackgroundTexture.height}px 원본` : "상자 원본 텍스처 없음"}</span>
               </div>
             </div>
+          ) : isDispenserWorkbench ? (
+            <div style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, boxSizing: "border-box", padding: 12, display: "flex", flexDirection: "column", gap: 10, overflowY: "auto", background: "#20242d" }}>
+              <div style={{ display: "grid", gap: 4 }}>
+                <strong style={{ color: "#e0e4ed", fontSize: 14 }}>발사기 · 공급기 텍스처</strong>
+                <span style={{ color: "#8992a3", fontSize: 10, lineHeight: 1.5 }}>편집할 GUI 배경을 선택하면 중앙 캔버스에 원본 픽셀 크기로 엽니다.</span>
+              </div>
+              {dispenserBackgroundTexture ? (
+                <button type="button" onClick={() => void openVanillaHudTextureEditor(dispenserBackgroundTexture, true, "발사기·공급기")} style={{ display: "grid", gridTemplateColumns: "68px minmax(0, 1fr)", alignItems: "center", gap: 9, padding: 8, border: selectedWorkbenchTexturePath === dispenserBackgroundTexture.path ? "1px solid #9273f2" : "1px solid #414653", borderRadius: 5, background: "#191d25", color: "#dce2ec", textAlign: "left", cursor: "pointer" }}>
+                  <img src={dispenserBackgroundTexture.dataUrl} alt="" draggable={false} style={{ width: 68, height: 68, objectFit: "contain", imageRendering: "pixelated", background: "#30343f" }} />
+                  <span style={{ minWidth: 0, display: "grid", gap: 4 }}>
+                    <strong style={{ fontSize: 11 }}>발사기 · dispenser.png</strong>
+                    <span style={{ color: "#8992a3", fontSize: 9 }}>{dispenserBackgroundTexture.width} × {dispenserBackgroundTexture.height}px</span>
+                  </span>
+                </button>
+              ) : (
+                <div style={{ padding: 8, border: "1px solid #414653", borderRadius: 5, color: "#8992a3", fontSize: 10 }}>dispenser.png를 찾지 못했습니다.</div>
+              )}
+              {dropperBackgroundTexture ? (
+                <button type="button" onClick={() => void openVanillaHudTextureEditor(dropperBackgroundTexture, true, "발사기·공급기")} style={{ display: "grid", gridTemplateColumns: "68px minmax(0, 1fr)", alignItems: "center", gap: 9, padding: 8, border: selectedWorkbenchTexturePath === dropperBackgroundTexture.path ? "1px solid #9273f2" : "1px solid #414653", borderRadius: 5, background: "#191d25", color: "#dce2ec", textAlign: "left", cursor: "pointer" }}>
+                  <img src={dropperBackgroundTexture.dataUrl} alt="" draggable={false} style={{ width: 68, height: 68, objectFit: "contain", imageRendering: "pixelated", background: "#30343f" }} />
+                  <span style={{ minWidth: 0, display: "grid", gap: 4 }}>
+                    <strong style={{ fontSize: 11 }}>공급기 · dropper.png</strong>
+                    <span style={{ color: "#8992a3", fontSize: 9 }}>{dropperBackgroundTexture.width} × {dropperBackgroundTexture.height}px</span>
+                  </span>
+                </button>
+              ) : (
+                <div style={{ padding: 8, border: "1px solid #414653", borderRadius: 5, color: "#8992a3", fontSize: 10 }}>dropper.png를 찾지 못했습니다.</div>
+              )}
+            </div>
           ) : null}
-          {!isVanillaWorkbench && <div className="inspector">
+          <div className="inspector" style={isVanillaWorkbench ? { flex: "0 0 310px", maxHeight: "42%", minHeight: 190, overflowY: "auto", borderTop: "1px solid #343843" } : undefined}>
             <div className="panel-heading">속성 검사기</div>
             <div className="inspector-tabs"><span className="inspector-tab active-inspector">속성</span><span className="inspector-tab">슬롯</span><span className="inspector-tab">액션</span></div>
             <div className="property-group">
@@ -7151,6 +6896,19 @@ function App() {
               <label>브러시 크기: {brushSize}px</label>
               <div className="property-value" style={{ display: "flex", alignItems: "center", gap: 8 }}><button onClick={() => setBrushSize((value) => Math.max(1, value - 1))}>−</button><strong>{brushSize} px</strong><button onClick={() => setBrushSize((value) => Math.min(MAX_BRUSH_SIZE, value + 1))}>＋</button></div>
               <input aria-label="브러시 크기" type="range" min={1} max={MAX_BRUSH_SIZE} step={1} value={brushSize} onChange={(event) => setBrushSize(Number(event.target.value))} style={{ width: "100%", marginTop: 10, accentColor: "#9273f2" }} />
+              <label style={{ marginTop: 10 }}>브러시 모양</label>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+                <button type="button" aria-pressed={brushShape === "square"} onClick={() => setBrushShape("square")} style={{ padding: "6px 5px", border: brushShape === "square" ? "1px solid #9273f2" : "1px solid #414653", borderRadius: 4, background: brushShape === "square" ? "#39304f" : "#252a34", color: "#dce2ec", fontSize: 10 }}>사각 브러시</button>
+                <button type="button" aria-pressed={brushShape === "circle"} onClick={() => setBrushShape("circle")} style={{ padding: "6px 5px", border: brushShape === "circle" ? "1px solid #9273f2" : "1px solid #414653", borderRadius: 4, background: brushShape === "circle" ? "#39304f" : "#252a34", color: "#dce2ec", fontSize: 10 }}>원형 브러시</button>
+              </div>
+              <label style={{ marginTop: 10 }}>사각형·타원 도형 방식</label>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 6 }}>
+                <button type="button" aria-pressed={shapeFillMode === "outline"} onClick={() => setShapeFillMode("outline")} style={{ padding: "6px 5px", border: shapeFillMode === "outline" ? "1px solid #9273f2" : "1px solid #414653", borderRadius: 4, background: shapeFillMode === "outline" ? "#39304f" : "#252a34", color: "#dce2ec", fontSize: 10 }}>테두리만</button>
+                <button type="button" aria-pressed={shapeFillMode === "filled"} onClick={() => setShapeFillMode("filled")} style={{ padding: "6px 5px", border: shapeFillMode === "filled" ? "1px solid #9273f2" : "1px solid #414653", borderRadius: 4, background: shapeFillMode === "filled" ? "#39304f" : "#252a34", color: "#dce2ec", fontSize: 10 }}>내부 채우기</button>
+              </div>
+              <label style={{ display: "flex", justifyContent: "space-between", marginTop: 10 }}>채우기 허용 오차 <strong>{fillTolerance}</strong></label>
+              <input aria-label="페인트 통 허용 오차" type="range" min={0} max={255} step={1} value={fillTolerance} onChange={(event) => setFillTolerance(Number(event.target.value))} style={{ width: "100%", accentColor: "#9273f2" }} />
+              <div style={{ color: "#8992a3", fontSize: 9, lineHeight: 1.4 }}>0은 같은 색만 채우고, 값을 높이면 비슷한 색상도 함께 채웁니다. 원형 브러시는 연필과 지우개에 공통 적용됩니다.</div>
               <label style={{ display: "flex", alignItems: "center", gap: 7, marginTop: 10, cursor: tool === "pencil" && brushSize === 1 ? "pointer" : "not-allowed" }}>
                 <input
                   aria-label="픽셀 퍼펙트 연필"
@@ -7168,7 +6926,7 @@ function App() {
               <label>브러시 단축키</label><div className="property-value">[ 감소　 /　 ] 증가</div>
               <label>격자 표시</label><div className="property-value">{showGrid ? "켜짐" : "꺼짐"}</div>
             </div>
-          </div>}
+          </div>
 
           <div className="layers-panel" style={isVanillaWorkbench ? { flex: "0 0 165px", height: 165, maxHeight: 165, minHeight: 140, overflowY: "auto", borderTop: "1px solid #343843" } : undefined}>
             <div className="panel-heading"><span>레이어 ({layers.length})</span><button className="layer-add" onClick={addLayer} title="새 레이어 추가">＋</button></div>
