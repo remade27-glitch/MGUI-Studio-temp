@@ -3306,10 +3306,10 @@ function App() {
     ...Array.from({ length: 9 }, (_, index) => ({ id: `enchanting-player-hotbar-${index}`, x: 8 + index * 18, y: 142, title: `플레이어 핫바 슬롯 ${index + 1}` })),
   ];
   const loomPreviewSlots: InventoryPreviewSlot[] = [
-    { id: "loom-banner", x: 8, y: 21, title: "베틀 현수막 슬롯" },
-    { id: "loom-dye", x: 8, y: 42, title: "베틀 염료 슬롯" },
-    { id: "loom-pattern", x: 8, y: 63, title: "베틀 현수막 무늬 아이템 슬롯" },
-    { id: "loom-result", x: 138, y: 52, title: "베틀 결과 슬롯" },
+    { id: "loom-banner", x: 13, y: 26, title: "베틀 현수막 슬롯" },
+    { id: "loom-dye", x: 13, y: 47, title: "베틀 염료 슬롯" },
+    { id: "loom-pattern", x: 13, y: 68, title: "베틀 현수막 무늬 아이템 슬롯" },
+    { id: "loom-result", x: 143, y: 57, title: "베틀 결과 슬롯" },
     ...Array.from({ length: 27 }, (_, index) => ({ id: `loom-player-inventory-${index}`, x: 8 + (index % 9) * 18, y: 84 + Math.floor(index / 9) * 18, title: `플레이어 인벤토리 슬롯 ${index + 1}` })),
     ...Array.from({ length: 9 }, (_, index) => ({ id: `loom-player-hotbar-${index}`, x: 8 + index * 18, y: 142, title: `플레이어 핫바 슬롯 ${index + 1}` })),
   ];
