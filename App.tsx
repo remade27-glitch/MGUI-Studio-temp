@@ -1134,7 +1134,6 @@ function App() {
     const handleRawPointerUpdate = (event: PointerEvent) => {
       const bounds = canvas.getBoundingClientRect();
       if (bounds.width <= 0 || bounds.height <= 0) return;
-      const { width, height } = sizeRef.current;
       let sample = event;
       try {
         const coalesced = event.getCoalescedEvents?.();
@@ -1142,11 +1141,7 @@ function App() {
       } catch {
         // Chromium 환경에서 coalesced samples를 지원하지 않으면 원본 이벤트를 사용합니다.
       }
-      const point = {
-        x: Math.max(0, Math.min(width - 1, Math.floor(((sample.clientX - bounds.left) * width) / bounds.width))),
-        y: Math.max(0, Math.min(height - 1, Math.floor(((sample.clientY - bounds.top) * height) / bounds.height))),
-      };
-      updateBrushPreviewPositionAt(canvas, sample.clientX, sample.clientY, point);
+      updateBrushPreviewPositionAt(canvas, sample.clientX, sample.clientY);
     };
 
     canvas.addEventListener("pointerrawupdate", handleRawPointerUpdate, { passive: true });
@@ -1416,7 +1411,7 @@ function App() {
     return nearestDistance <= 12 ? nearest : null;
   }
 
-  function updateBrushPreviewPositionAt(canvas: HTMLCanvasElement, clientX: number, clientY: number, point: Point) {
+  function updateBrushPreviewPositionAt(canvas: HTMLCanvasElement, clientX: number, clientY: number) {
     const preview = brushPreviewRef.current;
     if (!preview) return;
     const stage = canvas.parentElement;
@@ -1425,6 +1420,11 @@ function App() {
     const stageBounds = stage.getBoundingClientRect();
     const { width, height } = sizeRef.current;
     if (canvasBounds.width <= 0 || canvasBounds.height <= 0) return;
+    // 원시 마우스 좌표에서 바로 픽셀 위치를 계산해 그리기 입력과 동일한 기준을 사용합니다.
+    const point = {
+      x: Math.max(0, Math.min(width - 1, Math.floor(((clientX - canvasBounds.left) * width) / canvasBounds.width))),
+      y: Math.max(0, Math.min(height - 1, Math.floor(((clientY - canvasBounds.top) * height) / canvasBounds.height))),
+    };
 
     const region = vanillaWorkbenchActiveRef.current
       ? vanillaWorkbenchRegionsRef.current.find((item) => point.x >= item.x && point.y >= item.y
@@ -1451,8 +1451,8 @@ function App() {
     preview.style.display = visibleWidth > 0 && visibleHeight > 0 ? "block" : "none";
   }
 
-  function updateBrushPreviewPosition(event: ReactPointerEvent<HTMLCanvasElement>, point: Point) {
-    updateBrushPreviewPositionAt(event.currentTarget, event.clientX, event.clientY, point);
+  function updateBrushPreviewPosition(event: ReactPointerEvent<HTMLCanvasElement>, _point: Point) {
+    updateBrushPreviewPositionAt(event.currentTarget, event.clientX, event.clientY);
   }
 
   function updateHoverCursor(event: ReactPointerEvent<HTMLCanvasElement>, point: Point) {
