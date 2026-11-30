@@ -49,6 +49,12 @@ type ImportedTexture = {
   dataUrl: string;
   blob?: Blob;
 };
+type LoadedTextureImage = {
+  source: CanvasImageSource;
+  width: number;
+  height: number;
+  dispose: () => void;
+};
 type InventoryPreviewSlot = {
   id: string;
   x: number;
@@ -2851,6 +2857,16 @@ function App() {
     const hasPngExtension = file.name.toLowerCase().endsWith(".png");
     if (file.type !== "image/png" && !hasPngExtension) { setNotice("PNG 파일만 불러올 수 있습니다. 파일 확장자가 .png인지 확인해 주세요."); return; }
     if (file.size === 0) { setNotice("선택한 파일이 비어 있습니다."); return; }
+
+    // 바닐라 통합 화면이나 개별 GUI 작업 공간 위에서 PNG를 선택했다면
+    // 숨겨진 캔버스에만 그려지는 일이 없도록 일반 편집 화면으로 전환합니다.
+    if (vanillaWorkbenchActiveRef.current) leaveVanillaWorkbench(false);
+    setShowVanillaLibrary(false);
+    setVanillaWorkbenchActive(false);
+    vanillaWorkbenchActiveRef.current = false;
+    setVanillaWorkbenchRegions([]);
+    vanillaWorkbenchRegionsRef.current = [];
+
     const meta = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
     if (!meta || meta.locked) { setNotice("선택한 레이어가 잠겨 있어 이미지를 넣을 수 없습니다."); return; }
     if (meta.alphaLocked) { setNotice("투명 픽셀 잠금이 켜져 있습니다. PNG를 불러오려면 먼저 투명 픽셀 잠금을 해제해 주세요."); return; }
@@ -2870,15 +2886,20 @@ function App() {
       resizeAllLayers(width, height);
       applyZoom(calculateRecommendedZoom(width, height));
       setSelectedTexturePath(null);
+      setSelectedWorkbenchTexturePath(null);
+      setSelectedHudTexturePath(null);
       const layerCanvas = getLayerCanvas(meta.id, width, height);
       const context = layerCanvas.getContext("2d");
       if (!context) throw new Error("이미지를 그릴 캔버스를 만들지 못했습니다.");
       context.clearRect(0, 0, width, height);
       context.imageSmoothingEnabled = false;
-      const source: CanvasImageSource = bitmap ?? fallbackImage!;
-      context.drawImage(source, 0, 0, width, height);
+      const imageSource: CanvasImageSource = bitmap ?? fallbackImage!;
+      context.drawImage(imageSource, 0, 0, width, height);
       renderComposite();
       commitHistory(`${file.name} 불러오기 완료`);
+      setSelected(file.name.replace(/\.png$/i, ""));
+      setActiveTab("탐색기");
+      setShowVanillaLibrary(false);
       setNotice(`${file.name} · ${width} × ${height}px 불러오기 완료. 원본 크기를 유지하고 크기에 맞는 기본 배율을 적용했습니다.`);
     } catch (error) {
       console.error("PNG import failed:", error);
@@ -2886,29 +2907,42 @@ function App() {
       setNotice(`PNG를 불러오지 못했습니다: ${detail}`);
     } finally { bitmap?.close(); }
   }
-
   function importPng(event: ChangeEvent<HTMLInputElement>) {
     const file = event.currentTarget.files?.[0];
     event.currentTarget.value = "";
     void loadPngFile(file);
   }
 
-  async function loadImportedTextureImage(texture: ImportedTexture): Promise<HTMLImageElement> {
-    // Archive entries keep their original Blob. Creating a fresh URL here avoids
-    // relying on a thumbnail URL that may have been invalidated by a later import.
-    const temporaryUrl = texture.blob ? URL.createObjectURL(texture.blob) : null;
-    const imageSource = temporaryUrl ?? texture.dataUrl;
-    const image = new Image();
-    try {
-      await new Promise<void>((resolve, reject) => {
-        image.onload = () => resolve();
-        image.onerror = () => reject(new Error("GUI 텍스처 이미지를 열지 못했습니다."));
-        image.src = imageSource;
-      });
-      return image;
-    } finally {
-      if (temporaryUrl) URL.revokeObjectURL(temporaryUrl);
+  async function loadImportedTextureImage(texture: ImportedTexture): Promise<LoadedTextureImage> {
+    // 압축에서 추출한 Blob은 임시 object URL 없이 직접 디코딩합니다.
+    // Electron에서 URL 생성/해제 타이밍에 따라 이미지 로딩이 실패하는 경우를 피합니다.
+    if (texture.blob && typeof createImageBitmap === "function") {
+      try {
+        const bitmap = await createImageBitmap(texture.blob);
+        return {
+          source: bitmap,
+          width: bitmap.width,
+          height: bitmap.height,
+          dispose: () => bitmap.close(),
+        };
+      } catch (error) {
+        console.warn("Direct GUI texture decoding failed; trying image fallback:", texture.path, error);
+      }
     }
+
+    const image = new Image();
+    image.decoding = "async";
+    await new Promise<void>((resolve, reject) => {
+      image.onload = () => resolve();
+      image.onerror = () => reject(new Error(`GUI 텍스처 이미지를 열지 못했습니다: ${texture.path}`));
+      image.src = texture.dataUrl;
+    });
+    return {
+      source: image,
+      width: image.naturalWidth,
+      height: image.naturalHeight,
+      dispose: () => undefined,
+    };
   }
 
   async function loadTextureArchive(file: File | undefined, sourcePath = "") {
@@ -3072,16 +3106,20 @@ function App() {
       setLayers(layersRef.current);
     }
     setNotice(`${texture.displayName} 불러오는 중...`);
+    let loadedImage: LoadedTextureImage | null = null;
     try {
-      const image = await loadImportedTextureImage(texture);
-      if (image.naturalWidth < 1 || image.naturalHeight < 1) throw new Error("이미지 크기를 확인할 수 없습니다.");
-      if (image.naturalWidth > MAX_CANVAS_SIDE || image.naturalHeight > MAX_CANVAS_SIDE) throw new Error(`캔버스 최대 크기(${MAX_CANVAS_SIDE}px)를 초과합니다.`);
-      resizeAllLayers(image.naturalWidth, image.naturalHeight);
-      applyZoom(calculateRecommendedZoom(image.naturalWidth, image.naturalHeight));
-      const layerCanvas = getLayerCanvas(meta.id, image.naturalWidth, image.naturalHeight);
+      loadedImage = await loadImportedTextureImage(texture);
+      const image = loadedImage.source;
+      const width = loadedImage.width;
+      const height = loadedImage.height;
+      if (width < 1 || height < 1) throw new Error("이미지 크기를 확인할 수 없습니다.");
+      if (width > MAX_CANVAS_SIDE || height > MAX_CANVAS_SIDE) throw new Error(`캔버스 최대 크기(${MAX_CANVAS_SIDE}px)를 초과합니다.`);
+      resizeAllLayers(width, height);
+      applyZoom(calculateRecommendedZoom(width, height));
+      const layerCanvas = getLayerCanvas(meta.id, width, height);
       const context = layerCanvas.getContext("2d");
       if (!context) throw new Error("이미지를 그릴 캔버스를 만들지 못했습니다.");
-      context.clearRect(0, 0, image.naturalWidth, image.naturalHeight);
+      context.clearRect(0, 0, width, height);
       context.imageSmoothingEnabled = false;
       context.drawImage(image, 0, 0);
       setSelected(texture.displayName);
@@ -3090,14 +3128,15 @@ function App() {
       setActiveTab("탐색기");
       renderComposite();
       commitHistory(`${texture.displayName} 불러오기 완료`);
-      setNotice(`${texture.displayName} · ${image.naturalWidth} × ${image.naturalHeight}px 불러오기 완료. 원본 크기를 유지하고 크기에 맞는 기본 배율을 적용했습니다.`);
+      setNotice(`${texture.displayName} · ${width} × ${height}px 불러오기 완료. 원본 크기를 유지하고 크기에 맞는 기본 배율을 적용했습니다.`);
     } catch (error) {
       console.error("Imported GUI texture load failed:", error);
       const detail = error instanceof Error ? error.message : String(error);
       setNotice(`GUI 텍스처를 불러오지 못했습니다: ${detail}`);
+    } finally {
+      loadedImage?.dispose();
     }
   }
-
   function returnToVanillaPreview() {
     const sourcePath = selectedTexturePath;
     const displayCanvas = canvasRef.current;
@@ -3147,7 +3186,14 @@ function App() {
     );
     return minecraftTextures.length > 0 ? minecraftTextures : guiTextures;
   }, [importedTextures]);
-  const inventoryBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/inventory.png", "/gui/container/inventory.png");
+  const inventoryBackgroundTexture = findTextureBySuffix(
+    vanillaLibraryTextures,
+    "/textures/gui/container/inventory.png",
+    "/gui/container/inventory.png",
+    "/gui/sprites/container/inventory.png",
+    "/sprites/container/inventory.png",
+    "/player_inventory.png",
+  );
   const craftingTableTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/crafting_table.png", "/gui/container/crafting_table.png", "/crafting_table.png");
   const crafterBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/crafter.png", "/gui/container/crafter.png", "/crafter.png");
   const crafterDisabledSlotTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/sprites/container/crafter/disabled_slot.png", "/gui/sprites/container/crafter/disabled_slot.png", "/sprites/container/crafter/disabled_slot.png");
@@ -4324,8 +4370,10 @@ function App() {
     const loadSequence = ++vanillaHudLoadSequenceRef.current;
     setNotice(`${texture.displayName} 편집 캔버스를 여는 중...`);
 
+    let loadedImage: LoadedTextureImage | null = null;
     try {
-      const image = await loadImportedTextureImage(texture);
+      loadedImage = await loadImportedTextureImage(texture);
+      const image = loadedImage.source;
       if (loadSequence !== vanillaHudLoadSequenceRef.current) return;
       let baseImage: HTMLImageElement | null = null;
       if (baseLayerDataUrl) {
@@ -4403,17 +4451,17 @@ function App() {
         });
         if (loadSequence !== vanillaHudLoadSequenceRef.current) return;
       }
-      if (image.naturalWidth < 1 || image.naturalHeight < 1
-        || image.naturalWidth > MAX_CANVAS_SIDE || image.naturalHeight > MAX_CANVAS_SIDE) {
-        throw new Error(`지원하지 않는 텍스처 크기입니다: ${image.naturalWidth} × ${image.naturalHeight}px`);
+      if (!loadedImage || loadedImage.width < 1 || loadedImage.height < 1
+        || loadedImage.width > MAX_CANVAS_SIDE || loadedImage.height > MAX_CANVAS_SIDE) {
+        throw new Error(`지원하지 않는 텍스처 크기입니다: ${loadedImage?.width ?? 0} × ${loadedImage?.height ?? 0}px`);
       }
 
       if (!vanillaWorkbenchBackupRef.current) vanillaWorkbenchBackupRef.current = createSnapshot();
 
       // GUI 텍스처는 합성 보드에 확대해 얹지 않고 원본 픽셀 크기 그대로 편집합니다.
       // 따라서 캔버스 좌표 1칸이 원본 PNG의 픽셀 1개와 정확히 대응합니다.
-      const width = image.naturalWidth;
-      const height = image.naturalHeight;
+      const width = loadedImage!.width;
+      const height = loadedImage!.height;
       const backgroundCanvas = document.createElement("canvas");
       const textureCanvas = document.createElement("canvas");
       backgroundCanvas.width = width;
@@ -4593,6 +4641,8 @@ function App() {
       console.error("Could not open a vanilla GUI texture editor:", error);
       const detail = error instanceof Error ? error.message : String(error);
       setNotice(`GUI 텍스처 편집 화면을 열지 못했습니다: ${detail}`);
+    } finally {
+      loadedImage?.dispose();
     }
   }
 
@@ -4605,12 +4655,14 @@ function App() {
 
     const availableModernTextures = Object.values(hudTextures)
       .filter((texture): texture is ImportedTexture => Boolean(texture));
+    const allHudTextures = vanillaLibraryTextures.filter((texture) => matchesVanillaPage(texture, "HUD"));
     const legacyWidgets = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/widgets.png", "/gui/widgets.png");
     const initialTexture = hudTextures.heartFull
       ?? hudTextures.hotbar
       ?? availableModernTextures[0]
       ?? hudAtlas
-      ?? legacyWidgets;
+      ?? legacyWidgets
+      ?? allHudTextures[0];
 
     if (!initialTexture) {
       setNotice("현재 리소스에서 편집 가능한 HUD 텍스처를 찾지 못했습니다. Minecraft 버전 또는 리소스팩을 확인해 주세요.");
@@ -4624,7 +4676,7 @@ function App() {
   async function buildVanillaInventoryWorkbench() {
     if (vanillaWorkbenchActiveRef.current) return;
     const texture = inventoryBackgroundTexture
-      ?? vanillaLibraryTextures.find((item) => /(?:^|\/)inventory\.png$/i.test(item.path.replace(/\\/g, "/")));
+      ?? findTextureBySuffix(vanillaLibraryTextures, "/inventory.png", "/player_inventory.png");
     if (!texture) {
       setNotice("인벤토리 배경 텍스처(inventory.png)를 찾지 못했습니다. Minecraft JAR 또는 리소스팩 ZIP을 확인해 주세요.");
       return;
@@ -5194,7 +5246,7 @@ function App() {
     if (selectedVanillaPage === "위젯") void buildVanillaWidgetWorkbench();
     // Each page workbench opens only when that GUI page is selected or its source textures are imported.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mode, showVanillaLibrary, selectedVanillaPage, vanillaLibraryTextures.length]);
+  }, [mode, showVanillaLibrary, selectedVanillaPage, vanillaLibraryTextures]);
 
   useEffect(() => {
     if (!vanillaWorkbenchActive || !vanillaWorkbenchActiveRef.current) return;
