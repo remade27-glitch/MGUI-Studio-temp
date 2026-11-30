@@ -47,7 +47,6 @@ type ImportedTexture = {
   width: number;
   height: number;
   dataUrl: string;
-  blob?: Blob;
 };
 type LoadedTextureImage = {
   source: CanvasImageSource;
@@ -2929,33 +2928,8 @@ function App() {
   }
 
   async function loadImportedTextureImage(texture: ImportedTexture): Promise<LoadedTextureImage> {
-    // 압축에서 추출한 Blob은 임시 object URL 없이 직접 디코딩합니다.
-    // Electron에서 URL 생성/해제 타이밍에 따라 이미지 로딩이 실패하는 경우를 피합니다.
-    if (texture.blob && typeof createImageBitmap === "function") {
-      try {
-        const bitmap = await createImageBitmap(texture.blob);
-        return {
-          source: bitmap,
-          width: bitmap.width,
-          height: bitmap.height,
-          dispose: () => bitmap.close(),
-        };
-      } catch (error) {
-        console.warn("Direct GUI texture decoding failed; trying image fallback:", texture.path, error);
-      }
-    }
-
-    if (texture.blob) {
-      const fallbackFile = new File([texture.blob], texture.name, { type: "image/png" });
-      const image = await readPngAsImage(fallbackFile);
-      return {
-        source: image,
-        width: image.naturalWidth,
-        height: image.naturalHeight,
-        dispose: () => undefined,
-      };
-    }
-
+    // 탐색기 썸네일과 편집 캔버스가 동일한 안정적 PNG 데이터 주소를 사용합니다.
+    // Blob/object URL을 별도로 다시 디코딩하지 않아 두 화면의 이미지 불일치를 방지합니다.
     const image = new Image();
     image.decoding = "async";
     await new Promise<void>((resolve, reject) => {
@@ -2963,6 +2937,9 @@ function App() {
       image.onerror = () => reject(new Error(`GUI 텍스처 이미지를 열지 못했습니다: ${texture.path}`));
       image.src = texture.dataUrl;
     });
+    if (image.naturalWidth < 1 || image.naturalHeight < 1) {
+      throw new Error(`GUI 텍스처 크기를 읽지 못했습니다: ${texture.path}`);
+    }
     return {
       source: image,
       width: image.naturalWidth,
@@ -3039,7 +3016,6 @@ function App() {
             width,
             height,
             dataUrl: previewDataUrl,
-            blob,
           });
           totalBytes += entry.uncompressedSize;
         } catch (entryError) {
@@ -3167,7 +3143,7 @@ function App() {
       try {
         const updatedDataUrl = displayCanvas.toDataURL("image/png");
         setImportedTextures((current) => current.map((texture) => texture.path === sourcePath
-          ? { ...texture, dataUrl: updatedDataUrl, width: displayCanvas.width, height: displayCanvas.height, blob: undefined }
+          ? { ...texture, dataUrl: updatedDataUrl, width: displayCanvas.width, height: displayCanvas.height }
           : texture));
       } catch (error) {
         console.error("Could not refresh the vanilla GUI preview texture:", error);
@@ -5216,7 +5192,7 @@ function App() {
 
     setImportedTextures((current) => current.map((texture) => {
       const update = updates.get(texture.path);
-      return update ? { ...texture, dataUrl: update.dataUrl, width: update.width, height: update.height, blob: undefined } : texture;
+      return update ? { ...texture, dataUrl: update.dataUrl, width: update.width, height: update.height } : texture;
     }));
   }
 
