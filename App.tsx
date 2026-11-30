@@ -284,37 +284,40 @@ function isInventoryItemTexturePath(path: string, onlyMinecraftNamespace: boolea
 }
 
 function classifyUiTexture(path: string): string {
-  const value = path.toLowerCase();
+  const value = path.toLowerCase().replaceAll(String.fromCharCode(92), "/");
+  const fileName = value.split("/").pop() ?? value;
   if (isInventoryItemTexturePath(path, false)) return "아이템";
-  if (/icons\.png$|crosshair|hotbar|heart|armor|food|air_meter|experience_bar|jump_bar|vehicle_health|\/hud\//.test(value)) return "HUD 아이콘";
-  if (/inventory|player_inventory/.test(value)) return "인벤토리";
-  if (/hopper/.test(value)) return "호퍼";
-  if (/(?:^|\\/)gui\\/container\\/horse\\.png$/.test(value)) return "말 인벤토리";
-  if (/(?:^|\\/)gui\\/container\\/(?:villager|villager2|merchant)\\.png$/.test(value)) return "주민 거래";
-  if (/(?:^|\\/)gui\\/container\\/beacon\\.png$/.test(value)) return "신호기";
-  if (/generic_54|generic_27|generic_9|chest|shulker|barrel/.test(value)) return "상자 및 보관함";
-  if (/cartography_table/.test(value)) return "지도 제작대";
-  if (/stonecutter/.test(value)) return "돌절단기";
-  if (/crafter/.test(value)) return "자동 제작기";
-  if (/crafting|crafting_table/.test(value)) return "작업대";
-  if (/furnace|blast_furnace|smoker/.test(value)) return "화로";
-  if (/grindstone/.test(value)) return "숫돌";
-  if (/anvil/.test(value)) return "모루";
-  if (/smithing/.test(value)) return "대장장이 작업대";
-  if (/brewing/.test(value)) return "양조기";
-  if (/enchanting_table|enchanting/.test(value)) return "마법 부여대";
-  if (/loom/.test(value)) return "베틀";
-  if (/book\\.png$|page_(?:backward|forward)(?:_highlighted)?\\.png$/.test(value)) return "책 UI";
-  if (/creative_inventory/.test(value)) return "크리에이티브 인벤토리";
-  if (/inworld_(?:menu_background|menu_list_background|header_separator|footer_separator)\\.png$|gui\\/sprites\\/pause_menu\\//.test(value)) return "일시 정지 메뉴";
-  if (value.includes("/gui/title/") || /panorama_[0-5]\\.png$/.test(value)) return "타이틀 화면";
-  if (/options_background\\.png$|menu_background\\.png$|menu_list_background\\.png$|header_separator\\.png$|footer_separator\\.png$/.test(value)
-    || (value.includes("/gui/sprites/icon/") && /accessibility|language|realms_news|controls|video|sound|resource_pack/.test(value))) return "설정 메뉴";
-  if (/gui\\/advancements\\/|gui\\/sprites\\/advancements\\//.test(value)) return "발전 과제";
-  if (/widgets|widget|button|slider|tab|recipe_book/.test(value)) return "위젯";
-  if (/\/sprites\/.*icon|\/icons\//.test(value)) return "아이콘";
-  if (/pumpkinblur|vignette|underwater|spyglass_scope|powder_snow_outline/.test(value)) return "화면 효과";
+  if (fileName === "icons.png" || value.includes("crosshair") || value.includes("hotbar") || value.includes("heart") || value.includes("armor") || value.includes("food") || value.includes("air_meter") || value.includes("experience_bar") || value.includes("jump_bar") || value.includes("vehicle_health") || value.includes("/hud/")) return "HUD 아이콘";
+  if (value.includes("inventory") || value.includes("player_inventory")) return "인벤토리";
+  if (value.includes("hopper")) return "호퍼";
+  if (value.endsWith("/gui/container/horse.png")) return "말 인벤토리";
+  if (["villager.png", "villager2.png", "merchant.png"].some((name) => value.endsWith("/gui/container/" + name))) return "주민 거래";
+  if (value.endsWith("/gui/container/beacon.png")) return "신호기";
+  if (["generic_54", "generic_27", "generic_9"].some((name) => value.includes(name)) || value.includes("chest") || value.includes("shulker") || value.includes("barrel")) return "상자 및 보관함";
+  if (value.includes("cartography_table")) return "지도 제작대";
+  if (value.includes("stonecutter")) return "돌절단기";
+  if (value.includes("crafter")) return "자동 제작기";
+  if (value.includes("crafting") || value.includes("crafting_table")) return "작업대";
+  if (value.includes("furnace") || value.includes("blast_furnace") || value.includes("smoker")) return "화로";
+  if (value.includes("grindstone")) return "숫돌";
+  if (value.includes("anvil")) return "모루";
+  if (value.includes("smithing")) return "대장장이 작업대";
+  if (value.includes("brewing")) return "양조기";
+  if (value.includes("enchanting_table") || value.includes("enchanting")) return "마법 부여대";
+  if (value.includes("loom")) return "베틀";
+  if (fileName === "book.png" || ["page_backward.png", "page_backward_highlighted.png", "page_forward.png", "page_forward_highlighted.png"].includes(fileName)) return "책 UI";
+  if (value.includes("creative_inventory")) return "크리에이티브 인벤토리";
+  if (["inworld_menu_background.png", "inworld_menu_list_background.png", "inworld_header_separator.png", "inworld_footer_separator.png"].includes(fileName)
+    || value.includes("/gui/sprites/pause_menu/")) return "일시 정지 메뉴";
+  if (value.includes("/gui/title/") || ["panorama_0.png", "panorama_1.png", "panorama_2.png", "panorama_3.png", "panorama_4.png", "panorama_5.png"].includes(fileName)) return "타이틀 화면";
+  if (["options_background.png", "menu_background.png", "menu_list_background.png", "header_separator.png", "footer_separator.png"].includes(fileName)
+    || (value.includes("/gui/sprites/icon/") && ["accessibility", "language", "realms_news", "controls", "video", "sound", "resource_pack"].some((name) => fileName.includes(name)))) return "설정 메뉴";
+  if (value.includes("/gui/advancements/") || value.includes("/gui/sprites/advancements/")) return "발전 과제";
+  if (value.includes("widgets") || value.includes("widget") || value.includes("button") || value.includes("slider") || value.includes("tab") || value.includes("recipe_book")) return "위젯";
+  if ((value.includes("/sprites/") && value.includes("icon")) || value.includes("/icons/")) return "아이콘";
+  if (value.includes("pumpkinblur") || value.includes("vignette") || value.includes("underwater") || value.includes("spyglass_scope") || value.includes("powder_snow_outline")) return "화면 효과";
   return "기타 UI";
+}
 }
 
 const EXACT_TEXTURE_NAMES: Record<string, string> = {
@@ -461,29 +464,31 @@ function getTextureDisplayName(path: string, category: string, fallbackNumber: n
 }
 
 function getTextureEnglishAliases(path: string): string[] {
-  const value = path.toLowerCase();
+  const value = path.toLowerCase().replaceAll(String.fromCharCode(92), "/");
+  const fileName = value.split("/").pop() ?? value;
   const aliases: string[] = [];
-  if (/generic_54|chest|shulker|barrel/.test(value)) aliases.push("chest", "large chest", "container", "storage");
-  if (/inventory/.test(value)) aliases.push("inventory", "player inventory");
-  if (/crafter/.test(value)) aliases.push("crafter", "automatic crafter", "auto crafting", "crafter GUI");
-  if (/crafting_table|crafting/.test(value)) aliases.push("crafting table", "workbench", "crafting");
-  if (/furnace|blast_furnace|smoker/.test(value)) aliases.push("furnace", "blast furnace", "smoker");
-  if (/anvil/.test(value)) aliases.push("anvil");
-  if (/smithing/.test(value)) aliases.push("smithing table");
-  if (/brewing/.test(value)) aliases.push("brewing stand");
-  if (/widgets|widget/.test(value)) aliases.push("widgets", "ui widget", "button");
-  if (/icons\.png|crosshair|hotbar|heart|armor|food|air_meter/.test(value)) aliases.push("hud", "icons", "status bar");
-  if (/creative_inventory/.test(value)) aliases.push("creative inventory", "creative mode inventory", "creative tabs", "creative search tab", "creative item tab", "creative survival tab");
-  if (/inworld_(?:menu_background|menu_list_background|header_separator|footer_separator)\\.png$|gui\\/sprites\\/pause_menu\\//.test(value)) aliases.push("pause menu", "in-game menu", "escape menu", "game menu", "pause screen", "inworld menu");
-  if (value.includes("/gui/title/") || /panorama_[0-5]\\.png$/.test(value)) aliases.push("title screen", "main menu", "minecraft title", "minecraft logo", "title panorama", "panorama background", "title background", "edition logo");
-  if (/options_background\\.png$|menu_background\\.png$|menu_list_background\\.png$|header_separator\\.png$|footer_separator\\.png$/.test(value)
-    || (value.includes("/gui/sprites/icon/") && /accessibility|language|realms_news|controls|video|sound|resource_pack/.test(value))) aliases.push("options", "options screen", "settings menu", "game settings", "video settings", "sound settings", "controls menu", "accessibility settings", "language settings");
-  if (/gui\\/advancements\\/|gui\\/sprites\\/advancements\\//.test(value)) aliases.push("advancements", "advancement screen", "achievement screen", "advancement tab", "advancement frame", "task frame", "goal frame", "challenge frame");
-  if (/book\\.png$|page_(?:backward|forward)/.test(value)) aliases.push("book screen", "written book", "writable book", "book and quill", "book page", "page turn");
-  if (/recipe/.test(value)) aliases.push("recipe book", "recipe button");
-  if (/(?:^|\\/)gui\\/container\\/(?:villager|villager2|merchant)\\.png$/.test(value)) aliases.push("villager", "merchant", "trading", "trade screen");
-  if (/(?:^|\\/)gui\\/container\\/beacon\\.png$/.test(value)) aliases.push("beacon", "beacon GUI", "payment slot");
+  if (value.includes("generic_54") || value.includes("chest") || value.includes("shulker") || value.includes("barrel")) aliases.push("chest", "large chest", "container", "storage");
+  if (value.includes("inventory")) aliases.push("inventory", "player inventory");
+  if (value.includes("crafter")) aliases.push("crafter", "automatic crafter", "auto crafting", "crafter GUI");
+  if (value.includes("crafting_table") || value.includes("crafting")) aliases.push("crafting table", "workbench", "crafting");
+  if (value.includes("furnace") || value.includes("blast_furnace") || value.includes("smoker")) aliases.push("furnace", "blast furnace", "smoker");
+  if (value.includes("anvil")) aliases.push("anvil");
+  if (value.includes("smithing")) aliases.push("smithing table");
+  if (value.includes("brewing")) aliases.push("brewing stand");
+  if (value.includes("widgets") || value.includes("widget")) aliases.push("widgets", "ui widget", "button");
+  if (fileName === "icons.png" || value.includes("crosshair") || value.includes("hotbar") || value.includes("heart") || value.includes("armor") || value.includes("food") || value.includes("air_meter")) aliases.push("hud", "icons", "status bar");
+  if (value.includes("creative_inventory")) aliases.push("creative inventory", "creative mode inventory", "creative tabs", "creative search tab", "creative item tab", "creative survival tab");
+  if (value.includes("/gui/sprites/pause_menu/") || ["inworld_menu_background.png", "inworld_menu_list_background.png", "inworld_header_separator.png", "inworld_footer_separator.png"].includes(fileName)) aliases.push("pause menu", "in-game menu", "escape menu", "game menu", "pause screen", "inworld menu");
+  if (value.includes("/gui/title/") || fileName.startsWith("panorama_")) aliases.push("title screen", "main menu", "minecraft title", "minecraft logo", "title panorama", "panorama background", "title background", "edition logo");
+  if (["options_background.png", "menu_background.png", "menu_list_background.png", "header_separator.png", "footer_separator.png"].includes(fileName)
+    || (value.includes("/gui/sprites/icon/") && ["accessibility", "language", "realms_news", "controls", "video", "sound", "resource_pack"].some((name) => fileName.includes(name)))) aliases.push("options", "options screen", "settings menu", "game settings", "video settings", "sound settings", "controls menu", "accessibility settings", "language settings");
+  if (value.includes("/gui/advancements/") || value.includes("/gui/sprites/advancements/")) aliases.push("advancements", "advancement screen", "achievement screen", "advancement tab", "advancement frame", "task frame", "goal frame", "challenge frame");
+  if (fileName === "book.png" || fileName.startsWith("page_backward") || fileName.startsWith("page_forward")) aliases.push("book screen", "written book", "writable book", "book and quill", "book page", "page turn");
+  if (value.includes("recipe")) aliases.push("recipe book", "recipe button");
+  if (["villager.png", "villager2.png", "merchant.png"].some((name) => value.endsWith("/gui/container/" + name))) aliases.push("villager", "merchant", "trading", "trade screen");
+  if (value.endsWith("/gui/container/beacon.png")) aliases.push("beacon", "beacon GUI", "payment slot");
   return aliases;
+}
 }
 
 function createTextureSearchText(path: string, name: string, category: string, displayName: string): string {
@@ -496,64 +501,67 @@ function createTextureSearchText(path: string, name: string, category: string, d
 // 각 바닐라 GUI 화면에 실제로 사용되는 텍스처를 파일 경로와 이름으로 연결합니다.
 // 버전별로 파일이 통합/분리되어 있기 때문에 폴더명과 텍스처 이름을 함께 검사합니다.
 function matchesVanillaPage(texture: ImportedTexture, page: string): boolean {
-  const path = texture.path.replace(/\\/g, "/").toLowerCase();
+  const path = texture.path.replaceAll(String.fromCharCode(92), "/").toLowerCase();
+  const fileName = path.split("/").pop() ?? path;
   switch (page) {
     case "HUD":
-      return /(?:^|\/)(?:icons|widgets|bars)\.png$|(?:^|\/)hud(?:\/|$)|crosshair|hotbar|heart|armor|food|air_meter|experience_bar|jump_bar|vehicle_health|mount_health/.test(path);
+      return ["icons.png", "widgets.png", "bars.png"].includes(fileName) || path.includes("/hud/") || path.includes("crosshair") || path.includes("hotbar") || path.includes("heart") || path.includes("armor") || path.includes("food") || path.includes("air_meter") || path.includes("experience_bar") || path.includes("jump_bar") || path.includes("vehicle_health") || path.includes("mount_health");
     case "인벤토리":
-      return /inventory|player_inventory/.test(path);
+      return path.includes("inventory") || path.includes("player_inventory");
     case "말 인벤토리":
-      return /(?:^|\\/)gui\\/container\\/horse\\.png$/.test(path);
+      return path.endsWith("/gui/container/horse.png");
     case "상자":
-      return /generic_(?:9|27|54)|chest|shulker|barrel|dispenser|dropper/.test(path);
+      return path.includes("generic_9") || path.includes("generic_27") || path.includes("generic_54") || path.includes("chest") || path.includes("shulker") || path.includes("barrel") || path.includes("dispenser") || path.includes("dropper");
     case "호퍼":
-      return /hopper/.test(path);
+      return path.includes("hopper");
     case "마법 부여대":
-      return /enchanting_table|enchanting/.test(path);
+      return path.includes("enchanting_table") || path.includes("enchanting");
     case "베틀":
-      return /(?:^|\\/)loom\\.png$|\\/loom\\//.test(path);
+      return fileName === "loom.png" || path.includes("/loom/");
     case "지도 제작대":
-      return /cartography_table/.test(path);
+      return path.includes("cartography_table");
     case "작업대":
-      return /crafting|recipe_book|recipe_button/.test(path);
+      return path.includes("crafting") || path.includes("recipe_book") || path.includes("recipe_button");
     case "자동 제작기":
-      return /(?:^|\/)crafter\.png$|(?:^|\/)crafter\//.test(path);
+      return fileName === "crafter.png" || path.includes("/crafter/");
     case "돌절단기":
-      return /stonecutter/.test(path);
+      return path.includes("stonecutter");
     case "책 UI":
-      return /book\\.png$|page_(?:backward|forward)(?:_highlighted)?\\.png$/.test(path);
+      return fileName === "book.png" || fileName.startsWith("page_backward") || fileName.startsWith("page_forward");
     case "크리에이티브 인벤토리":
       return path.includes("/creative_inventory/");
     case "발전 과제":
       return path.includes("/gui/advancements/") || path.includes("/gui/sprites/advancements/");
     case "일시 정지 메뉴":
-      return /inworld_(?:menu_background|menu_list_background|header_separator|footer_separator)\\.png$/.test(path) || path.includes("/gui/sprites/pause_menu/");
+      return ["inworld_menu_background.png", "inworld_menu_list_background.png", "inworld_header_separator.png", "inworld_footer_separator.png"].includes(fileName)
+        || path.includes("/gui/sprites/pause_menu/");
     case "타이틀 화면":
-      return path.includes("/gui/title/") || /panorama_[0-5]\\.png$/.test(path);
+      return path.includes("/gui/title/") || ["panorama_0.png", "panorama_1.png", "panorama_2.png", "panorama_3.png", "panorama_4.png", "panorama_5.png"].includes(fileName);
     case "설정 메뉴":
-      return /options_background\\.png$|menu_background\\.png$|menu_list_background\\.png$|header_separator\\.png$|footer_separator\\.png$/.test(path)
-        || (path.includes("/gui/sprites/icon/") && /accessibility|language|realms_news|controls|video|sound|resource_pack/.test(path));
+      return ["options_background.png", "menu_background.png", "menu_list_background.png", "header_separator.png", "footer_separator.png"].includes(fileName)
+        || (path.includes("/gui/sprites/icon/") && ["accessibility", "language", "realms_news", "controls", "video", "sound", "resource_pack"].some((name) => fileName.includes(name)));
     case "신호기":
-      return /(?:^|\\/)gui\\/container\\/beacon\\.png$/.test(path);
+      return path.endsWith("/gui/container/beacon.png");
     case "주민 거래":
-      return /(?:^|\\/)gui\\/container\\/(?:villager|villager2|merchant)\\.png$/.test(path);
+      return ["villager.png", "villager2.png", "merchant.png"].includes(fileName) && path.includes("/gui/container/");
     case "화로":
-      return /furnace|blast_furnace|smoker/.test(path);
+      return path.includes("furnace") || path.includes("blast_furnace") || path.includes("smoker");
     case "모루":
-      return /anvil/.test(path);
+      return path.includes("anvil");
     case "숫돌":
-      return /grindstone/.test(path);
+      return path.includes("grindstone");
     case "대장장이 작업대":
-      return /smithing/.test(path);
+      return path.includes("smithing");
     case "양조기":
-      return /brewing/.test(path);
+      return path.includes("brewing");
     case "발사기·공급기":
-      return /(?:^|\/)(?:dispenser|dropper)\.png$/.test(path) || /(?:dispenser|dropper)/.test(path);
+      return fileName === "dispenser.png" || fileName === "dropper.png";
     case "위젯":
-      return /widgets?\.png$|(?:^|\/)widget(?:s)?\/|button|slider|tab|spectator_widgets/.test(path);
+      return fileName === "widgets.png" || fileName === "spectator_widgets.png" || path.includes("/widget/") || path.includes("/widgets/") || path.includes("button") || path.includes("slider") || path.includes("tab");
     default:
       return false;
   }
+}
 }
 
 function findTextureBySuffix(textures: ImportedTexture[], ...suffixes: string[]): ImportedTexture | undefined {
@@ -3978,7 +3986,6 @@ function App() {
     || texture.path.toLocaleLowerCase().includes(advancementSearchText)
     || getTextureEnglishAliases(texture.path).some((alias) => alias.includes(advancementSearchText))
   );
-  const advancementWindowTexture = filteredAdvancementTextures.find((texture) => texture.path.toLowerCase().endsWith("/gui/advancements/window.png"));
   const advancementBackgrounds = filteredAdvancementTextures.filter((texture) => texture.path.toLowerCase().includes("/gui/advancements/backgrounds/"));
   const advancementSprites = filteredAdvancementTextures.filter((texture) => texture.path.toLowerCase().includes("/gui/sprites/advancements/"));
   const pauseMenuTextures = vanillaLibraryTextures.filter((texture) => matchesVanillaPage(texture, "일시 정지 메뉴"));
@@ -5868,7 +5875,7 @@ function App() {
                 )}
               </div>
               <div style={{ flex: "0 0 auto", padding: "7px 9px", border: "1px solid #3b414e", borderRadius: 6, background: "#191d25", color: "#8992a3", fontSize: 9, display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
-                <span>{horseMountType === "horse" ? "안장 1칸 · 말 갑옷 1칸" : horseMountType === "llama" ? `라마 카펫 1칸 · 상자 ${horseHasChest ? `${llamaCargoColumnCount * 3}칸` : "없음"}` : `안장 1칸 · 상자 ${horseHasChest ? "15칸" : "없음"}`} · 플레이어 27칸 · 핫바 9칸</span>
+                <span>{horseMountType === "horse" ? "안장 1칸 · 말 갑옷 1칸" : horseMountType === "llama" ? `라마 카펫 1칸 · 상자 ${horseHasChest ? `${llamaCargoColumns * 3}칸` : "없음"}` : `안장 1칸 · 상자 ${horseHasChest ? "15칸" : "없음"}`} · 플레이어 27칸 · 핫바 9칸</span>
                 <span>176 × 166px · {horseBackgroundTexture ? `${horseBackgroundTexture.width} × ${horseBackgroundTexture.height}px 원본` : "원본 텍스처 없음"}</span>
               </div>
               <div style={{ color: "#788394", fontSize: 9 }}>안장·말 갑옷·라마 카펫의 빈 슬롯 표시는 게임에서 별도 스프라이트로 그려질 수 있습니다. 슬롯 위치를 선택해 개별 편집하고, 상자 슬롯은 장착 및 라마 힘 설정에 따라 미리보기에서 바뀝니다.</div>
