@@ -5492,10 +5492,6 @@ function App() {
       scaleY,
     };
   })();
-  const hoverWorkbenchRegion = vanillaWorkbenchActiveRef.current && hoverPoint
-    ? vanillaWorkbenchRegionsRef.current.find((region) => hoverPoint.x >= region.x && hoverPoint.y >= region.y && hoverPoint.x < region.x + region.drawWidth && hoverPoint.y < region.y + region.drawHeight)
-    : undefined;
-  const hoverBrushScale = hoverWorkbenchRegion?.scale ?? 1;
   const isPointerOverSelection = Boolean(
     hoverPoint && selectionRect
     && hoverPoint.x >= selectionRect.x
