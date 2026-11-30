@@ -1125,6 +1125,34 @@ function App() {
     historyRestoreTokenRef.current += 1;
   }, []);
 
+  // pointermove보다 잦은 원시 포인터 샘플을 받아 브러시 표시만 즉시 추적합니다.
+  // 지원되지 않는 환경에서는 아래 React pointermove 경로가 그대로 대체 동작합니다.
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || (tool !== "pencil" && tool !== "eraser")) return;
+
+    const handleRawPointerUpdate = (event: PointerEvent) => {
+      const bounds = canvas.getBoundingClientRect();
+      if (bounds.width <= 0 || bounds.height <= 0) return;
+      const { width, height } = sizeRef.current;
+      let sample = event;
+      try {
+        const coalesced = event.getCoalescedEvents?.();
+        if (coalesced && coalesced.length > 0) sample = coalesced[coalesced.length - 1];
+      } catch {
+        // Chromium 환경에서 coalesced samples를 지원하지 않으면 원본 이벤트를 사용합니다.
+      }
+      const point = {
+        x: Math.max(0, Math.min(width - 1, Math.floor(((sample.clientX - bounds.left) * width) / bounds.width))),
+        y: Math.max(0, Math.min(height - 1, Math.floor(((sample.clientY - bounds.top) * height) / bounds.height))),
+      };
+      updateBrushPreviewPositionAt(canvas, sample.clientX, sample.clientY, point);
+    };
+
+    canvas.addEventListener("pointerrawupdate", handleRawPointerUpdate, { passive: true });
+    return () => canvas.removeEventListener("pointerrawupdate", handleRawPointerUpdate);
+  }, [tool, brushSize, brushShape, canvasWidth, canvasHeight]);
+
   useEffect(() => {
     try {
       const storedPalette = parseStoredPalette(window.localStorage.getItem(PALETTE_STORAGE_KEY));
@@ -1388,10 +1416,9 @@ function App() {
     return nearestDistance <= 12 ? nearest : null;
   }
 
-  function updateBrushPreviewPosition(event: ReactPointerEvent<HTMLCanvasElement>, point: Point) {
+  function updateBrushPreviewPositionAt(canvas: HTMLCanvasElement, clientX: number, clientY: number, point: Point) {
     const preview = brushPreviewRef.current;
     if (!preview) return;
-    const canvas = event.currentTarget;
     const stage = canvas.parentElement;
     if (!stage) return;
     const canvasBounds = canvas.getBoundingClientRect();
@@ -1417,12 +1444,15 @@ function App() {
     const scaleX = canvasBounds.width / width;
     const scaleY = canvasBounds.height / height;
 
-    // React 상태 갱신을 기다리지 않고 포인터 이벤트에서 오버레이 위치를 바로 이동합니다.
-    preview.style.left = `${canvasBounds.left - stageBounds.left + left * scaleX}px`;
-    preview.style.top = `${canvasBounds.top - stageBounds.top + top * scaleY}px`;
+    // left/top 레이아웃을 매번 다시 계산하지 않고 transform만 바꿔 합성 레이어에서 이동합니다.
+    preview.style.transform = `translate3d(${canvasBounds.left - stageBounds.left + left * scaleX}px, ${canvasBounds.top - stageBounds.top + top * scaleY}px, 0)`;
     preview.style.width = `${visibleWidth * scaleX}px`;
     preview.style.height = `${visibleHeight * scaleY}px`;
     preview.style.display = visibleWidth > 0 && visibleHeight > 0 ? "block" : "none";
+  }
+
+  function updateBrushPreviewPosition(event: ReactPointerEvent<HTMLCanvasElement>, point: Point) {
+    updateBrushPreviewPositionAt(event.currentTarget, event.clientX, event.clientY, point);
   }
 
   function updateHoverCursor(event: ReactPointerEvent<HTMLCanvasElement>, point: Point) {
@@ -5799,6 +5829,8 @@ function App() {
                   position: "absolute",
                   left: 0,
                   top: 0,
+                  transform: "translate3d(0, 0, 0)",
+                  willChange: "transform",
                   width: 0,
                   height: 0,
                   display: "none",
