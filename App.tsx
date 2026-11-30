@@ -305,6 +305,7 @@ function classifyUiTexture(path: string): string {
   if (/enchanting_table|enchanting/.test(value)) return "마법 부여대";
   if (/loom/.test(value)) return "베틀";
   if (/book\\.png$|page_(?:backward|forward)(?:_highlighted)?\\.png$/.test(value)) return "책 UI";
+  if (/creative_inventory/.test(value)) return "크리에이티브 인벤토리";
   if (/widgets|widget|button|slider|tab|recipe_book/.test(value)) return "위젯";
   if (/\/sprites\/.*icon|\/icons\//.test(value)) return "아이콘";
   if (/pumpkinblur|vignette|underwater|spyglass_scope|powder_snow_outline/.test(value)) return "화면 효과";
@@ -326,6 +327,16 @@ const EXACT_TEXTURE_NAMES: Record<string, string> = {
   "page_backward_highlighted": "책 이전 페이지 버튼 (강조)",
   "page_forward": "책 다음 페이지 버튼",
   "page_forward_highlighted": "책 다음 페이지 버튼 (강조)",
+  "tab_items": "크리에이티브 아이템 탭",
+  "tab_item_search": "크리에이티브 검색 탭",
+  "tab_inventory": "크리에이티브 생존 인벤토리 탭",
+  "tabs": "크리에이티브 탭 통합 텍스처",
+  "tab_top_selected_1": "상단 선택 탭 1",
+  "tab_top_unselected_1": "상단 비선택 탭 1",
+  "tab_bottom_selected_1": "하단 선택 탭 1",
+  "tab_bottom_unselected_1": "하단 비선택 탭 1",
+  "scroller": "크리에이티브 목록 스크롤 손잡이",
+  "scroller_disabled": "크리에이티브 비활성 스크롤 손잡이",
   "furnace": "화로",
   "blast_furnace": "용광로",
   "smoker": "훈연기",
@@ -408,6 +419,7 @@ function getTextureEnglishAliases(path: string): string[] {
   if (/brewing/.test(value)) aliases.push("brewing stand");
   if (/widgets|widget/.test(value)) aliases.push("widgets", "ui widget", "button");
   if (/icons\.png|crosshair|hotbar|heart|armor|food|air_meter/.test(value)) aliases.push("hud", "icons", "status bar");
+  if (/creative_inventory/.test(value)) aliases.push("creative inventory", "creative mode inventory", "creative tabs", "creative search tab", "creative item tab", "creative survival tab");
   if (/book\\.png$|page_(?:backward|forward)/.test(value)) aliases.push("book screen", "written book", "writable book", "book and quill", "book page", "page turn");
   if (/recipe/.test(value)) aliases.push("recipe book", "recipe button");
   if (/(?:^|\\/)gui\\/container\\/(?:villager|villager2|merchant)\\.png$/.test(value)) aliases.push("villager", "merchant", "trading", "trade screen");
@@ -451,6 +463,8 @@ function matchesVanillaPage(texture: ImportedTexture, page: string): boolean {
       return /stonecutter/.test(path);
     case "책 UI":
       return /book\\.png$|page_(?:backward|forward)(?:_highlighted)?\\.png$/.test(path);
+    case "크리에이티브 인벤토리":
+      return path.includes("/creative_inventory/");
     case "신호기":
       return /(?:^|\\/)gui\\/container\\/beacon\\.png$/.test(path);
     case "주민 거래":
@@ -506,7 +520,7 @@ function parseStoredPalette(value: string | null): string[] | null {
   }
 }
 
-const vanillaItems = ["인벤토리", "말 인벤토리", "상자", "작업대", "자동 제작기", "책 UI", "돌절단기", "신호기", "주민 거래", "화로", "모루", "숫돌", "대장장이 작업대", "양조기", "발사기·공급기", "호퍼", "마법 부여대", "베틀", "지도 제작대", "위젯", "HUD"];
+const vanillaItems = ["인벤토리", "말 인벤토리", "상자", "작업대", "자동 제작기", "책 UI", "크리에이티브 인벤토리", "돌절단기", "신호기", "주민 거래", "화로", "모루", "숫돌", "대장장이 작업대", "양조기", "발사기·공급기", "호퍼", "마법 부여대", "베틀", "지도 제작대", "위젯", "HUD"];
 const customPages = ["메인 메뉴", "상점", "퀘스트", "워프", "스탯"];
 const toolItems: [Tool, string, string][] = [
   ["select", "선택", "V"], ["move", "이동", "M"], ["pencil", "연필", "B"],
@@ -659,6 +673,7 @@ function App() {
   const [horseHasChest, setHorseHasChest] = useState(false);
   const [llamaCargoColumns, setLlamaCargoColumns] = useState(5);
   const [widgetAssetSearch, setWidgetAssetSearch] = useState("");
+  const [creativeInventoryAssetSearch, setCreativeInventoryAssetSearch] = useState("");
   const [selectedFurnaceType, setSelectedFurnaceType] = useState<"furnace" | "blast_furnace" | "smoker">("furnace");
   const [selectedChestSize, setSelectedChestSize] = useState<"single" | "double">("single");
   const [chestPreviewBackgroundDataUrl, setChestPreviewBackgroundDataUrl] = useState<string | null>(null);
@@ -2862,6 +2877,9 @@ function App() {
   const bookPageBackwardHighlightedTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/sprites/widget/page_backward_highlighted.png", "/gui/sprites/widget/page_backward_highlighted.png", "/sprites/widget/page_backward_highlighted.png");
   const bookPageForwardTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/sprites/widget/page_forward.png", "/gui/sprites/widget/page_forward.png", "/sprites/widget/page_forward.png");
   const bookPageForwardHighlightedTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/sprites/widget/page_forward_highlighted.png", "/gui/sprites/widget/page_forward_highlighted.png", "/sprites/widget/page_forward_highlighted.png");
+  const creativeTabItemsTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/creative_inventory/tab_items.png", "/gui/container/creative_inventory/tab_items.png");
+  const creativeTabSearchTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/creative_inventory/tab_item_search.png", "/gui/container/creative_inventory/tab_item_search.png");
+  const creativeTabInventoryTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/creative_inventory/tab_inventory.png", "/gui/container/creative_inventory/tab_inventory.png");
   const furnaceBackgroundTextures = {
     furnace: findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/furnace.png", "/gui/container/furnace.png", "/furnace.png"),
     blast_furnace: findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/blast_furnace.png", "/gui/container/blast_furnace.png", "/blast_furnace.png"),
@@ -3870,6 +3888,16 @@ function App() {
       slot: chestPreviewSlots.find((candidate) => candidate.id === slotId),
     }))
     .filter((entry) => Boolean(entry.slot));
+  const creativeInventoryTextures = vanillaLibraryTextures.filter((texture) => matchesVanillaPage(texture, "크리에이티브 인벤토리"));
+  const creativeInventorySearchText = creativeInventoryAssetSearch.trim().toLocaleLowerCase();
+  const filteredCreativeInventoryTextures = creativeInventoryTextures.filter((texture) =>
+    !creativeInventorySearchText
+    || texture.displayName.toLocaleLowerCase().includes(creativeInventorySearchText)
+    || texture.path.toLocaleLowerCase().includes(creativeInventorySearchText)
+    || getTextureEnglishAliases(texture.path).some((alias) => alias.includes(creativeInventorySearchText))
+  );
+  const creativeInventoryMainSheets = filteredCreativeInventoryTextures.filter((texture) => texture.path.toLowerCase().includes("/container/creative_inventory/") && !texture.path.toLowerCase().includes("/sprites/") && texture.path.toLowerCase().endsWith(".png"));
+  const creativeInventorySprites = filteredCreativeInventoryTextures.filter((texture) => texture.path.toLowerCase().includes("/sprites/container/creative_inventory/"));
   const widgetTextures = vanillaLibraryTextures.filter((texture) => matchesVanillaPage(texture, "위젯"));
   const widgetSearchText = widgetAssetSearch.trim().toLocaleLowerCase();
   const filteredWidgetTextures = widgetTextures.filter((texture) =>
@@ -3945,9 +3973,10 @@ function App() {
   const isHorseWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "말 인벤토리" && vanillaWorkbenchActive;
   const isCrafterWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "자동 제작기" && vanillaWorkbenchActive;
   const isBookWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "책 UI" && vanillaWorkbenchActive;
+  const isCreativeInventoryWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "크리에이티브 인벤토리" && vanillaWorkbenchActive;
   const isDispenserWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "발사기·공급기" && vanillaWorkbenchActive;
   const isWidgetWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "위젯" && vanillaWorkbenchActive;
-  const isVanillaWorkbench = isHudWorkbench || isInventoryWorkbench || isChestWorkbench || isCraftingWorkbench || isFurnaceWorkbench || isAnvilWorkbench || isSmithingWorkbench || isBrewingWorkbench || isHopperWorkbench || isEnchantingWorkbench || isLoomWorkbench || isCartographyWorkbench || isGrindstoneWorkbench || isStonecutterWorkbench || isBeaconWorkbench || isVillagerWorkbench || isHorseWorkbench || isCrafterWorkbench || isBookWorkbench || isDispenserWorkbench || isWidgetWorkbench;
+  const isVanillaWorkbench = isHudWorkbench || isInventoryWorkbench || isChestWorkbench || isCraftingWorkbench || isFurnaceWorkbench || isAnvilWorkbench || isSmithingWorkbench || isBrewingWorkbench || isHopperWorkbench || isEnchantingWorkbench || isLoomWorkbench || isCartographyWorkbench || isGrindstoneWorkbench || isStonecutterWorkbench || isBeaconWorkbench || isVillagerWorkbench || isHorseWorkbench || isCrafterWorkbench || isBookWorkbench || isCreativeInventoryWorkbench || isDispenserWorkbench || isWidgetWorkbench;
 
   // 파일 불러오기는 캔버스 도구막대가 아닌 왼쪽 프로젝트 탐색기에서만 제공합니다.
   const explorerImportControls = (
@@ -3967,7 +3996,7 @@ function App() {
     </div>
   );
 
-  async function openVanillaHudTextureEditor(texture: ImportedTexture, initial = false, page: "HUD" | "인벤토리" | "상자" | "작업대" | "화로" | "모루" | "대장장이 작업대" | "양조기" | "발사기·공급기" | "호퍼" | "마법 부여대" | "베틀" | "지도 제작대" | "숫돌" | "돌절단기" | "신호기" | "주민 거래" | "말 인벤토리" | "자동 제작기" | "책 UI" | "위젯" = "HUD", baseLayerDataUrl?: string, isInventorySlotArtwork = false) {
+  async function openVanillaHudTextureEditor(texture: ImportedTexture, initial = false, page: "HUD" | "인벤토리" | "상자" | "작업대" | "화로" | "모루" | "대장장이 작업대" | "양조기" | "발사기·공급기" | "호퍼" | "마법 부여대" | "베틀" | "지도 제작대" | "숫돌" | "돌절단기" | "신호기" | "주민 거래" | "말 인벤토리" | "자동 제작기" | "책 UI" | "크리에이티브 인벤토리" | "위젯" = "HUD", baseLayerDataUrl?: string, isInventorySlotArtwork = false) {
     if (!initial && !vanillaWorkbenchActiveRef.current) return;
     if (!initial && selectedWorkbenchTexturePath === texture.path) return;
 
@@ -4476,6 +4505,17 @@ function App() {
     await openVanillaHudTextureEditor(bookBackgroundTexture, true, "책 UI");
   }
 
+  async function buildVanillaCreativeInventoryWorkbench() {
+    if (vanillaWorkbenchActiveRef.current) return;
+    const firstTexture = creativeTabItemsTexture ?? creativeTabSearchTexture ?? creativeTabInventoryTexture ?? creativeInventoryTextures[0];
+    if (!firstTexture) {
+      setNotice("크리에이티브 인벤토리 텍스처를 찾지 못했습니다. Minecraft JAR 또는 리소스팩 ZIP을 불러와 주세요.");
+      return;
+    }
+    setNotice("크리에이티브 인벤토리 텍스처 편집 화면을 준비하고 있습니다...");
+    await openVanillaHudTextureEditor(firstTexture, true, "크리에이티브 인벤토리");
+  }
+
   async function buildVanillaChestWorkbench() {
     if (vanillaWorkbenchActiveRef.current) return;
     let size = selectedChestSize;
@@ -4911,6 +4951,7 @@ function App() {
     if (selectedVanillaPage === "작업대") void buildVanillaCraftingWorkbench();
     if (selectedVanillaPage === "자동 제작기") void buildVanillaCrafterWorkbench();
     if (selectedVanillaPage === "책 UI") void buildVanillaBookWorkbench();
+    if (selectedVanillaPage === "크리에이티브 인벤토리") void buildVanillaCreativeInventoryWorkbench();
     if (selectedVanillaPage === "화로") void buildVanillaFurnaceWorkbench();
     if (selectedVanillaPage === "모루") void buildVanillaAnvilWorkbench();
     if (selectedVanillaPage === "대장장이 작업대") void buildVanillaSmithingWorkbench();
@@ -5002,7 +5043,7 @@ function App() {
         </div>
         <div className="project-name"><span className="status-dot" />새 프로젝트 {!saved && <span className="unsaved">*</span>}</div>
         <div className="top-actions">
-          <button onClick={isVanillaWorkbench ? () => { syncVanillaWorkbenchTextures(); setNotice(`${isBookWorkbench ? "책 GUI" : isCrafterWorkbench ? "자동 제작기" : isHudWorkbench ? "HUD" : "인벤토리"} 텍스처를 미리보기 데이터에 반영했습니다.`); } : downloadPng}>{isVanillaWorkbench ? "미리보기 갱신" : "PNG 저장"}</button>
+          <button onClick={isVanillaWorkbench ? () => { syncVanillaWorkbenchTextures(); setNotice(`${isCreativeInventoryWorkbench ? "크리에이티브 인벤토리" : isBookWorkbench ? "책 GUI" : isCrafterWorkbench ? "자동 제작기" : isHudWorkbench ? "HUD" : "인벤토리"} 텍스처를 미리보기 데이터에 반영했습니다.`); } : downloadPng}>{isVanillaWorkbench ? "미리보기 갱신" : "PNG 저장"}</button>
           <button onClick={undo} disabled={!canUndo}>실행 취소</button>
           <button onClick={redo} disabled={!canRedo}>다시 실행</button>
           {!isVanillaWorkbench && <button onClick={() => window.alert("인게임 미리보기는 다음 개발 단계에서 연결할게요.")}>미리보기</button>}
@@ -5182,7 +5223,7 @@ function App() {
             </div>
           ) : (
           <>
-          <div className="document-tab"><span className="document-icon">▧</span>{isVanillaWorkbench ? `${selectedWorkbenchTexture?.displayName ?? (isHudWorkbench ? "HUD 스프라이트" : isChestWorkbench ? "상자 텍스처" : isCraftingWorkbench ? "작업대 텍스처" : isFurnaceWorkbench ? "화로 텍스처" : isAnvilWorkbench ? "모루 텍스처" : isSmithingWorkbench ? "대장장이 작업대 텍스처" : isBrewingWorkbench ? "양조기 텍스처" : isDispenserWorkbench ? "발사기·공급기 텍스처" : isHopperWorkbench ? "호퍼 텍스처" : isEnchantingWorkbench ? "마법 부여대 텍스처" : isLoomWorkbench ? "베틀 텍스처" : isCartographyWorkbench ? "지도 제작대 텍스처" : isGrindstoneWorkbench ? "숫돌 텍스처" : isStonecutterWorkbench ? "돌절단기 텍스처" : isBeaconWorkbench ? "신호기 텍스처" : isVillagerWorkbench ? "주민 거래 텍스처" : isHorseWorkbench ? "말 인벤토리 텍스처" : isCrafterWorkbench ? "자동 제작기 텍스처" : isBookWorkbench ? "책 GUI 텍스처" : isWidgetWorkbench ? "위젯" : selectedInventorySlotTitle || "인벤토리 텍스처")} 편집` : selected}<span className="tab-close">×</span></div>
+          <div className="document-tab"><span className="document-icon">▧</span>{isVanillaWorkbench ? `${selectedWorkbenchTexture?.displayName ?? (isHudWorkbench ? "HUD 스프라이트" : isChestWorkbench ? "상자 텍스처" : isCraftingWorkbench ? "작업대 텍스처" : isFurnaceWorkbench ? "화로 텍스처" : isAnvilWorkbench ? "모루 텍스처" : isSmithingWorkbench ? "대장장이 작업대 텍스처" : isBrewingWorkbench ? "양조기 텍스처" : isDispenserWorkbench ? "발사기·공급기 텍스처" : isHopperWorkbench ? "호퍼 텍스처" : isEnchantingWorkbench ? "마법 부여대 텍스처" : isLoomWorkbench ? "베틀 텍스처" : isCartographyWorkbench ? "지도 제작대 텍스처" : isGrindstoneWorkbench ? "숫돌 텍스처" : isStonecutterWorkbench ? "돌절단기 텍스처" : isBeaconWorkbench ? "신호기 텍스처" : isVillagerWorkbench ? "주민 거래 텍스처" : isHorseWorkbench ? "말 인벤토리 텍스처" : isCrafterWorkbench ? "자동 제작기 텍스처" : isBookWorkbench ? "책 GUI 텍스처" : isCreativeInventoryWorkbench ? "크리에이티브 인벤토리 텍스처" : isWidgetWorkbench ? "위젯" : selectedInventorySlotTitle || "인벤토리 텍스처")} 편집` : selected}<span className="tab-close">×</span></div>
           <div className="canvas-toolbar" style={{ overflowX: "auto", justifyContent: "flex-start" }}>
             <div className="tool-group">
               {toolItems.map(([id, label, shortcut]) => <button key={id} title={id === "select" ? "바깥 드래그: 선택 · 안쪽 드래그: 이동 · 테두리 조절점 드래그: 크기 변경 (V)" : `${label} (${shortcut})`} className={tool === id ? "tool active-tool" : "tool"} onClick={() => setTool(id)}>{label}</button>)}
@@ -5200,7 +5241,7 @@ function App() {
           </div>
 
           <div className="canvas-area" style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, display: "flex", flexDirection: "column" }}>
-            <div className="canvas-caption" style={{ flex: "0 0 auto" }}><span>{isVanillaWorkbench ? `${selectedWorkbenchTexture?.displayName ?? (isCraftingWorkbench ? "작업대 텍스처" : isFurnaceWorkbench ? "화로 텍스처" : isAnvilWorkbench ? "모루 텍스처" : isSmithingWorkbench ? "대장장이 작업대 텍스처" : isBrewingWorkbench ? "양조기 텍스처" : isHopperWorkbench ? "호퍼 텍스처" : isEnchantingWorkbench ? "마법 부여대 텍스처" : isLoomWorkbench ? "베틀 텍스처" : isCartographyWorkbench ? "지도 제작대 텍스처" : isGrindstoneWorkbench ? "숫돌 텍스처" : isStonecutterWorkbench ? "돌절단기 텍스처" : isBeaconWorkbench ? "신호기 텍스처" : isVillagerWorkbench ? "주민 거래 텍스처" : isHorseWorkbench ? "말 인벤토리 텍스처" : isCrafterWorkbench ? "자동 제작기 텍스처" : isBookWorkbench ? "책 GUI 텍스처" : isWidgetWorkbench ? "위젯" : selectedInventorySlotTitle || "GUI 텍스처")} 개별 편집` : selected}</span><span>{canvasWidth} × {canvasHeight}px · {isVanillaWorkbench ? "1칸 = 원본 PNG 1픽셀 · 투명 배경" : "원본 픽셀 크기 유지"}</span></div>
+            <div className="canvas-caption" style={{ flex: "0 0 auto" }}><span>{isVanillaWorkbench ? `${selectedWorkbenchTexture?.displayName ?? (isCraftingWorkbench ? "작업대 텍스처" : isFurnaceWorkbench ? "화로 텍스처" : isAnvilWorkbench ? "모루 텍스처" : isSmithingWorkbench ? "대장장이 작업대 텍스처" : isBrewingWorkbench ? "양조기 텍스처" : isHopperWorkbench ? "호퍼 텍스처" : isEnchantingWorkbench ? "마법 부여대 텍스처" : isLoomWorkbench ? "베틀 텍스처" : isCartographyWorkbench ? "지도 제작대 텍스처" : isGrindstoneWorkbench ? "숫돌 텍스처" : isStonecutterWorkbench ? "돌절단기 텍스처" : isBeaconWorkbench ? "신호기 텍스처" : isVillagerWorkbench ? "주민 거래 텍스처" : isHorseWorkbench ? "말 인벤토리 텍스처" : isCrafterWorkbench ? "자동 제작기 텍스처" : isBookWorkbench ? "책 GUI 텍스처" : isCreativeInventoryWorkbench ? "크리에이티브 인벤토리 텍스처" : isWidgetWorkbench ? "위젯" : selectedInventorySlotTitle || "GUI 텍스처")} 개별 편집` : selected}</span><span>{canvasWidth} × {canvasHeight}px · {isVanillaWorkbench ? "1칸 = 원본 PNG 1픽셀 · 투명 배경" : "원본 픽셀 크기 유지"}</span></div>
             <div ref={canvasScrollRef} className="canvas-scroll" title="마우스 휠: 포인터 위치를 기준으로 확대·축소" style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, overflow: "auto" }} onWheel={handleCanvasWheel} onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
               event.preventDefault();
               const droppedFiles = Array.from(event.dataTransfer.files) as File[];
@@ -6154,6 +6195,74 @@ function App() {
               <div style={{ flex: "0 0 auto", padding: "7px 9px", border: "1px solid #3b414e", borderRadius: 6, background: "#191d25", color: "#8992a3", fontSize: 9, display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
                 <span>투입 1칸 · 연료 1칸 · 결과 1칸 · 플레이어 인벤토리 27칸 · 핫바 9칸</span>
                 <span>{selectedFurnaceTexture ? `${selectedFurnaceTexture.width} × ${selectedFurnaceTexture.height}px 원본` : "원본 텍스처 없음"}</span>
+              </div>
+            </div>
+          ) : isCreativeInventoryWorkbench ? (
+            <div style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, boxSizing: "border-box", padding: 12, display: "flex", flexDirection: "column", gap: 9, overflowY: "auto", background: "#20242d" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", flex: "0 0 auto" }}>
+                <div style={{ display: "grid", gap: 3 }}>
+                  <strong style={{ color: "#e0e4ed", fontSize: 14 }}>크리에이티브 인벤토리 GUI 에셋</strong>
+                  <span style={{ color: "#8992a3", fontSize: 10 }}>아이템·검색·생존 탭 시트와 선택/비선택 탭 스프라이트를 개별 편집합니다</span>
+                </div>
+                <span style={{ padding: "5px 8px", border: "1px solid #454d5c", borderRadius: 4, color: "#b8c1d0", fontSize: 10 }}>Java Edition</span>
+              </div>
+              <input aria-label="크리에이티브 인벤토리 텍스처 검색" type="search" value={creativeInventoryAssetSearch} onChange={(event) => setCreativeInventoryAssetSearch(event.target.value)} placeholder="텍스처 이름 또는 경로 검색..." style={{ width: "100%", boxSizing: "border-box", padding: "8px 9px", border: "1px solid #414653", borderRadius: 4, background: "#191d25", color: "#d7dce7", fontSize: 10 }} />
+              <div style={{ flex: "0 0 auto", display: "grid", gap: 7 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <strong style={{ color: "#cbd2de", fontSize: 11 }}>주요 탭 텍스처</strong>
+                  <span style={{ color: "#8992a3", fontSize: 9 }}>{creativeInventoryMainSheets.length}개</span>
+                </div>
+                {creativeInventoryMainSheets.length > 0 ? (
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))", gap: 8 }}>
+                    {creativeInventoryMainSheets.map((texture) => (
+                      <button key={texture.path} type="button" onClick={() => void openVanillaHudTextureEditor(texture, false, "크리에이티브 인벤토리")} style={{ minWidth: 0, display: "grid", gridTemplateColumns: "64px minmax(0, 1fr)", alignItems: "center", gap: 9, padding: 8, textAlign: "left", border: selectedWorkbenchTexturePath === texture.path ? "1px solid #9273f2" : "1px solid #414653", borderRadius: 5, background: "#191d25", color: "#d7dce7", cursor: "pointer" }}>
+                        <span style={{ width: 64, height: 64, display: "grid", placeItems: "center", overflow: "hidden", borderRadius: 3, background: "repeating-conic-gradient(#343943 0% 25%, #252a34 0% 50%) 50% / 12px 12px" }}>
+                          <img src={texture.dataUrl} alt="" draggable={false} style={{ maxWidth: "100%", maxHeight: "100%", imageRendering: "pixelated" }} />
+                        </span>
+                        <span style={{ minWidth: 0, display: "grid", gap: 4 }}>
+                          <strong style={{ fontSize: 10, overflowWrap: "anywhere" }}>{texture.displayName}</strong>
+                          <span style={{ color: "#8992a3", fontSize: 8 }}>{texture.width} × {texture.height}px</span>
+                          <span style={{ color: "#8992a3", fontSize: 8, overflowWrap: "anywhere" }}>{texture.path.split("/").slice(-2).join("/")}</span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ padding: 12, border: "1px solid #3b414e", borderRadius: 5, background: "#191d25", color: "#8992a3", fontSize: 9, lineHeight: 1.5 }}>
+                    주요 탭 텍스처를 찾지 못했습니다. 구버전 또는 새 버전의 리소스팩에서는 아래 스프라이트 목록만 제공될 수 있습니다.
+                  </div>
+                )}
+              </div>
+              <div style={{ flex: "0 0 auto", display: "grid", gap: 7 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <strong style={{ color: "#cbd2de", fontSize: 11 }}>탭·스크롤 스프라이트</strong>
+                  <span style={{ color: "#8992a3", fontSize: 9 }}>{creativeInventorySprites.length}개</span>
+                </div>
+                {creativeInventorySprites.length > 0 ? (
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(100px, 1fr))", gap: 7 }}>
+                    {creativeInventorySprites.map((texture) => (
+                      <button key={texture.path} type="button" onClick={() => void openVanillaHudTextureEditor(texture, false, "크리에이티브 인벤토리")} style={{ minWidth: 0, display: "grid", justifyItems: "center", gap: 5, padding: 7, border: selectedWorkbenchTexturePath === texture.path ? "1px solid #9273f2" : "1px solid #414653", borderRadius: 5, background: "#191d25", color: "#cbd2de", cursor: "pointer" }}>
+                        <span style={{ width: 54, height: 48, display: "grid", placeItems: "center", overflow: "hidden", background: "repeating-conic-gradient(#343943 0% 25%, #252a34 0% 50%) 50% / 10px 10px" }}>
+                          <img src={texture.dataUrl} alt="" draggable={false} style={{ maxWidth: "100%", maxHeight: "100%", imageRendering: "pixelated" }} />
+                        </span>
+                        <strong style={{ fontSize: 8, textAlign: "center", overflowWrap: "anywhere" }}>{texture.displayName}</strong>
+                        <span style={{ color: "#8992a3", fontSize: 8 }}>{texture.width} × {texture.height}px</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ padding: 12, border: "1px solid #3b414e", borderRadius: 5, background: "#191d25", color: "#8992a3", fontSize: 9, lineHeight: 1.5 }}>
+                    개별 탭 스프라이트가 없습니다. 이 버전에서는 주요 탭 텍스처 또는 통합 시트를 편집해 주세요.
+                  </div>
+                )}
+              </div>
+              {filteredCreativeInventoryTextures.length === 0 && (
+                <div style={{ padding: 12, border: "1px solid #4c435f", borderRadius: 5, background: "#25212f", color: "#b4a9c8", fontSize: 9 }}>
+                  검색 결과가 없습니다. 검색어를 지우거나 다른 이름으로 검색해 주세요.
+                </div>
+              )}
+              <div style={{ padding: "8px 9px", border: "1px solid #3b414e", borderRadius: 5, background: "#191d25", color: "#8992a3", fontSize: 9, lineHeight: 1.5 }}>
+                크리에이티브 아이템 목록과 탭 아이콘은 게임 데이터에 따라 내용이 달라집니다. 이 편집기는 리소스팩으로 바꿀 수 있는 GUI PNG와 스프라이트를 원본 픽셀 크기로 편집합니다.
               </div>
             </div>
           ) : isBookWorkbench ? (
