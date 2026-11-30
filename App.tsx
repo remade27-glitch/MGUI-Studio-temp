@@ -290,7 +290,7 @@ function classifyUiTexture(path: string): string {
   if (/inventory|player_inventory/.test(value)) return "인벤토리";
   if (/hopper/.test(value)) return "호퍼";
   if (/generic_54|generic_27|generic_9|chest|shulker|barrel/.test(value)) return "상자 및 보관함";
-  if (/crafting|crafting_table|cartography_table|loom|stonecutter/.test(value)) return "작업대";
+  if (/crafting|crafting_table|cartography_table|stonecutter/.test(value)) return "작업대";
   if (/furnace|blast_furnace|smoker/.test(value)) return "화로";
   if (/anvil|grindstone/.test(value)) return "모루 및 숫돌";
   if (/smithing/.test(value)) return "대장장이 작업대";
@@ -3306,10 +3306,10 @@ function App() {
     ...Array.from({ length: 9 }, (_, index) => ({ id: `enchanting-player-hotbar-${index}`, x: 8 + index * 18, y: 142, title: `플레이어 핫바 슬롯 ${index + 1}` })),
   ];
   const loomPreviewSlots: InventoryPreviewSlot[] = [
-    { id: "loom-banner", x: 8, y: 26, title: "베틀 현수막 슬롯" },
-    { id: "loom-dye", x: 30, y: 26, title: "베틀 염료 슬롯" },
-    { id: "loom-pattern", x: 19, y: 48, title: "베틀 현수막 무늬 아이템 슬롯" },
-    { id: "loom-result", x: 143, y: 55, title: "베틀 결과 슬롯" },
+    { id: "loom-banner", x: 8, y: 21, title: "베틀 현수막 슬롯" },
+    { id: "loom-dye", x: 8, y: 42, title: "베틀 염료 슬롯" },
+    { id: "loom-pattern", x: 8, y: 63, title: "베틀 현수막 무늬 아이템 슬롯" },
+    { id: "loom-result", x: 138, y: 52, title: "베틀 결과 슬롯" },
     ...Array.from({ length: 27 }, (_, index) => ({ id: `loom-player-inventory-${index}`, x: 8 + (index % 9) * 18, y: 84 + Math.floor(index / 9) * 18, title: `플레이어 인벤토리 슬롯 ${index + 1}` })),
     ...Array.from({ length: 9 }, (_, index) => ({ id: `loom-player-hotbar-${index}`, x: 8 + index * 18, y: 142, title: `플레이어 핫바 슬롯 ${index + 1}` })),
   ];
