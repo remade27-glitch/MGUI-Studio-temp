@@ -625,6 +625,7 @@ function getZoomStep(currentZoom: number): number {
 
 function App() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const brushPreviewRef = useRef<HTMLDivElement>(null);
   const canvasScrollRef = useRef<HTMLDivElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
   const layerCanvasesRef = useRef<Map<number, HTMLCanvasElement>>(new Map());
@@ -1389,6 +1390,43 @@ function App() {
     return nearestDistance <= 12 ? nearest : null;
   }
 
+  function updateBrushPreviewPosition(event: ReactPointerEvent<HTMLCanvasElement>, point: Point) {
+    const preview = brushPreviewRef.current;
+    if (!preview) return;
+    const canvas = event.currentTarget;
+    const stage = canvas.parentElement;
+    if (!stage) return;
+    const canvasBounds = canvas.getBoundingClientRect();
+    const stageBounds = stage.getBoundingClientRect();
+    const { width, height } = sizeRef.current;
+    if (canvasBounds.width <= 0 || canvasBounds.height <= 0) return;
+
+    const region = vanillaWorkbenchActiveRef.current
+      ? vanillaWorkbenchRegionsRef.current.find((item) => point.x >= item.x && point.y >= item.y
+        && point.x < item.x + item.drawWidth && point.y < item.y + item.drawHeight)
+      : undefined;
+    const scale = region?.scale ?? 1;
+    const displaySize = Math.max(1, brushSize * scale);
+    const offset = region ? Math.floor(brushSize / 2) * scale : Math.floor(displaySize / 2);
+    const snappedX = region ? region.x + Math.floor((point.x - region.x) / scale) * scale : point.x;
+    const snappedY = region ? region.y + Math.floor((point.y - region.y) / scale) * scale : point.y;
+    const rawLeft = snappedX - offset;
+    const rawTop = snappedY - offset;
+    const left = Math.max(0, rawLeft);
+    const top = Math.max(0, rawTop);
+    const visibleWidth = Math.max(0, Math.min(width, rawLeft + displaySize) - left);
+    const visibleHeight = Math.max(0, Math.min(height, rawTop + displaySize) - top);
+    const scaleX = canvasBounds.width / width;
+    const scaleY = canvasBounds.height / height;
+
+    // React 상태 갱신을 기다리지 않고 포인터 이벤트에서 오버레이 위치를 바로 이동합니다.
+    preview.style.left = `${canvasBounds.left - stageBounds.left + left * scaleX}px`;
+    preview.style.top = `${canvasBounds.top - stageBounds.top + top * scaleY}px`;
+    preview.style.width = `${visibleWidth * scaleX}px`;
+    preview.style.height = `${visibleHeight * scaleY}px`;
+    preview.style.display = visibleWidth > 0 && visibleHeight > 0 ? "block" : "none";
+  }
+
   function updateHoverCursor(event: ReactPointerEvent<HTMLCanvasElement>, point: Point) {
     pendingHoverUpdateRef.current = {
       canvas: event.currentTarget,
@@ -2126,8 +2164,16 @@ function App() {
       window.cancelAnimationFrame(hoverUpdateFrameRef.current);
       hoverUpdateFrameRef.current = null;
     }
-    setHoverPoint(null);
-    setHoverCanvasGeometry(null);
+    // 브러시 사각형은 스트로크 중에도 유지하고 DOM 위치만 포인터에 즉시 맞춥니다.
+    setHoverPoint(point);
+    const canvasBounds = event.currentTarget.getBoundingClientRect();
+    const stageBounds = event.currentTarget.parentElement?.getBoundingClientRect();
+    setHoverCanvasGeometry({
+      left: canvasBounds.left - (stageBounds?.left ?? canvasBounds.left),
+      top: canvasBounds.top - (stageBounds?.top ?? canvasBounds.top),
+      scaleX: canvasBounds.width / Math.max(1, sizeRef.current.width),
+      scaleY: canvasBounds.height / Math.max(1, sizeRef.current.height),
+    });
     if (tool === "pencil" && pixelPerfectEnabled && brushSize === 1) beginPixelPerfectStroke(activeMeta.id);
     event.currentTarget.setPointerCapture(event.pointerId);
     paintPoint(point);
@@ -2136,8 +2182,11 @@ function App() {
 
   function handlePointerMove(event: ReactPointerEvent<HTMLCanvasElement>) {
     const point = getCanvasPoint(event);
-    // 연필 스트로크 중에는 좌표/브러시 오버레이용 상태 변경을 생략해 그리기 화면의 깜빡임을 줄입니다.
-    if (!isDrawingRef.current) {
+    // 브러시 표시 사각형은 렌더링 프레임을 기다리지 않고 포인터 이벤트에서 직접 이동합니다.
+    if (tool === "pencil" || tool === "eraser") {
+      if (!isDrawingRef.current) updateHoverCursor(event, point);
+      updateBrushPreviewPosition(event, point);
+    } else if (!isDrawingRef.current) {
       updateHoverCursor(event, point);
     }
     if (isSelectingRef.current) {
@@ -2331,7 +2380,6 @@ function App() {
       sizeRef.current = { width: snapshot.width, height: snapshot.height };
       activeLayerRef.current = snapshot.activeLayerId;
 
-      pendingStrokePointsRef.current = [];
       isDrawingRef.current = false;
       isSelectingRef.current = false;
       isMovingRef.current = false;
@@ -5788,7 +5836,7 @@ function App() {
                   const brushTop = Math.max(0, rawBrushTop);
                   const visibleBrushWidth = Math.max(1, Math.min(canvasWidth, rawBrushLeft + displayBrushSize) - brushLeft);
                   const visibleBrushHeight = Math.max(1, Math.min(canvasHeight, rawBrushTop + displayBrushSize) - brushTop);
-                  return <div aria-hidden="true" style={{
+                  return <div ref={brushPreviewRef} aria-hidden="true" style={{
                     position: "absolute",
                     left: `${hoverCanvasGeometry.left + brushLeft * hoverCanvasGeometry.scaleX}px`,
                     top: `${hoverCanvasGeometry.top + brushTop * hoverCanvasGeometry.scaleY}px`,
