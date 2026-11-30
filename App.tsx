@@ -623,6 +623,11 @@ function App() {
   const importInputRef = useRef<HTMLInputElement>(null);
   const layerCanvasesRef = useRef<Map<number, HTMLCanvasElement>>(new Map());
   const compositeFrameRef = useRef<number | null>(null);
+  const compositeDirtyRectRef = useRef<Rect | null>(null);
+  const compositeNeedsFullRenderRef = useRef(false);
+  const hoverUpdateFrameRef = useRef<number | null>(null);
+  const pendingHoverUpdateRef = useRef<{ canvas: HTMLCanvasElement; point: Point; clientX: number; clientY: number } | null>(null);
+  const importedPreviewUrlsRef = useRef<Set<string>>(new Set());
   const circleBrushMasksRef = useRef<Map<number, Point[]>>(new Map());
   const isDrawingRef = useRef(false);
   const isSelectingRef = useRef(false);
@@ -907,12 +912,50 @@ function App() {
     context.restore();
   }
 
-  function renderComposite() {
+  function scheduleCompositeFrame() {
     if (compositeFrameRef.current !== null) return;
     compositeFrameRef.current = window.requestAnimationFrame(() => {
       compositeFrameRef.current = null;
-      renderCompositeNow();
+      const dirty = compositeDirtyRectRef.current;
+      const needsFullRender = compositeNeedsFullRenderRef.current;
+      compositeDirtyRectRef.current = null;
+      compositeNeedsFullRenderRef.current = false;
+
+      if (
+        needsFullRender ||
+        !dirty ||
+        selectionRef.current ||
+        movePreviewRef.current ||
+        selectionResizePreviewRef.current ||
+        shapePreviewRef.current
+      ) {
+        renderCompositeNow();
+      } else {
+        renderCompositeRegionNow(dirty);
+      }
     });
+  }
+
+  function renderComposite() {
+    compositeNeedsFullRenderRef.current = true;
+    scheduleCompositeFrame();
+  }
+
+  function renderCompositeDirty(rect: Rect) {
+    if (rect.width <= 0 || rect.height <= 0) return;
+    if (!compositeNeedsFullRenderRef.current) {
+      const current = compositeDirtyRectRef.current;
+      if (!current) {
+        compositeDirtyRectRef.current = { ...rect };
+      } else {
+        const left = Math.min(current.x, rect.x);
+        const top = Math.min(current.y, rect.y);
+        const right = Math.max(current.x + current.width, rect.x + rect.width);
+        const bottom = Math.max(current.y + current.height, rect.y + rect.height);
+        compositeDirtyRectRef.current = { x: left, y: top, width: right - left, height: bottom - top };
+      }
+    }
+    scheduleCompositeFrame();
   }
 
   function renderCompositeNow() {
@@ -1000,6 +1043,42 @@ function App() {
     }
   }
 
+  function renderCompositeRegionNow(rect: Rect) {
+    const display = canvasRef.current;
+    if (!display) return;
+    const { width, height } = sizeRef.current;
+    if (display.width !== width) display.width = width;
+    if (display.height !== height) display.height = height;
+
+    const left = Math.max(0, Math.floor(rect.x));
+    const top = Math.max(0, Math.floor(rect.y));
+    const right = Math.min(width, Math.ceil(rect.x + rect.width));
+    const bottom = Math.min(height, Math.ceil(rect.y + rect.height));
+    const regionWidth = right - left;
+    const regionHeight = bottom - top;
+    if (regionWidth <= 0 || regionHeight <= 0) return;
+
+    const context = display.getContext("2d");
+    if (!context) return;
+    context.save();
+    context.beginPath();
+    context.rect(left, top, regionWidth, regionHeight);
+    context.clip();
+    context.clearRect(left, top, regionWidth, regionHeight);
+    context.imageSmoothingEnabled = false;
+
+    for (const layer of layersRef.current) {
+      if (!layer.visible) continue;
+      const layerCanvas = layerCanvasesRef.current.get(layer.id);
+      if (!layerCanvas) continue;
+      context.save();
+      context.globalAlpha = Math.max(0, Math.min(100, layer.opacity ?? 100)) / 100;
+      context.drawImage(layerCanvas, left, top, regionWidth, regionHeight, left, top, regionWidth, regionHeight);
+      context.restore();
+    }
+    context.restore();
+  }
+
   function updateLayers(next: LayerMeta[]) {
     layersRef.current = next;
     setLayers(next);
@@ -1039,6 +1118,9 @@ function App() {
 
   useEffect(() => () => {
     if (compositeFrameRef.current !== null) window.cancelAnimationFrame(compositeFrameRef.current);
+    if (hoverUpdateFrameRef.current !== null) window.cancelAnimationFrame(hoverUpdateFrameRef.current);
+    for (const url of importedPreviewUrlsRef.current) URL.revokeObjectURL(url);
+    importedPreviewUrlsRef.current.clear();
   }, []);
 
   useEffect(() => {
@@ -1302,27 +1384,61 @@ function App() {
   }
 
   function updateHoverCursor(event: ReactPointerEvent<HTMLCanvasElement>, point: Point) {
-    const canvasElement = event.currentTarget;
-    const canvasBounds = canvasElement.getBoundingClientRect();
-    const stageBounds = canvasElement.parentElement?.getBoundingClientRect();
-    const { width, height } = sizeRef.current;
-    const scaleX = canvasBounds.width / width;
-    const scaleY = canvasBounds.height / height;
-    setHoverPoint((current) => current?.x === point.x && current?.y === point.y ? current : point);
-    setHoverSelectionHandle(tool === "select" ? getSelectionResizeHandle(event, selectionRef.current) : null);
-    const nextGeometry = {
-      left: canvasBounds.left - (stageBounds?.left ?? canvasBounds.left),
-      top: canvasBounds.top - (stageBounds?.top ?? canvasBounds.top),
-      scaleX,
-      scaleY,
+    pendingHoverUpdateRef.current = {
+      canvas: event.currentTarget,
+      point,
+      clientX: event.clientX,
+      clientY: event.clientY,
     };
-    setHoverCanvasGeometry((current) => current &&
-      current.left === nextGeometry.left &&
-      current.top === nextGeometry.top &&
-      current.scaleX === nextGeometry.scaleX &&
-      current.scaleY === nextGeometry.scaleY
-        ? current
-        : nextGeometry);
+    if (hoverUpdateFrameRef.current !== null) return;
+
+    hoverUpdateFrameRef.current = window.requestAnimationFrame(() => {
+      hoverUpdateFrameRef.current = null;
+      const pending = pendingHoverUpdateRef.current;
+      pendingHoverUpdateRef.current = null;
+      if (!pending || isDrawingRef.current) return;
+
+      const canvasElement = pending.canvas;
+      const canvasBounds = canvasElement.getBoundingClientRect();
+      const stageBounds = canvasElement.parentElement?.getBoundingClientRect();
+      const { width, height } = sizeRef.current;
+      const nextGeometry = {
+        left: canvasBounds.left - (stageBounds?.left ?? canvasBounds.left),
+        top: canvasBounds.top - (stageBounds?.top ?? canvasBounds.top),
+        scaleX: canvasBounds.width / Math.max(1, width),
+        scaleY: canvasBounds.height / Math.max(1, height),
+      };
+      setPointerPosition(`X: ${pending.point.x}  Y: ${pending.point.y}`);
+      setHoverPoint((current) =>
+        current?.x === pending.point.x && current?.y === pending.point.y ? current : pending.point
+      );
+      const hoverEvent = {
+        currentTarget: canvasElement,
+        clientX: pending.clientX,
+        clientY: pending.clientY,
+      } as unknown as ReactPointerEvent<HTMLCanvasElement>;
+      setHoverSelectionHandle(tool === "select" ? getSelectionResizeHandle(hoverEvent, selectionRef.current) : null);
+      setHoverCanvasGeometry((current) => current &&
+        current.left === nextGeometry.left &&
+        current.top === nextGeometry.top &&
+        current.scaleX === nextGeometry.scaleX &&
+        current.scaleY === nextGeometry.scaleY
+          ? current
+          : nextGeometry);
+    });
+  }
+
+  function getBrushDirtyRect(from: Point, to: Point): Rect {
+    const maxRegionScale = vanillaWorkbenchActiveRef.current
+      ? vanillaWorkbenchRegionsRef.current.reduce((maximum, region) => Math.max(maximum, region.scale), 1)
+      : 1;
+    const padding = Math.ceil((Math.max(1, brushSize * maxRegionScale) / 2) + 2);
+    const { width, height } = sizeRef.current;
+    const left = Math.max(0, Math.floor(Math.min(from.x, to.x) - padding));
+    const top = Math.max(0, Math.floor(Math.min(from.y, to.y) - padding));
+    const right = Math.min(width, Math.ceil(Math.max(from.x, to.x) + padding + 1));
+    const bottom = Math.min(height, Math.ceil(Math.max(from.y, to.y) + padding + 1));
+    return { x: left, y: top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
   }
 
   function beginPixelPerfectStroke(layerId: number) {
@@ -1478,7 +1594,7 @@ function App() {
       if (twiceError <= dx) { error += dx; y += sy; }
     }
     context.restore();
-    renderComposite();
+    renderCompositeDirty(getBrushDirtyRect(from, to));
   }
 
   function floodFill(start: Point) {
@@ -1830,7 +1946,6 @@ function App() {
     if (tool === "select") {
       event.preventDefault();
       const point = getCanvasPoint(event);
-      setPointerPosition(`X: ${point.x}  Y: ${point.y}`);
       updateHoverCursor(event, point);
 
       // 선택 테두리의 8개 조절점을 잡으면 이미지 크기를 조절한다.
@@ -1862,7 +1977,6 @@ function App() {
 
     event.preventDefault();
     const point = getCanvasPoint(event);
-    setPointerPosition(`X: ${point.x}  Y: ${point.y}`);
     updateHoverCursor(event, point);
     const activeMeta = ensureEditableActiveLayer();
 
@@ -1887,20 +2001,24 @@ function App() {
     }
     isDrawingRef.current = true;
     lastPointRef.current = point;
-    // 그리는 동안에는 React 기반 브러시 미리보기를 숨겨 캔버스 전체가 반복 갱신되는 것을 막습니다.
+    // 이전 hover 갱신이 그리기 시작 뒤 다시 실행되지 않도록 취소합니다.
+    pendingHoverUpdateRef.current = null;
+    if (hoverUpdateFrameRef.current !== null) {
+      window.cancelAnimationFrame(hoverUpdateFrameRef.current);
+      hoverUpdateFrameRef.current = null;
+    }
     setHoverPoint(null);
     setHoverCanvasGeometry(null);
     if (tool === "pencil" && pixelPerfectEnabled && brushSize === 1) beginPixelPerfectStroke(activeMeta.id);
     event.currentTarget.setPointerCapture(event.pointerId);
     paintPoint(point);
-    renderComposite();
+    renderCompositeDirty(getBrushDirtyRect(point, point));
   }
 
   function handlePointerMove(event: ReactPointerEvent<HTMLCanvasElement>) {
     const point = getCanvasPoint(event);
     // 연필 스트로크 중에는 좌표/브러시 오버레이용 상태 변경을 생략해 그리기 화면의 깜빡임을 줄입니다.
     if (!isDrawingRef.current) {
-      setPointerPosition(`X: ${point.x}  Y: ${point.y}`);
       updateHoverCursor(event, point);
     }
     if (isSelectingRef.current) {
@@ -1932,7 +2050,7 @@ function App() {
     }
     if (!isDrawingRef.current) return;
     const previous = lastPointRef.current;
-    if (previous) paintLine(previous, point);
+    if (previous && (previous.x !== point.x || previous.y !== point.y)) paintLine(previous, point);
     lastPointRef.current = point;
   }
 
@@ -2804,6 +2922,7 @@ function App() {
 
     setIsImportingArchive(true);
     setNotice(`${file.name} 내부의 GUI 텍스처를 검색하고 있습니다...`);
+    const createdPreviewUrls: string[] = [];
     try {
       const buffer = await file.arrayBuffer();
       const entries = readZipDirectory(buffer);
@@ -2848,14 +2967,8 @@ function App() {
           const categoryIndex = (categoryCounters.get(category) ?? 0) + 1;
           categoryCounters.set(category, categoryIndex);
           const displayName = getTextureDisplayName(entry.name, category, categoryIndex);
-          const previewDataUrl = await new Promise<string>((resolve, reject) => {
-            const reader = new FileReader();
-            reader.onerror = () => reject(new Error("텍스처 미리보기 데이터를 만들지 못했습니다."));
-            reader.onload = () => typeof reader.result === "string"
-              ? resolve(reader.result)
-              : reject(new Error("텍스처 미리보기 데이터가 올바르지 않습니다."));
-            reader.readAsDataURL(blob);
-          });
+          const previewDataUrl = URL.createObjectURL(blob);
+          createdPreviewUrls.push(previewDataUrl);
           imported.push({
             id: entry.name,
             name,
@@ -2879,6 +2992,8 @@ function App() {
         }
       }
       if (imported.length === 0) throw new Error("편집 가능한 PNG GUI 텍스처를 찾지 못했습니다. 지원 형식은 일반 PNG 이미지입니다.");
+      for (const url of importedPreviewUrlsRef.current) URL.revokeObjectURL(url);
+      importedPreviewUrlsRef.current = new Set(createdPreviewUrls);
       setImportedTextures(imported);
       // 새 JAR/리소스팩을 불러오면 이전 원본에 연결된 바닐라 GUI 편집 결과를 초기화합니다.
       setInventoryBackgroundArtwork(null);
@@ -2915,6 +3030,7 @@ function App() {
         : ` · minecraft 경로가 없어 대체 네임스페이스 사용 (${namespaceSummary || "경로 확인 필요"})`;
       setNotice(`${file.name}에서 GUI 텍스처 ${imported.length}개를 불러왔습니다.${libraryNotice}${skippedNotice}${limitNotice}`);
     } catch (error) {
+      for (const url of createdPreviewUrls) URL.revokeObjectURL(url);
       console.error("Minecraft archive import failed:", error);
       const detail = error instanceof Error ? error.message : String(error);
       setNotice(`압축 파일을 불러오지 못했습니다: ${detail}`);
@@ -5387,6 +5503,11 @@ function App() {
                   outline: "1px solid #777f8e",
                 }} onPointerLeave={() => {
                   if (!isDrawingRef.current && !isSelectingRef.current && !isMovingRef.current && !selectionResizePreviewRef.current) {
+                    pendingHoverUpdateRef.current = null;
+                    if (hoverUpdateFrameRef.current !== null) {
+                      window.cancelAnimationFrame(hoverUpdateFrameRef.current);
+                      hoverUpdateFrameRef.current = null;
+                    }
                     setHoverPoint(null);
                     setHoverCanvasGeometry(null);
                     setHoverSelectionHandle(null);
