@@ -618,7 +618,6 @@ function App() {
   const importInputRef = useRef<HTMLInputElement>(null);
   const layerCanvasesRef = useRef<Map<number, HTMLCanvasElement>>(new Map());
   const compositeFrameRef = useRef<number | null>(null);
-  const importedObjectUrlsRef = useRef<string[]>([]);
   const circleBrushMasksRef = useRef<Map<number, Point[]>>(new Map());
   const isDrawingRef = useRef(false);
   const isSelectingRef = useRef(false);
@@ -765,6 +764,20 @@ function App() {
       layerCanvasesRef.current.set(id, layerCanvas);
     }
     return layerCanvas;
+  }
+
+  function ensureEditableActiveLayer(): LayerMeta {
+    let active = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
+    if (active && !active.locked) return active;
+    const nextId = Math.max(nextLayerIdRef.current, ...layersRef.current.map((layer) => layer.id + 1), 2);
+    nextLayerIdRef.current = nextId + 1;
+    active = { id: nextId, name: "그리기 레이어", visible: true, locked: false, alphaLocked: false, opacity: 100 };
+    layersRef.current = [...layersRef.current, active];
+    setLayers(layersRef.current);
+    activeLayerRef.current = nextId;
+    setActiveLayerId(nextId);
+    getLayerCanvas(nextId);
+    return active;
   }
 
   function stampBrush(context: CanvasRenderingContext2D, left: number, top: number, size: number, erase = false) {
@@ -1021,8 +1034,6 @@ function App() {
 
   useEffect(() => () => {
     if (compositeFrameRef.current !== null) window.cancelAnimationFrame(compositeFrameRef.current);
-    importedObjectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
-    importedObjectUrlsRef.current = [];
   }, []);
 
   useEffect(() => {
@@ -1402,20 +1413,7 @@ function App() {
     return true;
   }
 
-  function paintPoint(point: Point) {
-    const meta = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
-    if (!meta || (tool !== "eraser" && meta.locked)) return;
-    const pixelPerfectStroke = pixelPerfectStrokeRef.current;
-    if (pixelPerfectStroke && pixelPerfectStroke.layerId === meta.id && tool === "pencil") {
-      const previous = pixelPerfectStroke.points[pixelPerfectStroke.points.length - 1];
-      if (!previous || previous.x !== point.x || previous.y !== point.y) {
-        pixelPerfectStroke.points.push({ x: point.x, y: point.y });
-      }
-    }
-    const layerCanvas = getLayerCanvas(meta.id);
-    const context = layerCanvas.getContext("2d");
-    if (!context) return;
-    context.imageSmoothingEnabled = false;
+  function paintPointWithContext(point: Point, meta: LayerMeta, context: CanvasRenderingContext2D) {
     const region = vanillaWorkbenchActiveRef.current
       ? vanillaWorkbenchRegionsRef.current.find((item) => point.x >= item.x && point.y >= item.y && point.x < item.x + item.drawWidth && point.y < item.y + item.drawHeight)
       : undefined;
@@ -1423,25 +1421,43 @@ function App() {
     const paintX = region ? region.x + Math.floor((point.x - region.x) / scale) * scale : point.x;
     const paintY = region ? region.y + Math.floor((point.y - region.y) / scale) * scale : point.y;
     const scaledBrushSize = Math.max(1, brushSize * scale);
-    // HUD 스프라이트 편집은 원본 픽셀 좌표를 기준으로 브러시를 정렬합니다.
     const offset = region ? Math.floor(brushSize / 2) * scale : Math.floor(scaledBrushSize / 2);
-    if (tool === "eraser") {
-      // 지우개는 현재 선택된 편집 레이어의 픽셀만 투명하게 지웁니다.
-      // 슬롯 기본 모양이 있는 잠긴 배경 레이어는 포인터 입력 단계에서 보호됩니다.
-      if (meta.locked) return;
-      stampBrush(context, paintX - offset, paintY - offset, scaledBrushSize, true);
-    } else {
-      if (meta.locked) return;
-      context.save();
+    stampBrush(context, paintX - offset, paintY - offset, scaledBrushSize, tool === "eraser");
+  }
+
+  function paintPoint(point: Point) {
+    const meta = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
+    if (!meta || meta.locked) return;
+    const stroke = pixelPerfectStrokeRef.current;
+    if (stroke && stroke.layerId === meta.id && tool === "pencil") {
+      const previous = stroke.points[stroke.points.length - 1];
+      if (!previous || previous.x !== point.x || previous.y !== point.y) stroke.points.push({ x: point.x, y: point.y });
+    }
+    const context = getLayerCanvas(meta.id).getContext("2d");
+    if (!context) return;
+    context.save();
+    context.imageSmoothingEnabled = false;
+    if (tool !== "eraser") {
       context.globalAlpha = brushOpacity / 100;
       if (meta.alphaLocked) context.globalCompositeOperation = "source-atop";
       context.fillStyle = color;
-      stampBrush(context, paintX - offset, paintY - offset, scaledBrushSize);
-      context.restore();
     }
+    paintPointWithContext(point, meta, context);
+    context.restore();
   }
 
   function paintLine(from: Point, to: Point) {
+    const meta = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
+    if (!meta || meta.locked) return;
+    const context = getLayerCanvas(meta.id).getContext("2d");
+    if (!context) return;
+    context.save();
+    context.imageSmoothingEnabled = false;
+    if (tool !== "eraser") {
+      context.globalAlpha = brushOpacity / 100;
+      if (meta.alphaLocked) context.globalCompositeOperation = "source-atop";
+      context.fillStyle = color;
+    }
     let x = from.x;
     let y = from.y;
     const dx = Math.abs(to.x - from.x);
@@ -1450,18 +1466,14 @@ function App() {
     const sy = from.y < to.y ? 1 : -1;
     let error = dx + dy;
     while (true) {
-      paintPoint({ x, y });
+      paintPointWithContext({ x, y }, meta, context);
       if (x === to.x && y === to.y) break;
       const twiceError = 2 * error;
       if (twiceError >= dy) { error += dy; x += sx; }
       if (twiceError <= dx) { error += dx; y += sy; }
     }
-    // 한 번의 포인터 이동에서 여러 픽셀을 보간한 뒤 합성 캔버스는 한 번만 다시 그립니다.
+    context.restore();
     renderComposite();
-    // 개별 슬롯 편집은 작은 18×18 텍스처이므로 그리거나 지우는 즉시 오른쪽 미리보기에도 반영합니다.
-    if (vanillaWorkbenchActiveRef.current && vanillaWorkbenchRegionsRef.current.some((region) => region.texturePath.startsWith("mgui-inventory-slot:"))) {
-      syncVanillaWorkbenchTextures();
-    }
   }
 
   function floodFill(start: Point) {
@@ -1847,8 +1859,7 @@ function App() {
     const point = getCanvasPoint(event);
     setPointerPosition(`X: ${point.x}  Y: ${point.y}`);
     updateHoverCursor(event, point);
-    const activeMeta = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
-    if (!activeMeta || activeMeta.locked) { setNotice("선택한 레이어가 잠겨 있습니다."); return; }
+    const activeMeta = ensureEditableActiveLayer();
 
     if (tool === "eyedropper") {
       const pixel = event.currentTarget.getContext("2d", { willReadFrequently: true })?.getImageData(point.x, point.y, 1, 1).data;
@@ -1878,9 +1889,6 @@ function App() {
     event.currentTarget.setPointerCapture(event.pointerId);
     paintPoint(point);
     renderComposite();
-    if (vanillaWorkbenchActiveRef.current && vanillaWorkbenchRegionsRef.current.some((region) => region.texturePath.startsWith("mgui-inventory-slot:"))) {
-      syncVanillaWorkbenchTextures();
-    }
   }
 
   function handlePointerMove(event: ReactPointerEvent<HTMLCanvasElement>) {
@@ -1921,10 +1929,6 @@ function App() {
     const previous = lastPointRef.current;
     if (previous) paintLine(previous, point);
     lastPointRef.current = point;
-    // 인벤토리 개별 슬롯은 지우개/연필 스트로크가 진행되는 동안에도 우측 미리보기를 갱신합니다.
-    if (vanillaWorkbenchActiveRef.current && vanillaWorkbenchRegionsRef.current.some((region) => region.texturePath.startsWith("mgui-inventory-slot:"))) {
-      syncVanillaWorkbenchTextures();
-    }
   }
 
   function finishPointerAction() {
@@ -2795,7 +2799,6 @@ function App() {
 
     setIsImportingArchive(true);
     setNotice(`${file.name} 내부의 GUI 텍스처를 검색하고 있습니다...`);
-    const nextObjectUrls: string[] = [];
     try {
       const buffer = await file.arrayBuffer();
       const entries = readZipDirectory(buffer);
@@ -2840,8 +2843,14 @@ function App() {
           const categoryIndex = (categoryCounters.get(category) ?? 0) + 1;
           categoryCounters.set(category, categoryIndex);
           const displayName = getTextureDisplayName(entry.name, category, categoryIndex);
-          const imageUrl = URL.createObjectURL(blob);
-          nextObjectUrls.push(imageUrl);
+          const previewDataUrl = await new Promise<string>((resolve, reject) => {
+            const reader = new FileReader();
+            reader.onerror = () => reject(new Error("텍스처 미리보기 데이터를 만들지 못했습니다."));
+            reader.onload = () => typeof reader.result === "string"
+              ? resolve(reader.result)
+              : reject(new Error("텍스처 미리보기 데이터가 올바르지 않습니다."));
+            reader.readAsDataURL(blob);
+          });
           imported.push({
             id: entry.name,
             name,
@@ -2851,7 +2860,7 @@ function App() {
             searchText: createTextureSearchText(entry.name, name, category, displayName),
             width,
             height,
-            dataUrl: imageUrl,
+            dataUrl: previewDataUrl,
             blob,
           });
           totalBytes += entry.uncompressedSize;
@@ -2865,8 +2874,6 @@ function App() {
         }
       }
       if (imported.length === 0) throw new Error("편집 가능한 PNG GUI 텍스처를 찾지 못했습니다. 지원 형식은 일반 PNG 이미지입니다.");
-      importedObjectUrlsRef.current.forEach((url) => URL.revokeObjectURL(url));
-      importedObjectUrlsRef.current = nextObjectUrls;
       setImportedTextures(imported);
       // 새 JAR/리소스팩을 불러오면 이전 원본에 연결된 바닐라 GUI 편집 결과를 초기화합니다.
       setInventoryBackgroundArtwork(null);
@@ -2889,7 +2896,6 @@ function App() {
       const skippedNotice = skipped > 0 ? ` · ${skipped}개 항목 제외` : "";
       setNotice(`${file.name}에서 GUI 텍스처 ${imported.length}개를 불러왔습니다.${skippedNotice}${limitNotice}`);
     } catch (error) {
-      nextObjectUrls.forEach((url) => URL.revokeObjectURL(url));
       console.error("Minecraft archive import failed:", error);
       const detail = error instanceof Error ? error.message : String(error);
       setNotice(`압축 파일을 불러오지 못했습니다: ${detail}`);
@@ -2924,9 +2930,12 @@ function App() {
   }
 
   async function loadImportedTexture(texture: ImportedTexture) {
-    const meta = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
-    if (!meta || meta.locked) { setNotice("선택한 레이어가 잠겨 있어 텍스처를 불러올 수 없습니다."); return; }
-    if (meta.alphaLocked) { setNotice("투명 픽셀 잠금이 켜져 있습니다. GUI 텍스처를 불러오려면 먼저 투명 픽셀 잠금을 해제해 주세요."); return; }
+    const meta = ensureEditableActiveLayer();
+    if (meta.alphaLocked) {
+      meta.alphaLocked = false;
+      layersRef.current = layersRef.current.map((layer) => layer.id === meta.id ? { ...layer, alphaLocked: false } : layer);
+      setLayers(layersRef.current);
+    }
     setNotice(`${texture.displayName} 불러오는 중...`);
     try {
       const image = await loadImportedTextureImage(texture);
