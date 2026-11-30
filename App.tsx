@@ -633,8 +633,7 @@ function App() {
   const compositeNeedsFullRenderRef = useRef(false);
   const hoverUpdateFrameRef = useRef<number | null>(null);
   const pendingHoverUpdateRef = useRef<{ canvas: HTMLCanvasElement; point: Point; clientX: number; clientY: number } | null>(null);
-  const pendingStrokePointsRef = useRef<Point[]>([]);
-  const strokePaintFrameRef = useRef<number | null>(null);
+  const historyRestoreTokenRef = useRef(0);
   const circleBrushMasksRef = useRef<Map<number, Point[]>>(new Map());
   const isDrawingRef = useRef(false);
   const isSelectingRef = useRef(false);
@@ -1124,7 +1123,7 @@ function App() {
   useEffect(() => () => {
     if (compositeFrameRef.current !== null) window.cancelAnimationFrame(compositeFrameRef.current);
     if (hoverUpdateFrameRef.current !== null) window.cancelAnimationFrame(hoverUpdateFrameRef.current);
-    if (strokePaintFrameRef.current !== null) window.cancelAnimationFrame(strokePaintFrameRef.current);
+    historyRestoreTokenRef.current += 1;
   }, []);
 
   useEffect(() => {
@@ -1709,35 +1708,12 @@ function App() {
     }
   }
 
-  function flushPendingStrokePoints() {
-    if (strokePaintFrameRef.current !== null) {
-      window.cancelAnimationFrame(strokePaintFrameRef.current);
-      strokePaintFrameRef.current = null;
-    }
-    const pending = pendingStrokePointsRef.current;
-    pendingStrokePointsRef.current = [];
-    if (!isDrawingRef.current || pending.length === 0) return;
-    const previous = lastPointRef.current;
-    const path = previous ? [previous, ...pending] : pending;
-    paintStrokePoints(path);
-    lastPointRef.current = pending[pending.length - 1];
-  }
-
-  function queueStrokePoints(points: Point[]) {
+  function paintPointerSamples(points: Point[]) {
     if (!isDrawingRef.current || points.length === 0) return;
-    const pending = pendingStrokePointsRef.current;
-    let previous = pending.length > 0 ? pending[pending.length - 1] : lastPointRef.current;
-    for (const point of points) {
-      if (!previous || previous.x !== point.x || previous.y !== point.y) {
-        pending.push(point);
-        previous = point;
-      }
-    }
-    if (pending.length === 0 || strokePaintFrameRef.current !== null) return;
-    strokePaintFrameRef.current = window.requestAnimationFrame(() => {
-      strokePaintFrameRef.current = null;
-      flushPendingStrokePoints();
-    });
+    const previous = lastPointRef.current;
+    const path = previous ? [previous, ...points] : points;
+    paintStrokePoints(path);
+    lastPointRef.current = points[points.length - 1];
   }
 
   function floodFill(start: Point) {
@@ -2144,11 +2120,6 @@ function App() {
     }
     isDrawingRef.current = true;
     lastPointRef.current = point;
-    pendingStrokePointsRef.current = [];
-    if (strokePaintFrameRef.current !== null) {
-      window.cancelAnimationFrame(strokePaintFrameRef.current);
-      strokePaintFrameRef.current = null;
-    }
     // 이전 hover 갱신이 그리기 시작 뒤 다시 실행되지 않도록 취소합니다.
     pendingHoverUpdateRef.current = null;
     if (hoverUpdateFrameRef.current !== null) {
@@ -2220,7 +2191,7 @@ function App() {
         y: Math.max(0, Math.min(height - 1, Math.floor(((sample.clientY - bounds.top) * height) / bounds.height))),
       });
     }
-    queueStrokePoints(points);
+    paintPointerSamples(points);
   }
 
   function finishPointerAction(event?: ReactPointerEvent<HTMLCanvasElement>) {
@@ -2280,9 +2251,14 @@ function App() {
       return;
     }
     if (!isDrawingRef.current) return;
-    // pointerup 위치가 마지막 pointermove와 다를 수 있으므로 최종 좌표도 포함합니다.
-    if (event) queueStrokePoints([getCanvasPoint(event)]);
-    flushPendingStrokePoints();
+    // pointerup 위치가 마지막 pointermove와 다를 수 있으므로 최종 좌표도 즉시 포함합니다.
+    if (event) {
+      const finalPoint = getCanvasPoint(event);
+      const previous = lastPointRef.current;
+      if (!previous || previous.x !== finalPoint.x || previous.y !== finalPoint.y) {
+        paintPointerSamples([finalPoint]);
+      }
+    }
     const usedPixelPerfect = finishPixelPerfectStroke();
     isDrawingRef.current = false;
     lastPointRef.current = null;
@@ -2304,53 +2280,89 @@ function App() {
     finishPointerAction();
   }
 
-  function restoreHistory(index: number) {
+  async function restoreHistory(index: number) {
     const snapshot = historyRef.current[index];
     if (!snapshot) return;
-    const restoredIds = new Set(snapshot.layers.map((item) => item.meta.id));
-    for (const id of Array.from(layerCanvasesRef.current.keys())) if (!restoredIds.has(id)) layerCanvasesRef.current.delete(id);
-    layersRef.current = snapshot.layers.map((item) => ({ ...item.meta }));
-    setLayers(layersRef.current);
-    sizeRef.current = { width: snapshot.width, height: snapshot.height };
-    setCanvasWidth(snapshot.width);
-    setCanvasHeight(snapshot.height);
-    activeLayerRef.current = snapshot.activeLayerId;
-    setActiveLayerId(snapshot.activeLayerId);
-    movePreviewRef.current = null;
-    moveStartPositionRef.current = null;
-    pixelPerfectStrokeRef.current = null;
-    selectionResizePreviewRef.current = null;
-    isMovingRef.current = false;
-    isDrawingRef.current = false;
-    shapePreviewRef.current = null;
-    updateSelection(null);
-    let remaining = snapshot.layers.length;
-    if (remaining === 0) {
+    const restoreToken = ++historyRestoreTokenRef.current;
+
+    // 기존 화면과 레이어 참조를 유지한 채 모든 레이어 PNG를 먼저 디코딩합니다.
+    // 하나라도 아직 로드되지 않은 상태에서 전체 캔버스를 지우는 현상을 막습니다.
+    setNotice("작업 기록을 복원하고 있습니다...");
+    try {
+      const restored = await Promise.all(snapshot.layers.map(({ meta, png }) => new Promise<{ meta: LayerMeta; canvas: HTMLCanvasElement }>((resolve, reject) => {
+        const image = new Image();
+        image.onload = () => {
+          const canvas = document.createElement("canvas");
+          canvas.width = snapshot.width;
+          canvas.height = snapshot.height;
+          const context = canvas.getContext("2d");
+          if (!context) {
+            reject(new Error(`레이어 캔버스를 복원하지 못했습니다: ${meta.name}`));
+            return;
+          }
+          context.imageSmoothingEnabled = false;
+          context.clearRect(0, 0, snapshot.width, snapshot.height);
+          context.drawImage(image, 0, 0);
+          resolve({ meta: { ...meta }, canvas });
+        };
+        image.onerror = () => reject(new Error(`레이어 이미지 기록을 읽지 못했습니다: ${meta.name}`));
+        image.src = png;
+      })));
+
+      if (restoreToken !== historyRestoreTokenRef.current) return;
+
+      // 복원 도중 남아 있던 펜 입력/합성 프레임이 새 화면을 덮지 못하게 정리합니다.
+      if (compositeFrameRef.current !== null) {
+        window.cancelAnimationFrame(compositeFrameRef.current);
+        compositeFrameRef.current = null;
+      }
+      compositeDirtyRectRef.current = null;
+      compositeNeedsFullRenderRef.current = false;
+      pendingHoverUpdateRef.current = null;
+      if (hoverUpdateFrameRef.current !== null) {
+        window.cancelAnimationFrame(hoverUpdateFrameRef.current);
+        hoverUpdateFrameRef.current = null;
+      }
+
+      const restoredMap = new Map<number, HTMLCanvasElement>();
+      for (const item of restored) restoredMap.set(item.meta.id, item.canvas);
+      layerCanvasesRef.current = restoredMap;
+      layersRef.current = restored.map((item) => item.meta);
+      sizeRef.current = { width: snapshot.width, height: snapshot.height };
+      activeLayerRef.current = snapshot.activeLayerId;
+
+      pendingStrokePointsRef.current = [];
+      isDrawingRef.current = false;
+      isSelectingRef.current = false;
+      isMovingRef.current = false;
+      selectionStartRef.current = null;
+      lastPointRef.current = null;
+      pixelPerfectStrokeRef.current = null;
+      movePreviewRef.current = null;
+      moveStartPositionRef.current = null;
+      selectionResizePreviewRef.current = null;
+      shapePreviewRef.current = null;
+      updateSelection(null);
+
+      setLayers(layersRef.current);
+      setCanvasWidth(snapshot.width);
+      setCanvasHeight(snapshot.height);
+      setActiveLayerId(snapshot.activeLayerId);
       historyIndexRef.current = index;
       setHistoryVersion((value) => value + 1);
-      renderComposite();
-      return;
+      setSaved(false);
+      setNotice("작업 기록을 복원했습니다.");
+
+      // 지금 연결된 캔버스에도 완성된 레이어 전체를 즉시 그리고,
+      // 크기 변경으로 DOM 캔버스가 재설정되면 useLayoutEffect가 다시 전체를 그립니다.
+      renderCompositeNow();
+      compositeNeedsFullRenderRef.current = true;
+    } catch (error) {
+      if (restoreToken !== historyRestoreTokenRef.current) return;
+      console.error("History restoration failed:", error);
+      const detail = error instanceof Error ? error.message : String(error);
+      setNotice(`작업 기록을 복원하지 못했습니다: ${detail}`);
     }
-    snapshot.layers.forEach(({ meta, png }) => {
-      const layerCanvas = document.createElement("canvas");
-      layerCanvas.width = snapshot.width;
-      layerCanvas.height = snapshot.height;
-      layerCanvasesRef.current.set(meta.id, layerCanvas);
-      const image = new Image();
-      image.onload = () => {
-        layerCanvas.getContext("2d")?.drawImage(image, 0, 0);
-        remaining -= 1;
-        if (remaining === 0) {
-          historyIndexRef.current = index;
-          setHistoryVersion((value) => value + 1);
-          setSaved(false);
-          setNotice("작업 기록을 복원했습니다.");
-          renderComposite();
-        }
-      };
-      image.onerror = () => { remaining -= 1; if (remaining === 0) renderComposite(); };
-      image.src = png;
-    });
   }
 
   function undo() { if (canUndo) restoreHistory(historyIndexRef.current - 1); }
