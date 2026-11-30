@@ -1413,7 +1413,7 @@ function App() {
     return true;
   }
 
-  function paintPointWithContext(point: Point, meta: LayerMeta, context: CanvasRenderingContext2D) {
+  function paintPointWithContext(point: Point, context: CanvasRenderingContext2D) {
     const region = vanillaWorkbenchActiveRef.current
       ? vanillaWorkbenchRegionsRef.current.find((item) => point.x >= item.x && point.y >= item.y && point.x < item.x + item.drawWidth && point.y < item.y + item.drawHeight)
       : undefined;
@@ -1442,7 +1442,7 @@ function App() {
       if (meta.alphaLocked) context.globalCompositeOperation = "source-atop";
       context.fillStyle = color;
     }
-    paintPointWithContext(point, meta, context);
+    paintPointWithContext(point, context);
     context.restore();
   }
 
@@ -1466,7 +1466,7 @@ function App() {
     const sy = from.y < to.y ? 1 : -1;
     let error = dx + dy;
     while (true) {
-      paintPointWithContext({ x, y }, meta, context);
+      paintPointWithContext({ x, y }, context);
       if (x === to.x && y === to.y) break;
       const twiceError = 2 * error;
       if (twiceError >= dy) { error += dy; x += sx; }
