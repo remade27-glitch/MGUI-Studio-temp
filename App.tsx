@@ -633,6 +633,8 @@ function App() {
   const compositeNeedsFullRenderRef = useRef(false);
   const hoverUpdateFrameRef = useRef<number | null>(null);
   const pendingHoverUpdateRef = useRef<{ canvas: HTMLCanvasElement; point: Point; clientX: number; clientY: number } | null>(null);
+  const pendingStrokePointsRef = useRef<Point[]>([]);
+  const strokePaintFrameRef = useRef<number | null>(null);
   const circleBrushMasksRef = useRef<Map<number, Point[]>>(new Map());
   const isDrawingRef = useRef(false);
   const isSelectingRef = useRef(false);
@@ -1108,8 +1110,6 @@ function App() {
     setHistoryVersion((value) => value + 1);
     setSaved(false);
     setNotice(message);
-    // 바닐라 GUI 작업 공간에서는 편집 확정 직후 변경된 텍스처를 오른쪽 미리보기에 반영합니다.
-    if (vanillaWorkbenchActiveRef.current) syncVanillaWorkbenchTextures();
   }
 
   useEffect(() => {
@@ -1124,6 +1124,7 @@ function App() {
   useEffect(() => () => {
     if (compositeFrameRef.current !== null) window.cancelAnimationFrame(compositeFrameRef.current);
     if (hoverUpdateFrameRef.current !== null) window.cancelAnimationFrame(hoverUpdateFrameRef.current);
+    if (strokePaintFrameRef.current !== null) window.cancelAnimationFrame(strokePaintFrameRef.current);
   }, []);
 
   useEffect(() => {
@@ -1573,34 +1574,158 @@ function App() {
     context.restore();
   }
 
-  function paintLine(from: Point, to: Point) {
+  // 한 프레임 동안 모인 포인터 샘플을 한 번의 Canvas 작업으로 처리합니다.
+  // 레이어 조회, context save/restore, dirty 영역 갱신을 포인터 이벤트마다 반복하지 않습니다.
+  function paintStrokePoints(points: Point[]) {
+    if (points.length === 0) return;
     const meta = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
     if (!meta || meta.locked) return;
     const context = getLayerCanvas(meta.id).getContext("2d");
     if (!context) return;
+
+    const stroke = pixelPerfectStrokeRef.current;
+    if (stroke && stroke.layerId === meta.id && tool === "pencil") {
+      for (const point of points) {
+        const previous = stroke.points[stroke.points.length - 1];
+        if (!previous || previous.x !== point.x || previous.y !== point.y) {
+          stroke.points.push({ x: point.x, y: point.y });
+        }
+      }
+    }
+
+    // 통합 GUI 작업 공간은 한 텍스처 영역으로 열리므로 스트로크 시작 때 영역을 한 번만 찾습니다.
+    const region = vanillaWorkbenchActiveRef.current
+      ? vanillaWorkbenchRegionsRef.current.find((item) => {
+          const point = points[0];
+          return point.x >= item.x && point.y >= item.y
+            && point.x < item.x + item.drawWidth && point.y < item.y + item.drawHeight;
+        })
+      : undefined;
+    const scale = region?.scale ?? 1;
+    const scaledBrushSize = Math.max(1, brushSize * scale);
+    const offset = region ? Math.floor(brushSize / 2) * scale : Math.floor(scaledBrushSize / 2);
+    const erase = tool === "eraser";
+    let circleMask: Point[] | null = null;
+
+    if (brushShape === "circle") {
+      circleMask = circleBrushMasksRef.current.get(scaledBrushSize) ?? null;
+      if (!circleMask) {
+        circleMask = [];
+        const center = (scaledBrushSize - 1) / 2;
+        const radius = scaledBrushSize % 2 === 0 ? scaledBrushSize / 2 : Math.max(0.5, center + 0.2);
+        const radiusSquared = radius * radius;
+        for (let y = 0; y < scaledBrushSize; y += 1) {
+          for (let x = 0; x < scaledBrushSize; x += 1) {
+            const dx = x - center;
+            const dy = y - center;
+            if (dx * dx + dy * dy <= radiusSquared) circleMask.push({ x, y });
+          }
+        }
+        circleBrushMasksRef.current.set(scaledBrushSize, circleMask);
+      }
+    }
+
     context.save();
     context.imageSmoothingEnabled = false;
-    if (tool !== "eraser") {
+    if (!erase) {
       context.globalAlpha = brushOpacity / 100;
       if (meta.alphaLocked) context.globalCompositeOperation = "source-atop";
       context.fillStyle = color;
     }
-    let x = from.x;
-    let y = from.y;
-    const dx = Math.abs(to.x - from.x);
-    const sx = from.x < to.x ? 1 : -1;
-    const dy = -Math.abs(to.y - from.y);
-    const sy = from.y < to.y ? 1 : -1;
-    let error = dx + dy;
-    while (true) {
-      paintPointWithContext({ x, y }, context);
-      if (x === to.x && y === to.y) break;
-      const twiceError = 2 * error;
-      if (twiceError >= dy) { error += dy; x += sx; }
-      if (twiceError <= dx) { error += dx; y += sy; }
+
+    const stamp = (point: Point) => {
+      if (region && (point.x < region.x || point.y < region.y
+        || point.x >= region.x + region.drawWidth || point.y >= region.y + region.drawHeight)) return;
+      const paintX = region ? region.x + Math.floor((point.x - region.x) / scale) * scale : point.x;
+      const paintY = region ? region.y + Math.floor((point.y - region.y) / scale) * scale : point.y;
+      const left = paintX - offset;
+      const top = paintY - offset;
+      if (!circleMask) {
+        if (erase) context.clearRect(left, top, scaledBrushSize, scaledBrushSize);
+        else context.fillRect(left, top, scaledBrushSize, scaledBrushSize);
+        return;
+      }
+      for (const pixel of circleMask) {
+        if (erase) context.clearRect(left + pixel.x, top + pixel.y, 1, 1);
+        else context.fillRect(left + pixel.x, top + pixel.y, 1, 1);
+      }
+    };
+
+    const drawSegment = (from: Point, to: Point) => {
+      let x = from.x;
+      let y = from.y;
+      const dx = Math.abs(to.x - from.x);
+      const sx = from.x < to.x ? 1 : -1;
+      const dy = -Math.abs(to.y - from.y);
+      const sy = from.y < to.y ? 1 : -1;
+      let error = dx + dy;
+      while (true) {
+        stamp({ x, y });
+        if (x === to.x && y === to.y) break;
+        const twiceError = 2 * error;
+        if (twiceError >= dy) { error += dy; x += sx; }
+        if (twiceError <= dx) { error += dx; y += sy; }
+      }
+    };
+
+    if (points.length === 1) {
+      stamp(points[0]);
+    } else {
+      for (let index = 1; index < points.length; index += 1) {
+        drawSegment(points[index - 1], points[index]);
+      }
     }
     context.restore();
-    renderCompositeDirty(getBrushDirtyRect(from, to));
+
+    const padding = Math.ceil((scaledBrushSize / 2) + 2);
+    let minX = points[0].x;
+    let minY = points[0].y;
+    let maxX = points[0].x;
+    let maxY = points[0].y;
+    for (let index = 1; index < points.length; index += 1) {
+      const point = points[index];
+      minX = Math.min(minX, point.x);
+      minY = Math.min(minY, point.y);
+      maxX = Math.max(maxX, point.x);
+      maxY = Math.max(maxY, point.y);
+    }
+    const { width, height } = sizeRef.current;
+    const left = Math.max(0, Math.floor(minX - padding));
+    const top = Math.max(0, Math.floor(minY - padding));
+    const right = Math.min(width, Math.ceil(maxX + padding + 1));
+    const bottom = Math.min(height, Math.ceil(maxY + padding + 1));
+    renderCompositeDirty({ x: left, y: top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) });
+  }
+
+  function flushPendingStrokePoints() {
+    if (strokePaintFrameRef.current !== null) {
+      window.cancelAnimationFrame(strokePaintFrameRef.current);
+      strokePaintFrameRef.current = null;
+    }
+    const pending = pendingStrokePointsRef.current;
+    pendingStrokePointsRef.current = [];
+    if (!isDrawingRef.current || pending.length === 0) return;
+    const previous = lastPointRef.current;
+    const path = previous ? [previous, ...pending] : pending;
+    paintStrokePoints(path);
+    lastPointRef.current = pending[pending.length - 1];
+  }
+
+  function queueStrokePoints(points: Point[]) {
+    if (!isDrawingRef.current || points.length === 0) return;
+    const pending = pendingStrokePointsRef.current;
+    let previous = pending.length > 0 ? pending[pending.length - 1] : lastPointRef.current;
+    for (const point of points) {
+      if (!previous || previous.x !== point.x || previous.y !== point.y) {
+        pending.push(point);
+        previous = point;
+      }
+    }
+    if (pending.length === 0 || strokePaintFrameRef.current !== null) return;
+    strokePaintFrameRef.current = window.requestAnimationFrame(() => {
+      strokePaintFrameRef.current = null;
+      flushPendingStrokePoints();
+    });
   }
 
   function floodFill(start: Point) {
@@ -2007,6 +2132,11 @@ function App() {
     }
     isDrawingRef.current = true;
     lastPointRef.current = point;
+    pendingStrokePointsRef.current = [];
+    if (strokePaintFrameRef.current !== null) {
+      window.cancelAnimationFrame(strokePaintFrameRef.current);
+      strokePaintFrameRef.current = null;
+    }
     // 이전 hover 갱신이 그리기 시작 뒤 다시 실행되지 않도록 취소합니다.
     pendingHoverUpdateRef.current = null;
     if (hoverUpdateFrameRef.current !== null) {
@@ -2055,9 +2185,30 @@ function App() {
       return;
     }
     if (!isDrawingRef.current) return;
-    const previous = lastPointRef.current;
-    if (previous && (previous.x !== point.x || previous.y !== point.y)) paintLine(previous, point);
-    lastPointRef.current = point;
+
+    // 고주사율 마우스/펜의 중간 샘플을 모아 프레임마다 한 번만 그립니다.
+    const canvas = event.currentTarget;
+    const bounds = canvas.getBoundingClientRect();
+    if (bounds.width <= 0 || bounds.height <= 0) return;
+    const { width, height } = sizeRef.current;
+    const nativeEvent = event.nativeEvent;
+    let samples: PointerEvent[] = [];
+    try {
+      samples = typeof nativeEvent.getCoalescedEvents === "function"
+        ? nativeEvent.getCoalescedEvents()
+        : [];
+    } catch {
+      samples = [];
+    }
+    samples.push(nativeEvent);
+    const points: Point[] = [];
+    for (const sample of samples) {
+      points.push({
+        x: Math.max(0, Math.min(width - 1, Math.floor(((sample.clientX - bounds.left) * width) / bounds.width))),
+        y: Math.max(0, Math.min(height - 1, Math.floor(((sample.clientY - bounds.top) * height) / bounds.height))),
+      });
+    }
+    queueStrokePoints(points);
   }
 
   function finishPointerAction() {
@@ -2117,6 +2268,7 @@ function App() {
       return;
     }
     if (!isDrawingRef.current) return;
+    flushPendingStrokePoints();
     const usedPixelPerfect = finishPixelPerfectStroke();
     isDrawingRef.current = false;
     lastPointRef.current = null;
