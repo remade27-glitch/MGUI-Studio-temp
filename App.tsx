@@ -293,7 +293,8 @@ function classifyUiTexture(path: string): string {
   if (/cartography_table/.test(value)) return "지도 제작대";
   if (/crafting|crafting_table|stonecutter/.test(value)) return "작업대";
   if (/furnace|blast_furnace|smoker/.test(value)) return "화로";
-  if (/anvil|grindstone/.test(value)) return "모루 및 숫돌";
+  if (/grindstone/.test(value)) return "숫돌";
+  if (/anvil/.test(value)) return "모루";
   if (/smithing/.test(value)) return "대장장이 작업대";
   if (/brewing/.test(value)) return "양조기";
   if (/enchanting_table|enchanting/.test(value)) return "마법 부여대";
@@ -352,7 +353,7 @@ const TEXTURE_WORDS: Record<string, string> = {
   gui: "GUI", ui: "UI", inventory: "인벤토리", player: "플레이어", generic: "일반",
   container: "보관함", chest: "상자", shulker: "셜커", barrel: "통", hopper: "호퍼",
   crafting: "제작", table: "대", furnace: "화로", blast: "용광로", smoker: "훈연기",
-  anvil: "모루", smithing: "대장장이", brewing: "양조", stand: "대", dispenser: "발사기",
+  anvil: "모루", grindstone: "숫돌", smithing: "대장장이", brewing: "양조", stand: "대", dispenser: "발사기",
   dropper: "공급기", enchanting: "마법 부여", beacon: "신호기", horse: "말", villager: "주민",
   merchant: "거래", loom: "베틀", cartography: "지도 제작", grindstone: "숫돌", stonecutter: "돌절단기",
   widgets: "위젯", widget: "위젯", spectator: "관전자", icons: "아이콘", icon: "아이콘",
@@ -426,7 +427,9 @@ function matchesVanillaPage(texture: ImportedTexture, page: string): boolean {
     case "화로":
       return /furnace|blast_furnace|smoker/.test(path);
     case "모루":
-      return /anvil|grindstone/.test(path);
+      return /anvil/.test(path);
+    case "숫돌":
+      return /grindstone/.test(path);
     case "대장장이 작업대":
       return /smithing/.test(path);
     case "양조기":
@@ -472,7 +475,7 @@ function parseStoredPalette(value: string | null): string[] | null {
   }
 }
 
-const vanillaItems = ["인벤토리", "상자", "작업대", "화로", "모루", "대장장이 작업대", "양조기", "발사기·공급기", "호퍼", "마법 부여대", "베틀", "지도 제작대", "위젯", "HUD"];
+const vanillaItems = ["인벤토리", "상자", "작업대", "화로", "모루", "숫돌", "대장장이 작업대", "양조기", "발사기·공급기", "호퍼", "마법 부여대", "베틀", "지도 제작대", "위젯", "HUD"];
 const customPages = ["메인 메뉴", "상점", "퀘스트", "워프", "스탯"];
 const toolItems: [Tool, string, string][] = [
   ["select", "선택", "V"], ["move", "이동", "M"], ["pencil", "연필", "B"],
@@ -607,6 +610,8 @@ function App() {
   const [loomPreviewBackgroundDataUrl, setLoomPreviewBackgroundDataUrl] = useState<string | null>(null);
   const [cartographyBackgroundArtwork, setCartographyBackgroundArtwork] = useState<string | null>(null);
   const [cartographyPreviewBackgroundDataUrl, setCartographyPreviewBackgroundDataUrl] = useState<string | null>(null);
+  const [grindstoneBackgroundArtwork, setGrindstoneBackgroundArtwork] = useState<string | null>(null);
+  const [grindstonePreviewBackgroundDataUrl, setGrindstonePreviewBackgroundDataUrl] = useState<string | null>(null);
   const [widgetAssetSearch, setWidgetAssetSearch] = useState("");
   const [selectedFurnaceType, setSelectedFurnaceType] = useState<"furnace" | "blast_furnace" | "smoker">("furnace");
   const [selectedChestSize, setSelectedChestSize] = useState<"single" | "double">("single");
@@ -2817,6 +2822,7 @@ function App() {
   const enchantingBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/enchanting_table.png", "/gui/container/enchanting_table.png", "/enchanting_table.png");
   const loomBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/loom.png", "/gui/container/loom.png", "/loom.png");
   const cartographyBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/cartography_table.png", "/gui/container/cartography_table.png", "/cartography_table.png");
+  const grindstoneBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/grindstone.png", "/gui/container/grindstone.png", "/grindstone.png");
   // 바닐라 상자는 일반/큰 상자가 generic_54.png를 공유합니다.
   // generic_27.png가 별도로 있으면 일반 상자에 우선 사용하고,
   // 없으면 generic_54의 상자 3줄과 아래 플레이어 인벤토리 영역을 재배치해 27칸 미리보기를 만듭니다.
@@ -2965,6 +2971,46 @@ function App() {
     })();
     return () => { cancelled = true; };
   }, [cartographyBackgroundTexture?.dataUrl, cartographyBackgroundArtwork]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!grindstoneBackgroundTexture?.dataUrl) {
+      setGrindstonePreviewBackgroundDataUrl(null);
+      return () => { cancelled = true; };
+    }
+    const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("숫돌 미리보기 이미지를 불러오지 못했습니다."));
+      image.src = src;
+    });
+    void (async () => {
+      try {
+        const base = await loadImage(grindstoneBackgroundTexture.dataUrl);
+        const overlay = grindstoneBackgroundArtwork ? await loadImage(grindstoneBackgroundArtwork) : null;
+        if (cancelled) return;
+        const canvas = document.createElement("canvas");
+        canvas.width = 176;
+        canvas.height = 166;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("숫돌 미리보기 캔버스를 만들지 못했습니다.");
+        context.imageSmoothingEnabled = false;
+        const scaleX = base.naturalWidth >= 256 ? base.naturalWidth / 256 : 1;
+        const scaleY = base.naturalHeight >= 256 ? base.naturalHeight / 256 : 1;
+        context.drawImage(base, 0, 0, Math.min(176 * scaleX, base.naturalWidth), Math.min(166 * scaleY, base.naturalHeight), 0, 0, 176, 166);
+        if (overlay) {
+          const overlayScaleX = overlay.naturalWidth >= 256 ? overlay.naturalWidth / 256 : 1;
+          const overlayScaleY = overlay.naturalHeight >= 256 ? overlay.naturalHeight / 256 : 1;
+          context.drawImage(overlay, 0, 0, Math.min(176 * overlayScaleX, overlay.naturalWidth), Math.min(166 * overlayScaleY, overlay.naturalHeight), 0, 0, 176, 166);
+        }
+        if (!cancelled) setGrindstonePreviewBackgroundDataUrl(canvas.toDataURL("image/png"));
+      } catch (error) {
+        console.error("Could not compose grindstone preview:", error);
+        if (!cancelled) setGrindstonePreviewBackgroundDataUrl(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [grindstoneBackgroundTexture?.dataUrl, grindstoneBackgroundArtwork]);
 
   useEffect(() => {
     let cancelled = false;
@@ -3366,6 +3412,13 @@ function App() {
     ...Array.from({ length: 27 }, (_, index) => ({ id: `cartography-player-inventory-${index}`, x: 8 + (index % 9) * 18, y: 84 + Math.floor(index / 9) * 18, title: `플레이어 인벤토리 슬롯 ${index + 1}` })),
     ...Array.from({ length: 9 }, (_, index) => ({ id: `cartography-player-hotbar-${index}`, x: 8 + index * 18, y: 142, title: `플레이어 핫바 슬롯 ${index + 1}` })),
   ];
+  const grindstonePreviewSlots: InventoryPreviewSlot[] = [
+    { id: "grindstone-input", x: 49, y: 19, title: "숫돌 첫 번째 입력 슬롯" },
+    { id: "grindstone-additional", x: 49, y: 40, title: "숫돌 두 번째 입력 슬롯" },
+    { id: "grindstone-result", x: 129, y: 34, title: "숫돌 결과 슬롯" },
+    ...Array.from({ length: 27 }, (_, index) => ({ id: `grindstone-player-inventory-${index}`, x: 8 + (index % 9) * 18, y: 84 + Math.floor(index / 9) * 18, title: `플레이어 인벤토리 슬롯 ${index + 1}` })),
+    ...Array.from({ length: 9 }, (_, index) => ({ id: `grindstone-player-hotbar-${index}`, x: 8 + index * 18, y: 142, title: `플레이어 핫바 슬롯 ${index + 1}` })),
+  ];
   const brewingPreviewSlots: InventoryPreviewSlot[] = [
     { id: "brewing-fuel", x: 17, y: 17, title: "양조기 연료 슬롯" },
     { id: "brewing-ingredient", x: 79, y: 17, title: "양조 재료 슬롯" },
@@ -3499,9 +3552,10 @@ function App() {
   const isEnchantingWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "마법 부여대" && vanillaWorkbenchActive;
   const isLoomWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "베틀" && vanillaWorkbenchActive;
   const isCartographyWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "지도 제작대" && vanillaWorkbenchActive;
+  const isGrindstoneWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "숫돌" && vanillaWorkbenchActive;
   const isDispenserWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "발사기·공급기" && vanillaWorkbenchActive;
   const isWidgetWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "위젯" && vanillaWorkbenchActive;
-  const isVanillaWorkbench = isHudWorkbench || isInventoryWorkbench || isChestWorkbench || isCraftingWorkbench || isFurnaceWorkbench || isAnvilWorkbench || isSmithingWorkbench || isBrewingWorkbench || isHopperWorkbench || isEnchantingWorkbench || isLoomWorkbench || isCartographyWorkbench || isDispenserWorkbench || isWidgetWorkbench;
+  const isVanillaWorkbench = isHudWorkbench || isInventoryWorkbench || isChestWorkbench || isCraftingWorkbench || isFurnaceWorkbench || isAnvilWorkbench || isSmithingWorkbench || isBrewingWorkbench || isHopperWorkbench || isEnchantingWorkbench || isLoomWorkbench || isCartographyWorkbench || isGrindstoneWorkbench || isDispenserWorkbench || isWidgetWorkbench;
 
   // 파일 불러오기는 캔버스 도구막대가 아닌 왼쪽 프로젝트 탐색기에서만 제공합니다.
   const explorerImportControls = (
@@ -3521,7 +3575,7 @@ function App() {
     </div>
   );
 
-  async function openVanillaHudTextureEditor(texture: ImportedTexture, initial = false, page: "HUD" | "인벤토리" | "상자" | "작업대" | "화로" | "모루" | "대장장이 작업대" | "양조기" | "발사기·공급기" | "호퍼" | "마법 부여대" | "베틀" | "지도 제작대" | "위젯" = "HUD", baseLayerDataUrl?: string, isInventorySlotArtwork = false) {
+  async function openVanillaHudTextureEditor(texture: ImportedTexture, initial = false, page: "HUD" | "인벤토리" | "상자" | "작업대" | "화로" | "모루" | "대장장이 작업대" | "양조기" | "발사기·공급기" | "호퍼" | "마법 부여대" | "베틀" | "지도 제작대" | "숫돌" | "위젯" = "HUD", baseLayerDataUrl?: string, isInventorySlotArtwork = false) {
     if (!initial && !vanillaWorkbenchActiveRef.current) return;
     if (!initial && selectedWorkbenchTexturePath === texture.path) return;
 
@@ -3560,6 +3614,7 @@ function App() {
       const isEnchantingBackgroundArtwork = page === "마법 부여대" && !isInventorySlotArtwork;
       const isLoomBackgroundArtwork = page === "베틀" && !isInventorySlotArtwork;
       const isCartographyBackgroundArtwork = page === "지도 제작대" && !isInventorySlotArtwork;
+      const isGrindstoneBackgroundArtwork = page === "숫돌" && !isInventorySlotArtwork;
       let containerOverlayImage: HTMLImageElement | null = null;
       const storedContainerOverlay = isInventoryBackgroundArtwork
         ? inventoryBackgroundArtwork
@@ -3583,8 +3638,10 @@ function App() {
                           ? loomBackgroundArtwork
                           : isCartographyBackgroundArtwork
                             ? cartographyBackgroundArtwork
-                            : null;
-      if ((isInventoryBackgroundArtwork || isChestBackgroundArtwork || isCraftingBackgroundArtwork || isFurnaceBackgroundArtwork || isAnvilBackgroundArtwork || isSmithingBackgroundArtwork || isBrewingBackgroundArtwork || isHopperBackgroundArtwork || isEnchantingBackgroundArtwork || isLoomBackgroundArtwork || isCartographyBackgroundArtwork) && storedContainerOverlay) {
+                            : isGrindstoneBackgroundArtwork
+                              ? grindstoneBackgroundArtwork
+                              : null;
+      if ((isInventoryBackgroundArtwork || isChestBackgroundArtwork || isCraftingBackgroundArtwork || isFurnaceBackgroundArtwork || isAnvilBackgroundArtwork || isSmithingBackgroundArtwork || isBrewingBackgroundArtwork || isHopperBackgroundArtwork || isEnchantingBackgroundArtwork || isLoomBackgroundArtwork || isCartographyBackgroundArtwork || isGrindstoneBackgroundArtwork) && storedContainerOverlay) {
         containerOverlayImage = new Image();
         await new Promise<void>((resolve, reject) => {
           containerOverlayImage!.onload = () => resolve();
@@ -3619,12 +3676,12 @@ function App() {
       textureContext.clearRect(0, 0, width, height);
       if (baseImage) {
         backgroundContext.drawImage(baseImage, 0, 0, width, height);
-      } else if (isInventoryBackgroundArtwork || isChestBackgroundArtwork || isCraftingBackgroundArtwork || isFurnaceBackgroundArtwork || isAnvilBackgroundArtwork || isSmithingBackgroundArtwork || isBrewingBackgroundArtwork || isHopperBackgroundArtwork || isEnchantingBackgroundArtwork || isLoomBackgroundArtwork || isCartographyBackgroundArtwork) {
+      } else if (isInventoryBackgroundArtwork || isChestBackgroundArtwork || isCraftingBackgroundArtwork || isFurnaceBackgroundArtwork || isAnvilBackgroundArtwork || isSmithingBackgroundArtwork || isBrewingBackgroundArtwork || isHopperBackgroundArtwork || isEnchantingBackgroundArtwork || isLoomBackgroundArtwork || isCartographyBackgroundArtwork || isGrindstoneBackgroundArtwork) {
         // 원본 컨테이너 텍스처는 보호된 1번 레이어에만 둡니다.
         backgroundContext.drawImage(image, 0, 0, width, height);
       }
 
-      if (isInventoryBackgroundArtwork || isChestBackgroundArtwork || isCraftingBackgroundArtwork || isFurnaceBackgroundArtwork || isAnvilBackgroundArtwork || isSmithingBackgroundArtwork || isBrewingBackgroundArtwork || isHopperBackgroundArtwork || isEnchantingBackgroundArtwork || isLoomBackgroundArtwork || isCartographyBackgroundArtwork) {
+      if (isInventoryBackgroundArtwork || isChestBackgroundArtwork || isCraftingBackgroundArtwork || isFurnaceBackgroundArtwork || isAnvilBackgroundArtwork || isSmithingBackgroundArtwork || isBrewingBackgroundArtwork || isHopperBackgroundArtwork || isEnchantingBackgroundArtwork || isLoomBackgroundArtwork || isCartographyBackgroundArtwork || isGrindstoneBackgroundArtwork) {
         // 편집 레이어에는 기존에 그린 오버레이만 불러옵니다. 원본 이미지는 복사하지 않습니다.
         if (containerOverlayImage) textureContext.drawImage(containerOverlayImage, 0, 0, width, height);
       } else {
@@ -3657,7 +3714,9 @@ function App() {
                               ? "원본 베틀 배경 (보호)"
                               : isCartographyBackgroundArtwork
                                 ? "원본 지도 제작대 배경 (보호)"
-                                : "투명 배경",
+                                : isGrindstoneBackgroundArtwork
+                                  ? "원본 숫돌 배경 (보호)"
+                                  : "투명 배경",
         visible: !isInventorySlotArtwork,
         locked: true,
         alphaLocked: false,
@@ -3665,7 +3724,7 @@ function App() {
       };
       const textureLayer: LayerMeta = {
         id: 2,
-        name: isInventoryBackgroundArtwork || isChestBackgroundArtwork || isCraftingBackgroundArtwork || isFurnaceBackgroundArtwork || isAnvilBackgroundArtwork || isSmithingBackgroundArtwork || isBrewingBackgroundArtwork || isHopperBackgroundArtwork || isEnchantingBackgroundArtwork || isLoomBackgroundArtwork || isCartographyBackgroundArtwork ? "연필 편집 레이어" : texture.displayName,
+        name: isInventoryBackgroundArtwork || isChestBackgroundArtwork || isCraftingBackgroundArtwork || isFurnaceBackgroundArtwork || isAnvilBackgroundArtwork || isSmithingBackgroundArtwork || isBrewingBackgroundArtwork || isHopperBackgroundArtwork || isEnchantingBackgroundArtwork || isLoomBackgroundArtwork || isCartographyBackgroundArtwork || isGrindstoneBackgroundArtwork ? "연필 편집 레이어" : texture.displayName,
         visible: true,
         locked: false,
         alphaLocked: false,
@@ -3719,7 +3778,9 @@ function App() {
                             ? `mgui-loom-background:${texture.path}`
                             : isCartographyBackgroundArtwork
                               ? `mgui-cartography-background:${texture.path}`
-                              : texture.path,
+                              : isGrindstoneBackgroundArtwork
+                                ? `mgui-grindstone-background:${texture.path}`
+                                : texture.path,
         x: 0,
         y: 0,
         drawWidth: width,
@@ -3821,6 +3882,16 @@ function App() {
     }
     setNotice(`${texture.displayName} GUI 편집 화면을 준비하고 있습니다...`);
     await openVanillaHudTextureEditor(texture, true, "발사기·공급기");
+  }
+
+  async function buildVanillaGrindstoneWorkbench() {
+    if (vanillaWorkbenchActiveRef.current) return;
+    if (!grindstoneBackgroundTexture) {
+      setNotice("숫돌 GUI 배경 텍스처 grindstone.png를 찾지 못했습니다. Minecraft JAR 또는 리소스팩 ZIP을 확인해 주세요.");
+      return;
+    }
+    setNotice("숫돌 GUI 편집 화면을 준비하고 있습니다...");
+    await openVanillaHudTextureEditor(grindstoneBackgroundTexture, true, "숫돌");
   }
 
   async function buildVanillaCartographyWorkbench() {
@@ -4069,7 +4140,7 @@ function App() {
     else placeInventoryTexture(payload.texturePath, targetSlotId);
   }
 
-  function handleInventorySlotClick(slot: InventoryPreviewSlot, page: "인벤토리" | "상자" | "작업대" | "화로" | "모루" | "대장장이 작업대" | "양조기" | "호퍼" | "마법 부여대" | "베틀" | "지도 제작대" = "인벤토리") {
+  function handleInventorySlotClick(slot: InventoryPreviewSlot, page: "인벤토리" | "상자" | "작업대" | "화로" | "모루" | "대장장이 작업대" | "양조기" | "호퍼" | "마법 부여대" | "베틀" | "지도 제작대" | "숫돌" = "인벤토리") {
     // HTML5 드래그 직후 발생하는 합성 click이 슬롯 편집 화면을 갑자기 열지 않도록 막습니다.
     if (Date.now() - lastInventoryDropAtRef.current < 350) return;
 
@@ -4126,7 +4197,7 @@ function App() {
     setNotice(`${slotId} 슬롯의 아이템을 제거했습니다.`);
   }
 
-  async function openVanillaInventorySlotEditor(slot: InventoryPreviewSlot, page: "인벤토리" | "상자" | "작업대" | "화로" | "모루" | "대장장이 작업대" | "양조기" | "호퍼" | "마법 부여대" | "베틀" | "지도 제작대" = "인벤토리") {
+  async function openVanillaInventorySlotEditor(slot: InventoryPreviewSlot, page: "인벤토리" | "상자" | "작업대" | "화로" | "모루" | "대장장이 작업대" | "양조기" | "호퍼" | "마법 부여대" | "베틀" | "지도 제작대" | "숫돌" = "인벤토리") {
     const virtualPath = `mgui-inventory-slot:${slot.id}`;
     if (vanillaWorkbenchActiveRef.current && selectedWorkbenchTexturePath === virtualPath) return;
 
@@ -4182,8 +4253,9 @@ function App() {
     const isEnchantingBackgroundArtwork = regions.every((region) => region.texturePath.startsWith("mgui-enchanting-background:"));
     const isLoomBackgroundArtwork = regions.every((region) => region.texturePath.startsWith("mgui-loom-background:"));
     const isCartographyBackgroundArtwork = regions.every((region) => region.texturePath.startsWith("mgui-cartography-background:"));
+    const isGrindstoneBackgroundArtwork = regions.every((region) => region.texturePath.startsWith("mgui-grindstone-background:"));
     for (const layer of layersRef.current) {
-      if (!layer.visible || ((isInventorySlotArtwork || isInventoryBackgroundArtwork || isChestBackgroundArtwork || isCraftingBackgroundArtwork || isFurnaceBackgroundArtwork || isAnvilBackgroundArtwork || isSmithingBackgroundArtwork || isBrewingBackgroundArtwork || isHopperBackgroundArtwork || isEnchantingBackgroundArtwork || isLoomBackgroundArtwork || isCartographyBackgroundArtwork) && layer.id === 1)) continue;
+      if (!layer.visible || ((isInventorySlotArtwork || isInventoryBackgroundArtwork || isChestBackgroundArtwork || isCraftingBackgroundArtwork || isFurnaceBackgroundArtwork || isAnvilBackgroundArtwork || isSmithingBackgroundArtwork || isBrewingBackgroundArtwork || isHopperBackgroundArtwork || isEnchantingBackgroundArtwork || isLoomBackgroundArtwork || isCartographyBackgroundArtwork || isGrindstoneBackgroundArtwork) && layer.id === 1)) continue;
       const source = layerCanvasesRef.current.get(layer.id);
       if (!source) continue;
       mergedContext.save();
@@ -4220,6 +4292,7 @@ function App() {
     let enchantingBackgroundUpdate: string | null = null;
     let loomBackgroundUpdate: string | null = null;
     let cartographyBackgroundUpdate: string | null = null;
+    let grindstoneBackgroundUpdate: string | null = null;
     for (const [path, update] of updates) {
       if (path.startsWith("mgui-inventory-slot:")) {
         inventorySlotUpdates.set(path.slice("mgui-inventory-slot:".length), update.dataUrl);
@@ -4245,6 +4318,8 @@ function App() {
         loomBackgroundUpdate = update.dataUrl;
       } else if (path.startsWith("mgui-cartography-background:")) {
         cartographyBackgroundUpdate = update.dataUrl;
+      } else if (path.startsWith("mgui-grindstone-background:")) {
+        grindstoneBackgroundUpdate = update.dataUrl;
       }
     }
     if (inventoryBackgroundUpdate) setInventoryBackgroundArtwork(inventoryBackgroundUpdate);
@@ -4255,6 +4330,7 @@ function App() {
     if (enchantingBackgroundUpdate) setEnchantingBackgroundArtwork(enchantingBackgroundUpdate);
     if (loomBackgroundUpdate) setLoomBackgroundArtwork(loomBackgroundUpdate);
     if (cartographyBackgroundUpdate) setCartographyBackgroundArtwork(cartographyBackgroundUpdate);
+    if (grindstoneBackgroundUpdate) setGrindstoneBackgroundArtwork(grindstoneBackgroundUpdate);
     if (craftingBackgroundUpdate) setCraftingBackgroundArtwork(craftingBackgroundUpdate);
     if (furnaceBackgroundUpdates.size > 0) {
       setFurnaceBackgroundArtwork((current) => {
@@ -4318,6 +4394,7 @@ function App() {
     if (selectedVanillaPage === "마법 부여대") void buildVanillaEnchantmentWorkbench();
     if (selectedVanillaPage === "베틀") void buildVanillaLoomWorkbench();
     if (selectedVanillaPage === "지도 제작대") void buildVanillaCartographyWorkbench();
+    if (selectedVanillaPage === "숫돌") void buildVanillaGrindstoneWorkbench();
     if (selectedVanillaPage === "위젯") void buildVanillaWidgetWorkbench();
     // Each page workbench opens only when that GUI page is selected or its source textures are imported.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -4557,7 +4634,9 @@ function App() {
                                       ? "베틀 GUI 배경 텍스처 loom.png를 찾지 못했습니다. Minecraft JAR 또는 리소스팩 ZIP을 확인해 주세요."
                                       : selectedVanillaPage === "지도 제작대"
                                         ? "지도 제작대 GUI 배경 텍스처 cartography_table.png를 찾지 못했습니다. Minecraft JAR 또는 리소스팩 ZIP을 확인해 주세요."
-                                        : selectedVanillaPage === "위젯"
+                                        : selectedVanillaPage === "숫돌"
+                                          ? "숫돌 GUI 배경 텍스처 grindstone.png를 찾지 못했습니다. Minecraft JAR 또는 리소스팩 ZIP을 확인해 주세요."
+                                          : selectedVanillaPage === "위젯"
                                   ? "편집 가능한 위젯 텍스처를 찾지 못했습니다. widgets.png 또는 gui/sprites/widget 경로를 확인해 주세요."
                                   : "이 GUI 화면의 통합 편집 작업 공간은 다음 개발 단계에서 연결할 예정입니다."}</span>
                 <button type="button" onClick={() => { setSelectedVanillaPage("HUD"); setSelected("HUD"); }} style={{ justifySelf: "center", padding: "8px 14px", border: "1px solid #66509b", borderRadius: 4, background: "#39304f", color: "#d7caff", fontSize: 11 }}>HUD 작업 공간으로 이동</button>
@@ -4565,7 +4644,7 @@ function App() {
             </div>
           ) : (
           <>
-          <div className="document-tab"><span className="document-icon">▧</span>{isVanillaWorkbench ? `${selectedWorkbenchTexture?.displayName ?? (isHudWorkbench ? "HUD 스프라이트" : isChestWorkbench ? "상자 텍스처" : isCraftingWorkbench ? "작업대 텍스처" : isFurnaceWorkbench ? "화로 텍스처" : isAnvilWorkbench ? "모루 텍스처" : isSmithingWorkbench ? "대장장이 작업대 텍스처" : isBrewingWorkbench ? "양조기 텍스처" : isDispenserWorkbench ? "발사기·공급기 텍스처" : isHopperWorkbench ? "호퍼 텍스처" : isEnchantingWorkbench ? "마법 부여대 텍스처" : isLoomWorkbench ? "베틀 텍스처" : isCartographyWorkbench ? "지도 제작대 텍스처" : isWidgetWorkbench ? "위젯" : selectedInventorySlotTitle || "인벤토리 텍스처")} 편집` : selected}<span className="tab-close">×</span></div>
+          <div className="document-tab"><span className="document-icon">▧</span>{isVanillaWorkbench ? `${selectedWorkbenchTexture?.displayName ?? (isHudWorkbench ? "HUD 스프라이트" : isChestWorkbench ? "상자 텍스처" : isCraftingWorkbench ? "작업대 텍스처" : isFurnaceWorkbench ? "화로 텍스처" : isAnvilWorkbench ? "모루 텍스처" : isSmithingWorkbench ? "대장장이 작업대 텍스처" : isBrewingWorkbench ? "양조기 텍스처" : isDispenserWorkbench ? "발사기·공급기 텍스처" : isHopperWorkbench ? "호퍼 텍스처" : isEnchantingWorkbench ? "마법 부여대 텍스처" : isLoomWorkbench ? "베틀 텍스처" : isCartographyWorkbench ? "지도 제작대 텍스처" : isGrindstoneWorkbench ? "숫돌 텍스처" : isWidgetWorkbench ? "위젯" : selectedInventorySlotTitle || "인벤토리 텍스처")} 편집` : selected}<span className="tab-close">×</span></div>
           <div className="canvas-toolbar" style={{ overflowX: "auto", justifyContent: "flex-start" }}>
             <div className="tool-group">
               {toolItems.map(([id, label, shortcut]) => <button key={id} title={id === "select" ? "바깥 드래그: 선택 · 안쪽 드래그: 이동 · 테두리 조절점 드래그: 크기 변경 (V)" : `${label} (${shortcut})`} className={tool === id ? "tool active-tool" : "tool"} onClick={() => setTool(id)}>{label}</button>)}
@@ -4583,7 +4662,7 @@ function App() {
           </div>
 
           <div className="canvas-area" style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, display: "flex", flexDirection: "column" }}>
-            <div className="canvas-caption" style={{ flex: "0 0 auto" }}><span>{isVanillaWorkbench ? `${selectedWorkbenchTexture?.displayName ?? (isCraftingWorkbench ? "작업대 텍스처" : isFurnaceWorkbench ? "화로 텍스처" : isAnvilWorkbench ? "모루 텍스처" : isSmithingWorkbench ? "대장장이 작업대 텍스처" : isBrewingWorkbench ? "양조기 텍스처" : isHopperWorkbench ? "호퍼 텍스처" : isEnchantingWorkbench ? "마법 부여대 텍스처" : isLoomWorkbench ? "베틀 텍스처" : isCartographyWorkbench ? "지도 제작대 텍스처" : isWidgetWorkbench ? "위젯" : selectedInventorySlotTitle || "GUI 텍스처")} 개별 편집` : selected}</span><span>{canvasWidth} × {canvasHeight}px · {isVanillaWorkbench ? "1칸 = 원본 PNG 1픽셀 · 투명 배경" : "원본 픽셀 크기 유지"}</span></div>
+            <div className="canvas-caption" style={{ flex: "0 0 auto" }}><span>{isVanillaWorkbench ? `${selectedWorkbenchTexture?.displayName ?? (isCraftingWorkbench ? "작업대 텍스처" : isFurnaceWorkbench ? "화로 텍스처" : isAnvilWorkbench ? "모루 텍스처" : isSmithingWorkbench ? "대장장이 작업대 텍스처" : isBrewingWorkbench ? "양조기 텍스처" : isHopperWorkbench ? "호퍼 텍스처" : isEnchantingWorkbench ? "마법 부여대 텍스처" : isLoomWorkbench ? "베틀 텍스처" : isCartographyWorkbench ? "지도 제작대 텍스처" : isGrindstoneWorkbench ? "숫돌 텍스처" : isWidgetWorkbench ? "위젯" : selectedInventorySlotTitle || "GUI 텍스처")} 개별 편집` : selected}</span><span>{canvasWidth} × {canvasHeight}px · {isVanillaWorkbench ? "1칸 = 원본 PNG 1픽셀 · 투명 배경" : "원본 픽셀 크기 유지"}</span></div>
             <div ref={canvasScrollRef} className="canvas-scroll" title="마우스 휠: 포인터 위치를 기준으로 확대·축소" style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, overflow: "auto" }} onWheel={handleCanvasWheel} onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
               event.preventDefault();
               const droppedFiles = Array.from(event.dataTransfer.files) as File[];
@@ -4981,6 +5060,41 @@ function App() {
               {legacySpectatorWidgetAtlas && (
                 <button type="button" onClick={() => void openVanillaHudTextureEditor(legacySpectatorWidgetAtlas, false, "위젯")} style={{ flex: "0 0 auto", justifySelf: "start", padding: "5px 8px", border: "1px solid #454d5c", borderRadius: 4, background: "#292e38", color: "#dce2ec", fontSize: 9, cursor: "pointer" }}>관전자 위젯 시트 편집</button>
               )}
+            </div>
+          ) : isGrindstoneWorkbench ? (
+            <div style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, boxSizing: "border-box", padding: 12, display: "flex", flexDirection: "column", gap: 8, overflow: "hidden", background: "#20242d" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", flex: "0 0 auto" }}>
+                <div style={{ display: "grid", gap: 3 }}>
+                  <strong style={{ color: "#e0e4ed", fontSize: 14 }}>숫돌 GUI 미리보기</strong>
+                  <span style={{ color: "#8992a3", fontSize: 10 }}>두 입력 슬롯과 결과 슬롯, 플레이어 인벤토리를 각각 편집할 수 있습니다</span>
+                </div>
+                <span style={{ padding: "5px 8px", border: "1px solid #454d5c", borderRadius: 4, color: "#b8c1d0", fontSize: 10 }}>입력 2칸 · 결과 1칸</span>
+              </div>
+              <div style={{ flex: "1 1 0", minHeight: 240, minWidth: 0, display: "flex", alignItems: "center", justifyContent: "center", overflow: "hidden", padding: 10, background: "#191d25", border: "1px solid #3b414e", borderRadius: 6 }}>
+                {grindstoneBackgroundTexture ? (
+                  <div style={{ position: "relative", width: "min(100%, 560px)", aspectRatio: "176 / 166", maxHeight: "100%", flex: "0 1 auto", overflow: "hidden", boxShadow: "0 8px 24px rgba(0,0,0,.35)", background: "#777" }}>
+                    {grindstonePreviewBackgroundDataUrl ? (
+                      <img src={grindstonePreviewBackgroundDataUrl} alt="Minecraft 숫돌 GUI 미리보기" title="클릭하여 숫돌 배경 텍스처 편집" onClick={() => void openVanillaHudTextureEditor(grindstoneBackgroundTexture, false, "숫돌")} draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "fill", imageRendering: "pixelated", cursor: "pointer", outline: selectedWorkbenchTexturePath === grindstoneBackgroundTexture.path ? "2px solid #b69aff" : "none" }} />
+                    ) : (
+                      <div style={{ position: "absolute", inset: 0, display: "grid", placeItems: "center", color: "#c4cbd7", fontSize: 10 }}>숫돌 미리보기를 준비하는 중...</div>
+                    )}
+                    {grindstonePreviewSlots.map((slot) => (
+                      <button key={slot.id} type="button" title={`${slot.title} · 클릭하여 개별 편집`} aria-label={slot.title} onClick={() => handleInventorySlotClick(slot, "숫돌")} onDoubleClick={(event) => { event.preventDefault(); void openVanillaInventorySlotEditor(slot, "숫돌"); }} style={{ position: "absolute", left: `${(slot.x / 176) * 100}%`, top: `${(slot.y / 166) * 100}%`, width: `${(18 / 176) * 100}%`, height: `${(18 / 166) * 100}%`, padding: 0, border: "none", background: "transparent", cursor: "pointer", boxSizing: "border-box" }}>
+                        {inventorySlotArtwork[slot.id] && <img src={inventorySlotArtwork[slot.id]} alt="" draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "fill", imageRendering: "pixelated", pointerEvents: "none" }} />}
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ maxWidth: 360, color: "#a8b0be", fontSize: 11, lineHeight: 1.7, textAlign: "center" }}>
+                    <strong style={{ display: "block", color: "#e0e4ed", marginBottom: 5 }}>숫돌 배경 텍스처를 찾을 수 없습니다.</strong>
+                    Minecraft JAR 또는 리소스팩 ZIP에서 grindstone.png를 찾지 못했습니다. 파일을 다시 불러와 주세요.
+                  </div>
+                )}
+              </div>
+              <div style={{ flex: "0 0 auto", padding: "7px 9px", border: "1px solid #3b414e", borderRadius: 6, background: "#191d25", color: "#8992a3", fontSize: 9, display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
+                <span>입력 2칸 · 결과 1칸 · 플레이어 인벤토리 27칸 · 핫바 9칸</span>
+                <span>{grindstoneBackgroundTexture ? `${grindstoneBackgroundTexture.width} × ${grindstoneBackgroundTexture.height}px 원본` : "원본 텍스처 없음"}</span>
+              </div>
             </div>
           ) : isCartographyWorkbench ? (
             <div style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, boxSizing: "border-box", padding: 12, display: "flex", flexDirection: "column", gap: 8, overflow: "hidden", background: "#20242d" }}>
