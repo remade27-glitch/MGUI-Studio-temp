@@ -4871,7 +4871,9 @@ function App() {
                                             ? "돌절단기 GUI 배경 텍스처 stonecutter.png를 찾지 못했습니다. Minecraft JAR 또는 리소스팩 ZIP을 확인해 주세요."
                                             : selectedVanillaPage === "신호기"
                                               ? "신호기 GUI 배경 텍스처 beacon.png를 찾지 못했습니다. Minecraft JAR 또는 리소스팩 ZIP을 확인해 주세요."
-                                              : selectedVanillaPage === "위젯"
+                                              : selectedVanillaPage === "주민 거래"
+                                                ? "주민 거래 GUI 배경 텍스처 villager.png를 찾지 못했습니다. Minecraft JAR 또는 리소스팩 ZIP을 확인해 주세요."
+                                                : selectedVanillaPage === "위젯"
                                   ? "편집 가능한 위젯 텍스처를 찾지 못했습니다. widgets.png 또는 gui/sprites/widget 경로를 확인해 주세요."
                                   : "이 GUI 화면의 통합 편집 작업 공간은 다음 개발 단계에서 연결할 예정입니다."}</span>
                 <button type="button" onClick={() => { setSelectedVanillaPage("HUD"); setSelected("HUD"); }} style={{ justifySelf: "center", padding: "8px 14px", border: "1px solid #66509b", borderRadius: 4, background: "#39304f", color: "#d7caff", fontSize: 11 }}>HUD 작업 공간으로 이동</button>
