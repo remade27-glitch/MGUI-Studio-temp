@@ -1010,10 +1010,6 @@ function App() {
   }
 
   useEffect(() => {
-    setColorHexDraft(color);
-  }, [color]);
-
-  useEffect(() => {
     getLayerCanvas(1);
     renderComposite();
     historyRef.current = [createSnapshot()];
