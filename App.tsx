@@ -308,6 +308,8 @@ function classifyUiTexture(path: string): string {
   if (/creative_inventory/.test(value)) return "크리에이티브 인벤토리";
   if (/inworld_(?:menu_background|menu_list_background|header_separator|footer_separator)\\.png$|gui\\/sprites\\/pause_menu\\//.test(value)) return "일시 정지 메뉴";
   if (value.includes("/gui/title/") || /panorama_[0-5]\\.png$/.test(value)) return "타이틀 화면";
+  if (/options_background\\.png$|menu_background\\.png$|menu_list_background\\.png$|header_separator\\.png$|footer_separator\\.png$/.test(value)
+    || (value.includes("/gui/sprites/icon/") && /accessibility|language|realms_news|controls|video|sound|resource_pack/.test(value))) return "설정 메뉴";
   if (/gui\\/advancements\\/|gui\\/sprites\\/advancements\\//.test(value)) return "발전 과제";
   if (/widgets|widget|button|slider|tab|recipe_book/.test(value)) return "위젯";
   if (/\/sprites\/.*icon|\/icons\//.test(value)) return "아이콘";
@@ -371,6 +373,14 @@ const EXACT_TEXTURE_NAMES: Record<string, string> = {
   "other_players": "다른 플레이어 아이콘",
   "player_reporting": "플레이어 신고 아이콘",
   "social_interactions": "소셜 상호작용 아이콘",
+  "options_background": "구버전 설정 화면 배경",
+  "menu_background": "메뉴 공통 배경",
+  "menu_list_background": "메뉴 목록 배경",
+  "header_separator": "메뉴 상단 구분선",
+  "footer_separator": "메뉴 하단 구분선",
+  "accessibility": "접근성 설정 아이콘",
+  "language": "언어 설정 아이콘",
+  "realms_news": "Realms 소식 아이콘",
   "minecraft": "마인크래프트 로고",
   "edition": "에디션 로고",
   "realms": "Realms 로고",
@@ -466,6 +476,8 @@ function getTextureEnglishAliases(path: string): string[] {
   if (/creative_inventory/.test(value)) aliases.push("creative inventory", "creative mode inventory", "creative tabs", "creative search tab", "creative item tab", "creative survival tab");
   if (/inworld_(?:menu_background|menu_list_background|header_separator|footer_separator)\\.png$|gui\\/sprites\\/pause_menu\\//.test(value)) aliases.push("pause menu", "in-game menu", "escape menu", "game menu", "pause screen", "inworld menu");
   if (value.includes("/gui/title/") || /panorama_[0-5]\\.png$/.test(value)) aliases.push("title screen", "main menu", "minecraft title", "minecraft logo", "title panorama", "panorama background", "title background", "edition logo");
+  if (/options_background\\.png$|menu_background\\.png$|menu_list_background\\.png$|header_separator\\.png$|footer_separator\\.png$/.test(value)
+    || (value.includes("/gui/sprites/icon/") && /accessibility|language|realms_news|controls|video|sound|resource_pack/.test(value))) aliases.push("options", "options screen", "settings menu", "game settings", "video settings", "sound settings", "controls menu", "accessibility settings", "language settings");
   if (/gui\\/advancements\\/|gui\\/sprites\\/advancements\\//.test(value)) aliases.push("advancements", "advancement screen", "achievement screen", "advancement tab", "advancement frame", "task frame", "goal frame", "challenge frame");
   if (/book\\.png$|page_(?:backward|forward)/.test(value)) aliases.push("book screen", "written book", "writable book", "book and quill", "book page", "page turn");
   if (/recipe/.test(value)) aliases.push("recipe book", "recipe button");
@@ -518,6 +530,9 @@ function matchesVanillaPage(texture: ImportedTexture, page: string): boolean {
       return /inworld_(?:menu_background|menu_list_background|header_separator|footer_separator)\\.png$/.test(path) || path.includes("/gui/sprites/pause_menu/");
     case "타이틀 화면":
       return path.includes("/gui/title/") || /panorama_[0-5]\\.png$/.test(path);
+    case "설정 메뉴":
+      return /options_background\\.png$|menu_background\\.png$|menu_list_background\\.png$|header_separator\\.png$|footer_separator\\.png$/.test(path)
+        || (path.includes("/gui/sprites/icon/") && /accessibility|language|realms_news|controls|video|sound|resource_pack/.test(path));
     case "신호기":
       return /(?:^|\\/)gui\\/container\\/beacon\\.png$/.test(path);
     case "주민 거래":
@@ -573,7 +588,7 @@ function parseStoredPalette(value: string | null): string[] | null {
   }
 }
 
-const vanillaItems = ["인벤토리", "말 인벤토리", "상자", "작업대", "자동 제작기", "책 UI", "크리에이티브 인벤토리", "발전 과제", "일시 정지 메뉴", "타이틀 화면", "돌절단기", "신호기", "주민 거래", "화로", "모루", "숫돌", "대장장이 작업대", "양조기", "발사기·공급기", "호퍼", "마법 부여대", "베틀", "지도 제작대", "위젯", "HUD"];
+const vanillaItems = ["인벤토리", "말 인벤토리", "상자", "작업대", "자동 제작기", "책 UI", "크리에이티브 인벤토리", "발전 과제", "일시 정지 메뉴", "타이틀 화면", "설정 메뉴", "돌절단기", "신호기", "주민 거래", "화로", "모루", "숫돌", "대장장이 작업대", "양조기", "발사기·공급기", "호퍼", "마법 부여대", "베틀", "지도 제작대", "위젯", "HUD"];
 const customPages = ["메인 메뉴", "상점", "퀘스트", "워프", "스탯"];
 const toolItems: [Tool, string, string][] = [
   ["select", "선택", "V"], ["move", "이동", "M"], ["pencil", "연필", "B"],
@@ -730,6 +745,7 @@ function App() {
   const [advancementAssetSearch, setAdvancementAssetSearch] = useState("");
   const [pauseMenuAssetSearch, setPauseMenuAssetSearch] = useState("");
   const [titleScreenAssetSearch, setTitleScreenAssetSearch] = useState("");
+  const [settingsMenuAssetSearch, setSettingsMenuAssetSearch] = useState("");
   const [selectedFurnaceType, setSelectedFurnaceType] = useState<"furnace" | "blast_furnace" | "smoker">("furnace");
   const [selectedChestSize, setSelectedChestSize] = useState<"single" | "double">("single");
   const [chestPreviewBackgroundDataUrl, setChestPreviewBackgroundDataUrl] = useState<string | null>(null);
@@ -3986,6 +4002,17 @@ function App() {
   const titlePanoramaFaces = filteredTitleScreenTextures.filter((texture) => /panorama_[0-5]\\.png$/.test(texture.path.toLowerCase()));
   const titlePanoramaOverlay = filteredTitleScreenTextures.filter((texture) => texture.path.toLowerCase().endsWith("/panorama_overlay.png"));
   const titleBrandAssets = filteredTitleScreenTextures.filter((texture) => !/panorama_[0-5]\\.png$|panorama_overlay\\.png$/.test(texture.path.toLowerCase()));
+  const settingsMenuTextures = vanillaLibraryTextures.filter((texture) => matchesVanillaPage(texture, "설정 메뉴"));
+  const settingsMenuSearchText = settingsMenuAssetSearch.trim().toLocaleLowerCase();
+  const filteredSettingsMenuTextures = settingsMenuTextures.filter((texture) =>
+    !settingsMenuSearchText
+    || texture.displayName.toLocaleLowerCase().includes(settingsMenuSearchText)
+    || texture.path.toLocaleLowerCase().includes(settingsMenuSearchText)
+    || getTextureEnglishAliases(texture.path).some((alias) => alias.includes(settingsMenuSearchText))
+  );
+  const settingsBackgroundTextures = filteredSettingsMenuTextures.filter((texture) => /options_background\\.png$|menu_background\\.png$|menu_list_background\\.png$/.test(texture.path.toLowerCase()));
+  const settingsSeparatorTextures = filteredSettingsMenuTextures.filter((texture) => /header_separator\\.png$|footer_separator\\.png$/.test(texture.path.toLowerCase()));
+  const settingsIconTextures = filteredSettingsMenuTextures.filter((texture) => texture.path.toLowerCase().includes("/gui/sprites/icon/"));
   const widgetTextures = vanillaLibraryTextures.filter((texture) => matchesVanillaPage(texture, "위젯"));
   const widgetSearchText = widgetAssetSearch.trim().toLocaleLowerCase();
   const filteredWidgetTextures = widgetTextures.filter((texture) =>
@@ -4065,9 +4092,10 @@ function App() {
   const isAdvancementsWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "발전 과제" && vanillaWorkbenchActive;
   const isPauseMenuWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "일시 정지 메뉴" && vanillaWorkbenchActive;
   const isTitleScreenWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "타이틀 화면" && vanillaWorkbenchActive;
+  const isSettingsMenuWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "설정 메뉴" && vanillaWorkbenchActive;
   const isDispenserWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "발사기·공급기" && vanillaWorkbenchActive;
   const isWidgetWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "위젯" && vanillaWorkbenchActive;
-  const isVanillaWorkbench = isHudWorkbench || isInventoryWorkbench || isChestWorkbench || isCraftingWorkbench || isFurnaceWorkbench || isAnvilWorkbench || isSmithingWorkbench || isBrewingWorkbench || isHopperWorkbench || isEnchantingWorkbench || isLoomWorkbench || isCartographyWorkbench || isGrindstoneWorkbench || isStonecutterWorkbench || isBeaconWorkbench || isVillagerWorkbench || isHorseWorkbench || isCrafterWorkbench || isBookWorkbench || isCreativeInventoryWorkbench || isAdvancementsWorkbench || isPauseMenuWorkbench || isTitleScreenWorkbench || isDispenserWorkbench || isWidgetWorkbench;
+  const isVanillaWorkbench = isHudWorkbench || isInventoryWorkbench || isChestWorkbench || isCraftingWorkbench || isFurnaceWorkbench || isAnvilWorkbench || isSmithingWorkbench || isBrewingWorkbench || isHopperWorkbench || isEnchantingWorkbench || isLoomWorkbench || isCartographyWorkbench || isGrindstoneWorkbench || isStonecutterWorkbench || isBeaconWorkbench || isVillagerWorkbench || isHorseWorkbench || isCrafterWorkbench || isBookWorkbench || isCreativeInventoryWorkbench || isAdvancementsWorkbench || isPauseMenuWorkbench || isTitleScreenWorkbench || isSettingsMenuWorkbench || isDispenserWorkbench || isWidgetWorkbench;
 
   // 파일 불러오기는 캔버스 도구막대가 아닌 왼쪽 프로젝트 탐색기에서만 제공합니다.
   const explorerImportControls = (
@@ -4087,7 +4115,7 @@ function App() {
     </div>
   );
 
-  async function openVanillaHudTextureEditor(texture: ImportedTexture, initial = false, page: "HUD" | "인벤토리" | "상자" | "작업대" | "화로" | "모루" | "대장장이 작업대" | "양조기" | "발사기·공급기" | "호퍼" | "마법 부여대" | "베틀" | "지도 제작대" | "숫돌" | "돌절단기" | "신호기" | "주민 거래" | "말 인벤토리" | "자동 제작기" | "책 UI" | "크리에이티브 인벤토리" | "발전 과제" | "일시 정지 메뉴" | "타이틀 화면" | "위젯" = "HUD", baseLayerDataUrl?: string, isInventorySlotArtwork = false) {
+  async function openVanillaHudTextureEditor(texture: ImportedTexture, initial = false, page: "HUD" | "인벤토리" | "상자" | "작업대" | "화로" | "모루" | "대장장이 작업대" | "양조기" | "발사기·공급기" | "호퍼" | "마법 부여대" | "베틀" | "지도 제작대" | "숫돌" | "돌절단기" | "신호기" | "주민 거래" | "말 인벤토리" | "자동 제작기" | "책 UI" | "크리에이티브 인벤토리" | "발전 과제" | "일시 정지 메뉴" | "타이틀 화면" | "설정 메뉴" | "위젯" = "HUD", baseLayerDataUrl?: string, isInventorySlotArtwork = false) {
     if (!initial && !vanillaWorkbenchActiveRef.current) return;
     if (!initial && selectedWorkbenchTexturePath === texture.path) return;
 
@@ -4644,6 +4672,20 @@ function App() {
     await openVanillaHudTextureEditor(firstTexture, true, "타이틀 화면");
   }
 
+  async function buildVanillaSettingsMenuWorkbench() {
+    if (vanillaWorkbenchActiveRef.current) return;
+    const firstTexture = settingsMenuTextures.find((texture) => texture.path.toLowerCase().endsWith("/options_background.png"))
+      ?? settingsMenuTextures.find((texture) => texture.path.toLowerCase().endsWith("/menu_background.png"))
+      ?? settingsMenuTextures.find((texture) => texture.path.toLowerCase().endsWith("/menu_list_background.png"))
+      ?? settingsMenuTextures[0];
+    if (!firstTexture) {
+      setNotice("설정 메뉴 텍스처를 찾지 못했습니다. Minecraft JAR 또는 리소스팩 ZIP을 불러와 주세요.");
+      return;
+    }
+    setNotice("게임 설정 GUI 편집 화면을 준비하고 있습니다...");
+    await openVanillaHudTextureEditor(firstTexture, true, "설정 메뉴");
+  }
+
   async function buildVanillaChestWorkbench() {
     if (vanillaWorkbenchActiveRef.current) return;
     let size = selectedChestSize;
@@ -5083,6 +5125,7 @@ function App() {
     if (selectedVanillaPage === "발전 과제") void buildVanillaAdvancementsWorkbench();
     if (selectedVanillaPage === "일시 정지 메뉴") void buildVanillaPauseMenuWorkbench();
     if (selectedVanillaPage === "타이틀 화면") void buildVanillaTitleScreenWorkbench();
+    if (selectedVanillaPage === "설정 메뉴") void buildVanillaSettingsMenuWorkbench();
     if (selectedVanillaPage === "화로") void buildVanillaFurnaceWorkbench();
     if (selectedVanillaPage === "모루") void buildVanillaAnvilWorkbench();
     if (selectedVanillaPage === "대장장이 작업대") void buildVanillaSmithingWorkbench();
@@ -5174,7 +5217,7 @@ function App() {
         </div>
         <div className="project-name"><span className="status-dot" />새 프로젝트 {!saved && <span className="unsaved">*</span>}</div>
         <div className="top-actions">
-          <button onClick={isVanillaWorkbench ? () => { syncVanillaWorkbenchTextures(); setNotice(`${isTitleScreenWorkbench ? "타이틀 화면" : isPauseMenuWorkbench ? "일시 정지 메뉴" : isAdvancementsWorkbench ? "발전 과제" : isCreativeInventoryWorkbench ? "크리에이티브 인벤토리" : isBookWorkbench ? "책 GUI" : isCrafterWorkbench ? "자동 제작기" : isHudWorkbench ? "HUD" : "인벤토리"} 텍스처를 미리보기 데이터에 반영했습니다.`); } : downloadPng}>{isVanillaWorkbench ? "미리보기 갱신" : "PNG 저장"}</button>
+          <button onClick={isVanillaWorkbench ? () => { syncVanillaWorkbenchTextures(); setNotice(`${isSettingsMenuWorkbench ? "설정 메뉴" : isTitleScreenWorkbench ? "타이틀 화면" : isPauseMenuWorkbench ? "일시 정지 메뉴" : isAdvancementsWorkbench ? "발전 과제" : isCreativeInventoryWorkbench ? "크리에이티브 인벤토리" : isBookWorkbench ? "책 GUI" : isCrafterWorkbench ? "자동 제작기" : isHudWorkbench ? "HUD" : "인벤토리"} 텍스처를 미리보기 데이터에 반영했습니다.`); } : downloadPng}>{isVanillaWorkbench ? "미리보기 갱신" : "PNG 저장"}</button>
           <button onClick={undo} disabled={!canUndo}>실행 취소</button>
           <button onClick={redo} disabled={!canRedo}>다시 실행</button>
           {!isVanillaWorkbench && <button onClick={() => window.alert("인게임 미리보기는 다음 개발 단계에서 연결할게요.")}>미리보기</button>}
@@ -5354,7 +5397,7 @@ function App() {
             </div>
           ) : (
           <>
-          <div className="document-tab"><span className="document-icon">▧</span>{isVanillaWorkbench ? `${selectedWorkbenchTexture?.displayName ?? (isHudWorkbench ? "HUD 스프라이트" : isChestWorkbench ? "상자 텍스처" : isCraftingWorkbench ? "작업대 텍스처" : isFurnaceWorkbench ? "화로 텍스처" : isAnvilWorkbench ? "모루 텍스처" : isSmithingWorkbench ? "대장장이 작업대 텍스처" : isBrewingWorkbench ? "양조기 텍스처" : isDispenserWorkbench ? "발사기·공급기 텍스처" : isHopperWorkbench ? "호퍼 텍스처" : isEnchantingWorkbench ? "마법 부여대 텍스처" : isLoomWorkbench ? "베틀 텍스처" : isCartographyWorkbench ? "지도 제작대 텍스처" : isGrindstoneWorkbench ? "숫돌 텍스처" : isStonecutterWorkbench ? "돌절단기 텍스처" : isBeaconWorkbench ? "신호기 텍스처" : isVillagerWorkbench ? "주민 거래 텍스처" : isHorseWorkbench ? "말 인벤토리 텍스처" : isCrafterWorkbench ? "자동 제작기 텍스처" : isBookWorkbench ? "책 GUI 텍스처" : isCreativeInventoryWorkbench ? "크리에이티브 인벤토리 텍스처" : isAdvancementsWorkbench ? "발전 과제 텍스처" : isPauseMenuWorkbench ? "일시 정지 메뉴 텍스처" : isTitleScreenWorkbench ? "타이틀 화면 텍스처" : isWidgetWorkbench ? "위젯" : selectedInventorySlotTitle || "인벤토리 텍스처")} 편집` : selected}<span className="tab-close">×</span></div>
+          <div className="document-tab"><span className="document-icon">▧</span>{isVanillaWorkbench ? `${selectedWorkbenchTexture?.displayName ?? (isHudWorkbench ? "HUD 스프라이트" : isChestWorkbench ? "상자 텍스처" : isCraftingWorkbench ? "작업대 텍스처" : isFurnaceWorkbench ? "화로 텍스처" : isAnvilWorkbench ? "모루 텍스처" : isSmithingWorkbench ? "대장장이 작업대 텍스처" : isBrewingWorkbench ? "양조기 텍스처" : isDispenserWorkbench ? "발사기·공급기 텍스처" : isHopperWorkbench ? "호퍼 텍스처" : isEnchantingWorkbench ? "마법 부여대 텍스처" : isLoomWorkbench ? "베틀 텍스처" : isCartographyWorkbench ? "지도 제작대 텍스처" : isGrindstoneWorkbench ? "숫돌 텍스처" : isStonecutterWorkbench ? "돌절단기 텍스처" : isBeaconWorkbench ? "신호기 텍스처" : isVillagerWorkbench ? "주민 거래 텍스처" : isHorseWorkbench ? "말 인벤토리 텍스처" : isCrafterWorkbench ? "자동 제작기 텍스처" : isBookWorkbench ? "책 GUI 텍스처" : isCreativeInventoryWorkbench ? "크리에이티브 인벤토리 텍스처" : isAdvancementsWorkbench ? "발전 과제 텍스처" : isPauseMenuWorkbench ? "일시 정지 메뉴 텍스처" : isTitleScreenWorkbench ? "타이틀 화면 텍스처" : isSettingsMenuWorkbench ? "설정 메뉴 텍스처" : isWidgetWorkbench ? "위젯" : selectedInventorySlotTitle || "인벤토리 텍스처")} 편집` : selected}<span className="tab-close">×</span></div>
           <div className="canvas-toolbar" style={{ overflowX: "auto", justifyContent: "flex-start" }}>
             <div className="tool-group">
               {toolItems.map(([id, label, shortcut]) => <button key={id} title={id === "select" ? "바깥 드래그: 선택 · 안쪽 드래그: 이동 · 테두리 조절점 드래그: 크기 변경 (V)" : `${label} (${shortcut})`} className={tool === id ? "tool active-tool" : "tool"} onClick={() => setTool(id)}>{label}</button>)}
@@ -5372,7 +5415,7 @@ function App() {
           </div>
 
           <div className="canvas-area" style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, display: "flex", flexDirection: "column" }}>
-            <div className="canvas-caption" style={{ flex: "0 0 auto" }}><span>{isVanillaWorkbench ? `${selectedWorkbenchTexture?.displayName ?? (isCraftingWorkbench ? "작업대 텍스처" : isFurnaceWorkbench ? "화로 텍스처" : isAnvilWorkbench ? "모루 텍스처" : isSmithingWorkbench ? "대장장이 작업대 텍스처" : isBrewingWorkbench ? "양조기 텍스처" : isHopperWorkbench ? "호퍼 텍스처" : isEnchantingWorkbench ? "마법 부여대 텍스처" : isLoomWorkbench ? "베틀 텍스처" : isCartographyWorkbench ? "지도 제작대 텍스처" : isGrindstoneWorkbench ? "숫돌 텍스처" : isStonecutterWorkbench ? "돌절단기 텍스처" : isBeaconWorkbench ? "신호기 텍스처" : isVillagerWorkbench ? "주민 거래 텍스처" : isHorseWorkbench ? "말 인벤토리 텍스처" : isCrafterWorkbench ? "자동 제작기 텍스처" : isBookWorkbench ? "책 GUI 텍스처" : isCreativeInventoryWorkbench ? "크리에이티브 인벤토리 텍스처" : isAdvancementsWorkbench ? "발전 과제 텍스처" : isPauseMenuWorkbench ? "일시 정지 메뉴 텍스처" : isTitleScreenWorkbench ? "타이틀 화면 텍스처" : isWidgetWorkbench ? "위젯" : selectedInventorySlotTitle || "GUI 텍스처")} 개별 편집` : selected}</span><span>{canvasWidth} × {canvasHeight}px · {isVanillaWorkbench ? "1칸 = 원본 PNG 1픽셀 · 투명 배경" : "원본 픽셀 크기 유지"}</span></div>
+            <div className="canvas-caption" style={{ flex: "0 0 auto" }}><span>{isVanillaWorkbench ? `${selectedWorkbenchTexture?.displayName ?? (isCraftingWorkbench ? "작업대 텍스처" : isFurnaceWorkbench ? "화로 텍스처" : isAnvilWorkbench ? "모루 텍스처" : isSmithingWorkbench ? "대장장이 작업대 텍스처" : isBrewingWorkbench ? "양조기 텍스처" : isHopperWorkbench ? "호퍼 텍스처" : isEnchantingWorkbench ? "마법 부여대 텍스처" : isLoomWorkbench ? "베틀 텍스처" : isCartographyWorkbench ? "지도 제작대 텍스처" : isGrindstoneWorkbench ? "숫돌 텍스처" : isStonecutterWorkbench ? "돌절단기 텍스처" : isBeaconWorkbench ? "신호기 텍스처" : isVillagerWorkbench ? "주민 거래 텍스처" : isHorseWorkbench ? "말 인벤토리 텍스처" : isCrafterWorkbench ? "자동 제작기 텍스처" : isBookWorkbench ? "책 GUI 텍스처" : isCreativeInventoryWorkbench ? "크리에이티브 인벤토리 텍스처" : isAdvancementsWorkbench ? "발전 과제 텍스처" : isPauseMenuWorkbench ? "일시 정지 메뉴 텍스처" : isTitleScreenWorkbench ? "타이틀 화면 텍스처" : isSettingsMenuWorkbench ? "설정 메뉴 텍스처" : isWidgetWorkbench ? "위젯" : selectedInventorySlotTitle || "GUI 텍스처")} 개별 편집` : selected}</span><span>{canvasWidth} × {canvasHeight}px · {isVanillaWorkbench ? "1칸 = 원본 PNG 1픽셀 · 투명 배경" : "원본 픽셀 크기 유지"}</span></div>
             <div ref={canvasScrollRef} className="canvas-scroll" title="마우스 휠: 포인터 위치를 기준으로 확대·축소" style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, overflow: "auto" }} onWheel={handleCanvasWheel} onDragOver={(event) => event.preventDefault()} onDrop={(event) => {
               event.preventDefault();
               const droppedFiles = Array.from(event.dataTransfer.files) as File[];
@@ -6327,6 +6370,93 @@ function App() {
                 <span>투입 1칸 · 연료 1칸 · 결과 1칸 · 플레이어 인벤토리 27칸 · 핫바 9칸</span>
                 <span>{selectedFurnaceTexture ? `${selectedFurnaceTexture.width} × ${selectedFurnaceTexture.height}px 원본` : "원본 텍스처 없음"}</span>
               </div>
+            </div>
+          ) : isSettingsMenuWorkbench ? (
+            <div style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, boxSizing: "border-box", padding: 12, display: "flex", flexDirection: "column", gap: 9, overflowY: "auto", background: "#20242d" }}>
+              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, flexWrap: "wrap", flex: "0 0 auto" }}>
+                <div style={{ display: "grid", gap: 3 }}>
+                  <strong style={{ color: "#e0e4ed", fontSize: 14 }}>게임 설정 GUI 에셋</strong>
+                  <span style={{ color: "#8992a3", fontSize: 10 }}>설정 화면 배경, 목록 배경, 구분선과 설정 관련 아이콘을 개별 편집합니다</span>
+                </div>
+                <span style={{ padding: "5px 8px", border: "1px solid #454d5c", borderRadius: 4, color: "#b8c1d0", fontSize: 10 }}>Java Edition</span>
+              </div>
+              <input aria-label="설정 메뉴 텍스처 검색" type="search" value={settingsMenuAssetSearch} onChange={(event) => setSettingsMenuAssetSearch(event.target.value)} placeholder="옵션·설정·접근성·언어 텍스처 검색..." style={{ width: "100%", boxSizing: "border-box", padding: "8px 9px", border: "1px solid #414653", borderRadius: 4, background: "#191d25", color: "#d7dce7", fontSize: 10 }} />
+              <div style={{ flex: "0 0 auto", display: "grid", gap: 7 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <strong style={{ color: "#cbd2de", fontSize: 11 }}>설정 화면 배경</strong>
+                  <span style={{ color: "#8992a3", fontSize: 9 }}>{settingsBackgroundTextures.length}개</span>
+                </div>
+                {settingsBackgroundTextures.length > 0 ? (
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))", gap: 8 }}>
+                    {settingsBackgroundTextures.map((texture) => (
+                      <button key={texture.path} type="button" onClick={() => void openVanillaHudTextureEditor(texture, false, "설정 메뉴")} style={{ minWidth: 0, display: "grid", gridTemplateColumns: "64px minmax(0, 1fr)", alignItems: "center", gap: 9, padding: 8, textAlign: "left", border: selectedWorkbenchTexturePath === texture.path ? "1px solid #9273f2" : "1px solid #414653", borderRadius: 5, background: "#191d25", color: "#d7dce7", cursor: "pointer" }}>
+                        <span style={{ width: 64, height: 64, display: "grid", placeItems: "center", overflow: "hidden", borderRadius: 3, background: "repeating-conic-gradient(#343943 0% 25%, #252a34 0% 50%) 50% / 12px 12px" }}>
+                          <img src={texture.dataUrl} alt="" draggable={false} style={{ maxWidth: "100%", maxHeight: "100%", imageRendering: "pixelated" }} />
+                        </span>
+                        <span style={{ minWidth: 0, display: "grid", gap: 4 }}>
+                          <strong style={{ fontSize: 10, overflowWrap: "anywhere" }}>{texture.displayName}</strong>
+                          <span style={{ color: "#8992a3", fontSize: 8 }}>{texture.width} × {texture.height}px</span>
+                          <span style={{ color: "#8992a3", fontSize: 8, overflowWrap: "anywhere" }}>{texture.path.split("/").slice(-2).join("/")}</span>
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ padding: 12, border: "1px solid #3b414e", borderRadius: 5, background: "#191d25", color: "#8992a3", fontSize: 9, lineHeight: 1.5 }}>
+                    이 Minecraft 버전에서 개별 설정 배경 텍스처를 찾지 못했습니다. 1.20.5 이후 버전은 menu_background와 menu_list_background를 사용합니다.
+                  </div>
+                )}
+              </div>
+              <div style={{ flex: "0 0 auto", display: "grid", gap: 7 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <strong style={{ color: "#cbd2de", fontSize: 11 }}>상단·하단 구분선</strong>
+                  <span style={{ color: "#8992a3", fontSize: 9 }}>{settingsSeparatorTextures.length}개</span>
+                </div>
+                {settingsSeparatorTextures.length > 0 ? (
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(125px, 1fr))", gap: 7 }}>
+                    {settingsSeparatorTextures.map((texture) => (
+                      <button key={texture.path} type="button" onClick={() => void openVanillaHudTextureEditor(texture, false, "설정 메뉴")} style={{ minWidth: 0, display: "grid", justifyItems: "center", gap: 5, padding: 7, border: selectedWorkbenchTexturePath === texture.path ? "1px solid #9273f2" : "1px solid #414653", borderRadius: 5, background: "#191d25", color: "#cbd2de", cursor: "pointer" }}>
+                        <span style={{ width: "100%", height: 42, display: "grid", placeItems: "center", overflow: "hidden", background: "#252a34" }}>
+                          <img src={texture.dataUrl} alt="" draggable={false} style={{ maxWidth: "100%", maxHeight: "100%", imageRendering: "pixelated" }} />
+                        </span>
+                        <strong style={{ fontSize: 9 }}>{texture.displayName}</strong>
+                        <span style={{ color: "#8992a3", fontSize: 8 }}>{texture.width} × {texture.height}px</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ padding: 10, border: "1px solid #3b414e", borderRadius: 5, background: "#191d25", color: "#8992a3", fontSize: 9 }}>별도 구분선 텍스처가 없는 버전입니다.</div>
+                )}
+              </div>
+              <div style={{ flex: "0 0 auto", display: "grid", gap: 7 }}>
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                  <strong style={{ color: "#cbd2de", fontSize: 11 }}>접근성·언어·설정 아이콘</strong>
+                  <span style={{ color: "#8992a3", fontSize: 9 }}>{settingsIconTextures.length}개</span>
+                </div>
+                {settingsIconTextures.length > 0 ? (
+                  <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(100px, 1fr))", gap: 7 }}>
+                    {settingsIconTextures.map((texture) => (
+                      <button key={texture.path} type="button" onClick={() => void openVanillaHudTextureEditor(texture, false, "설정 메뉴")} style={{ minWidth: 0, display: "grid", justifyItems: "center", gap: 5, padding: 7, border: selectedWorkbenchTexturePath === texture.path ? "1px solid #9273f2" : "1px solid #414653", borderRadius: 5, background: "#191d25", color: "#cbd2de", cursor: "pointer" }}>
+                        <span style={{ width: 54, height: 48, display: "grid", placeItems: "center", overflow: "hidden", background: "repeating-conic-gradient(#343943 0% 25%, #252a34 0% 50%) 50% / 10px 10px" }}>
+                          <img src={texture.dataUrl} alt="" draggable={false} style={{ maxWidth: "100%", maxHeight: "100%", imageRendering: "pixelated" }} />
+                        </span>
+                        <strong style={{ fontSize: 8, textAlign: "center", overflowWrap: "anywhere" }}>{texture.displayName}</strong>
+                        <span style={{ color: "#8992a3", fontSize: 8 }}>{texture.width} × {texture.height}px</span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <div style={{ padding: 10, border: "1px solid #3b414e", borderRadius: 5, background: "#191d25", color: "#8992a3", fontSize: 9 }}>이 버전에서 별도 설정 아이콘을 찾지 못했습니다.</div>
+                )}
+              </div>
+              <div style={{ padding: "8px 9px", border: "1px solid #3b414e", borderRadius: 5, background: "#191d25", color: "#8992a3", fontSize: 9, lineHeight: 1.5 }}>
+                버튼·슬라이더·체크박스 같은 공통 컨트롤은 기존 위젯 편집기에서 편집합니다. 설정 화면의 옵션 이름과 값은 게임이 글꼴과 설정 상태에 따라 표시하므로 PNG 편집 대상과 분리했습니다.
+              </div>
+              {filteredSettingsMenuTextures.length === 0 && (
+                <div style={{ padding: 12, border: "1px solid #4c435f", borderRadius: 5, background: "#25212f", color: "#b4a9c8", fontSize: 9 }}>
+                  검색 결과가 없습니다. 검색어를 지우거나 다른 이름으로 검색해 주세요.
+                </div>
+              )}
             </div>
           ) : isTitleScreenWorkbench ? (
             <div style={{ flex: "1 1 0", minHeight: 0, minWidth: 0, boxSizing: "border-box", padding: 12, display: "flex", flexDirection: "column", gap: 9, overflowY: "auto", background: "#20242d" }}>
