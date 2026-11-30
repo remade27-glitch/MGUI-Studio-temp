@@ -1659,9 +1659,15 @@ function App() {
       const dy = -Math.abs(to.y - from.y);
       const sy = from.y < to.y ? 1 : -1;
       let error = dx + dy;
+      let isFirstPixel = true;
       while (true) {
-        stamp({ x, y });
-        if (x === to.x && y === to.y) break;
+        // from 지점은 이전 프레임에서 이미 칠해졌으므로 중복 도장을 생략합니다.
+        if (!isFirstPixel) stamp({ x, y });
+        isFirstPixel = false;
+        if (x === to.x && y === to.y) {
+          if (from.x === to.x && from.y === to.y) stamp({ x, y });
+          break;
+        }
         const twiceError = 2 * error;
         if (twiceError >= dy) { error += dy; x += sx; }
         if (twiceError <= dx) { error += dx; y += sy; }
@@ -1694,7 +1700,13 @@ function App() {
     const top = Math.max(0, Math.floor(minY - padding));
     const right = Math.min(width, Math.ceil(maxX + padding + 1));
     const bottom = Math.min(height, Math.ceil(maxY + padding + 1));
-    renderCompositeDirty({ x: left, y: top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) });
+    const dirtyRect = { x: left, y: top, width: Math.max(0, right - left), height: Math.max(0, bottom - top) };
+    // 스트로크를 처리한 현재 프레임 안에서 바로 화면에 합성해 이중 RAF 지연을 피합니다.
+    if (selectionRef.current || movePreviewRef.current || selectionResizePreviewRef.current || shapePreviewRef.current) {
+      renderCompositeNow();
+    } else {
+      renderCompositeRegionNow(dirtyRect);
+    }
   }
 
   function flushPendingStrokePoints() {
@@ -2211,7 +2223,7 @@ function App() {
     queueStrokePoints(points);
   }
 
-  function finishPointerAction() {
+  function finishPointerAction(event?: ReactPointerEvent<HTMLCanvasElement>) {
     if (isSelectingRef.current) {
       isSelectingRef.current = false;
       selectionStartRef.current = null;
@@ -2268,6 +2280,8 @@ function App() {
       return;
     }
     if (!isDrawingRef.current) return;
+    // pointerup 위치가 마지막 pointermove와 다를 수 있으므로 최종 좌표도 포함합니다.
+    if (event) queueStrokePoints([getCanvasPoint(event)]);
     flushPendingStrokePoints();
     const usedPixelPerfect = finishPixelPerfectStroke();
     isDrawingRef.current = false;
