@@ -47,6 +47,7 @@ type ImportedTexture = {
   width: number;
   height: number;
   dataUrl: string;
+  blob?: Blob;
 };
 type InventoryPreviewSlot = {
   id: string;
@@ -654,7 +655,7 @@ function App() {
   const vanillaWorkbenchRegionsRef = useRef<VanillaWorkbenchRegion[]>([]);
   const vanillaHudLoadSequenceRef = useRef(0);
   const [showGrid, setShowGrid] = useState(true);
-  const [color, setColor] = useState("#252830");
+  const [color, setColor] = useState("#FFFFFF");
   const [brushSize, setBrushSize] = useState(1);
   const [brushOpacity, setBrushOpacity] = useState(100);
   const [brushShape, setBrushShape] = useState<BrushShape>("square");
@@ -2765,6 +2766,24 @@ function App() {
     void loadPngFile(file);
   }
 
+  async function loadImportedTextureImage(texture: ImportedTexture): Promise<HTMLImageElement> {
+    // Archive entries keep their original Blob. Creating a fresh URL here avoids
+    // relying on a thumbnail URL that may have been invalidated by a later import.
+    const temporaryUrl = texture.blob ? URL.createObjectURL(texture.blob) : null;
+    const imageSource = temporaryUrl ?? texture.dataUrl;
+    const image = new Image();
+    try {
+      await new Promise<void>((resolve, reject) => {
+        image.onload = () => resolve();
+        image.onerror = () => reject(new Error("GUI 텍스처 이미지를 열지 못했습니다."));
+        image.src = imageSource;
+      });
+      return image;
+    } finally {
+      if (temporaryUrl) URL.revokeObjectURL(temporaryUrl);
+    }
+  }
+
   async function loadTextureArchive(file: File | undefined, sourcePath = "") {
     if (!file) return;
     const lowerName = file.name.toLowerCase();
@@ -2833,6 +2852,7 @@ function App() {
             width,
             height,
             dataUrl: imageUrl,
+            blob,
           });
           totalBytes += entry.uncompressedSize;
         } catch (entryError) {
@@ -2909,12 +2929,8 @@ function App() {
     if (meta.alphaLocked) { setNotice("투명 픽셀 잠금이 켜져 있습니다. GUI 텍스처를 불러오려면 먼저 투명 픽셀 잠금을 해제해 주세요."); return; }
     setNotice(`${texture.displayName} 불러오는 중...`);
     try {
-      const image = new Image();
-      await new Promise<void>((resolve, reject) => {
-        image.onload = () => resolve();
-        image.onerror = () => reject(new Error("GUI 텍스처 이미지를 열지 못했습니다."));
-        image.src = texture.dataUrl;
-      });
+      const image = await loadImportedTextureImage(texture);
+      if (image.naturalWidth < 1 || image.naturalHeight < 1) throw new Error("이미지 크기를 확인할 수 없습니다.");
       if (image.naturalWidth > MAX_CANVAS_SIDE || image.naturalHeight > MAX_CANVAS_SIDE) throw new Error(`캔버스 최대 크기(${MAX_CANVAS_SIDE}px)를 초과합니다.`);
       resizeAllLayers(image.naturalWidth, image.naturalHeight);
       applyZoom(calculateRecommendedZoom(image.naturalWidth, image.naturalHeight));
@@ -2945,7 +2961,7 @@ function App() {
       try {
         const updatedDataUrl = displayCanvas.toDataURL("image/png");
         setImportedTextures((current) => current.map((texture) => texture.path === sourcePath
-          ? { ...texture, dataUrl: updatedDataUrl, width: displayCanvas.width, height: displayCanvas.height }
+          ? { ...texture, dataUrl: updatedDataUrl, width: displayCanvas.width, height: displayCanvas.height, blob: undefined }
           : texture));
       } catch (error) {
         console.error("Could not refresh the vanilla GUI preview texture:", error);
@@ -4162,12 +4178,7 @@ function App() {
     setNotice(`${texture.displayName} 편집 캔버스를 여는 중...`);
 
     try {
-      const image = new Image();
-      await new Promise<void>((resolve, reject) => {
-        image.onload = () => resolve();
-        image.onerror = () => reject(new Error("GUI 텍스처 이미지를 열지 못했습니다."));
-        image.src = texture.dataUrl;
-      });
+      const image = await loadImportedTextureImage(texture);
       if (loadSequence !== vanillaHudLoadSequenceRef.current) return;
       let baseImage: HTMLImageElement | null = null;
       if (baseLayerDataUrl) {
@@ -4983,7 +4994,7 @@ function App() {
 
     setImportedTextures((current) => current.map((texture) => {
       const update = updates.get(texture.path);
-      return update ? { ...texture, dataUrl: update.dataUrl, width: update.width, height: update.height } : texture;
+      return update ? { ...texture, dataUrl: update.dataUrl, width: update.width, height: update.height, blob: undefined } : texture;
     }));
   }
 
