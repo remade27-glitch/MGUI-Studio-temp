@@ -555,10 +555,15 @@ function matchesVanillaPage(texture: ImportedTexture, page: string): boolean {
 }
 
 function findTextureBySuffix(textures: ImportedTexture[], ...suffixes: string[]): ImportedTexture | undefined {
-  return textures.find((texture) => {
+  const matches = textures.filter((texture) => {
     const path = texture.path.replace(/\\/g, "/").toLowerCase();
     return suffixes.some((suffix) => path.endsWith(suffix.toLowerCase()));
   });
+
+  // 같은 파일명이 여러 네임스페이스에 있으면 바닐라 원본인 minecraft를 우선합니다.
+  return matches.find((texture) =>
+    /(?:^|\\/)assets\\/minecraft\\/textures\\//i.test(texture.path.replace(/\\/g, "/"))
+  ) ?? matches[0];
 }
 
 function parseStoredPalette(value: string | null): string[] | null {
@@ -2894,7 +2899,21 @@ function App() {
       setActiveTab(mode === "vanilla" ? "탐색기" : "에셋");
       const limitNotice = candidates.length > MAX_ARCHIVE_TEXTURES ? ` (안전 제한으로 앞의 ${MAX_ARCHIVE_TEXTURES}개 항목만 검사)` : "";
       const skippedNotice = skipped > 0 ? ` · ${skipped}개 항목 제외` : "";
-      setNotice(`${file.name}에서 GUI 텍스처 ${imported.length}개를 불러왔습니다.${skippedNotice}${limitNotice}`);
+      const minecraftCount = imported.filter((texture) => isUiTexturePath(texture.path, true)).length;
+      const namespaceCounts = new Map<string, number>();
+      for (const texture of imported) {
+        const namespace = texture.path.replace(/\\/g, "/").match(/(?:^|\\/)assets\\/([^/]+)\\/textures\\//i)?.[1];
+        if (namespace) namespaceCounts.set(namespace, (namespaceCounts.get(namespace) ?? 0) + 1);
+      }
+      const namespaceSummary = Array.from(namespaceCounts.entries())
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 4)
+        .map(([namespace, count]) => `${namespace}: ${count}개`)
+        .join(", ");
+      const libraryNotice = minecraftCount > 0
+        ? ` · Minecraft GUI ${minecraftCount}개`
+        : ` · minecraft 경로가 없어 대체 네임스페이스 사용 (${namespaceSummary || "경로 확인 필요"})`;
+      setNotice(`${file.name}에서 GUI 텍스처 ${imported.length}개를 불러왔습니다.${libraryNotice}${skippedNotice}${limitNotice}`);
     } catch (error) {
       console.error("Minecraft archive import failed:", error);
       const detail = error instanceof Error ? error.message : String(error);
@@ -3003,12 +3022,15 @@ function App() {
   }), [importedTextures, textureCategoryFilter, normalizedTextureSearch]);
   const displayedImportedTextures = visibleImportedTextures.slice(0, textureListLimit);
 
-  // 바닐라 라이브러리에는 minecraft 네임스페이스의 텍스처만 표시합니다.
-  // 리소스팩 ZIP에 포함된 다른 네임스페이스 텍스처는 기존 에셋 탭에서 계속 확인할 수 있습니다.
-  const vanillaLibraryTextures = useMemo(
-    () => importedTextures.filter((texture) => isUiTexturePath(texture.path, true)),
-    [importedTextures],
-  );
+  // minecraft 네임스페이스를 우선 사용하되, ZIP/JAR 구조에 따라 다른 네임스페이스만
+  // 들어온 경우에도 GUI 편집기가 텍스처 목록을 비워 버리지 않도록 대체 목록을 사용합니다.
+  const vanillaLibraryTextures = useMemo(() => {
+    const guiTextures = importedTextures.filter((texture) => isUiTexturePath(texture.path, false));
+    const minecraftTextures = guiTextures.filter((texture) =>
+      /(?:^|\\/)assets\\/minecraft\\/textures\\//i.test(texture.path.replace(/\\/g, "/"))
+    );
+    return minecraftTextures.length > 0 ? minecraftTextures : guiTextures;
+  }, [importedTextures]);
   const inventoryBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/inventory.png", "/gui/container/inventory.png");
   const craftingTableTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/crafting_table.png", "/gui/container/crafting_table.png", "/crafting_table.png");
   const crafterBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/crafter.png", "/gui/container/crafter.png", "/crafter.png");
