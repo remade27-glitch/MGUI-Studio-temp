@@ -2837,21 +2837,6 @@ function App() {
     }
   }
 
-  function readBlobAsDataUrl(blob: Blob): Promise<string> {
-    return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onerror = () => reject(new Error("PNG 미리보기 데이터를 읽지 못했습니다."));
-      reader.onload = () => {
-        if (typeof reader.result !== "string") {
-          reject(new Error("PNG 미리보기 데이터 형식이 올바르지 않습니다."));
-          return;
-        }
-        resolve(reader.result);
-      };
-      reader.readAsDataURL(blob);
-    });
-  }
-
   function readPngAsImage(file: File): Promise<HTMLImageElement> {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
