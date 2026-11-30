@@ -289,6 +289,7 @@ function classifyUiTexture(path: string): string {
   if (/icons\.png$|crosshair|hotbar|heart|armor|food|air_meter|experience_bar|jump_bar|vehicle_health|\/hud\//.test(value)) return "HUD 아이콘";
   if (/inventory|player_inventory/.test(value)) return "인벤토리";
   if (/hopper/.test(value)) return "호퍼";
+  if (/(?:^|\\/)gui\\/container\\/(?:villager|villager2|merchant)\\.png$/.test(value)) return "주민 거래";
   if (/(?:^|\\/)gui\\/container\\/beacon\\.png$/.test(value)) return "신호기";
   if (/generic_54|generic_27|generic_9|chest|shulker|barrel/.test(value)) return "상자 및 보관함";
   if (/cartography_table/.test(value)) return "지도 제작대";
@@ -326,6 +327,7 @@ const EXACT_TEXTURE_NAMES: Record<string, string> = {
   "enchanting_table": "마법 부여대",
   "beacon": "신호기",
   "horse": "말 인벤토리",
+  "villager": "주민 거래창",
   "villager2": "주민 거래창",
   "merchant": "주민 거래창",
   "loom": "베틀",
@@ -357,7 +359,7 @@ const TEXTURE_WORDS: Record<string, string> = {
   crafting: "제작", table: "대", furnace: "화로", blast: "용광로", smoker: "훈연기",
   anvil: "모루", grindstone: "숫돌", smithing: "대장장이", brewing: "양조", stand: "대", dispenser: "발사기",
   dropper: "공급기", enchanting: "마법 부여", beacon: "신호기", horse: "말", villager: "주민",
-  merchant: "거래", loom: "베틀", cartography: "지도 제작", grindstone: "숫돌", stonecutter: "돌절단기",
+  merchant: "거래", villager: "주민", loom: "베틀", cartography: "지도 제작", grindstone: "숫돌", stonecutter: "돌절단기",
   widgets: "위젯", widget: "위젯", spectator: "관전자", icons: "아이콘", icon: "아이콘",
   recipe: "제작법", book: "책", button: "버튼", background: "배경", advancements: "발전 과제",
   advancement: "발전 과제", stats: "통계", options: "설정", tab: "탭", slot: "슬롯", slots: "슬롯",
@@ -395,6 +397,7 @@ function getTextureEnglishAliases(path: string): string[] {
   if (/widgets|widget/.test(value)) aliases.push("widgets", "ui widget", "button");
   if (/icons\.png|crosshair|hotbar|heart|armor|food|air_meter/.test(value)) aliases.push("hud", "icons", "status bar");
   if (/recipe/.test(value)) aliases.push("recipe book", "recipe button");
+  if (/(?:^|\\/)gui\\/container\\/(?:villager|villager2|merchant)\\.png$/.test(value)) aliases.push("villager", "merchant", "trading", "trade screen");
   if (/(?:^|\\/)gui\\/container\\/beacon\\.png$/.test(value)) aliases.push("beacon", "beacon GUI", "payment slot");
   return aliases;
 }
@@ -431,6 +434,8 @@ function matchesVanillaPage(texture: ImportedTexture, page: string): boolean {
       return /stonecutter/.test(path);
     case "신호기":
       return /(?:^|\\/)gui\\/container\\/beacon\\.png$/.test(path);
+    case "주민 거래":
+      return /(?:^|\\/)gui\\/container\\/(?:villager|villager2|merchant)\\.png$/.test(path);
     case "화로":
       return /furnace|blast_furnace|smoker/.test(path);
     case "모루":
@@ -482,7 +487,7 @@ function parseStoredPalette(value: string | null): string[] | null {
   }
 }
 
-const vanillaItems = ["인벤토리", "상자", "작업대", "돌절단기", "신호기", "화로", "모루", "숫돌", "대장장이 작업대", "양조기", "발사기·공급기", "호퍼", "마법 부여대", "베틀", "지도 제작대", "위젯", "HUD"];
+const vanillaItems = ["인벤토리", "상자", "작업대", "돌절단기", "신호기", "주민 거래", "화로", "모루", "숫돌", "대장장이 작업대", "양조기", "발사기·공급기", "호퍼", "마법 부여대", "베틀", "지도 제작대", "위젯", "HUD"];
 const customPages = ["메인 메뉴", "상점", "퀘스트", "워프", "스탯"];
 const toolItems: [Tool, string, string][] = [
   ["select", "선택", "V"], ["move", "이동", "M"], ["pencil", "연필", "B"],
@@ -623,6 +628,8 @@ function App() {
   const [stonecutterPreviewBackgroundDataUrl, setStonecutterPreviewBackgroundDataUrl] = useState<string | null>(null);
   const [beaconBackgroundArtwork, setBeaconBackgroundArtwork] = useState<string | null>(null);
   const [beaconPreviewBackgroundDataUrl, setBeaconPreviewBackgroundDataUrl] = useState<string | null>(null);
+  const [villagerBackgroundArtwork, setVillagerBackgroundArtwork] = useState<string | null>(null);
+  const [villagerPreviewBackgroundDataUrl, setVillagerPreviewBackgroundDataUrl] = useState<string | null>(null);
   const [widgetAssetSearch, setWidgetAssetSearch] = useState("");
   const [selectedFurnaceType, setSelectedFurnaceType] = useState<"furnace" | "blast_furnace" | "smoker">("furnace");
   const [selectedChestSize, setSelectedChestSize] = useState<"single" | "double">("single");
@@ -2836,6 +2843,7 @@ function App() {
   const grindstoneBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/grindstone.png", "/gui/container/grindstone.png", "/grindstone.png");
   const stonecutterBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/stonecutter.png", "/gui/container/stonecutter.png", "/stonecutter.png");
   const beaconBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/beacon.png", "/gui/container/beacon.png", "/beacon.png");
+  const villagerBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/villager.png", "/gui/container/villager.png", "/textures/gui/container/villager2.png", "/gui/container/villager2.png");
   // 바닐라 상자는 일반/큰 상자가 generic_54.png를 공유합니다.
   // generic_27.png가 별도로 있으면 일반 상자에 우선 사용하고,
   // 없으면 generic_54의 상자 3줄과 아래 플레이어 인벤토리 영역을 재배치해 27칸 미리보기를 만듭니다.
@@ -3024,6 +3032,46 @@ function App() {
     })();
     return () => { cancelled = true; };
   }, [grindstoneBackgroundTexture?.dataUrl, grindstoneBackgroundArtwork]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!villagerBackgroundTexture?.dataUrl) {
+      setVillagerPreviewBackgroundDataUrl(null);
+      return () => { cancelled = true; };
+    }
+    const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("주민 거래 미리보기 이미지를 불러오지 못했습니다."));
+      image.src = src;
+    });
+    void (async () => {
+      try {
+        const base = await loadImage(villagerBackgroundTexture.dataUrl);
+        const overlay = villagerBackgroundArtwork ? await loadImage(villagerBackgroundArtwork) : null;
+        if (cancelled) return;
+        const canvas = document.createElement("canvas");
+        canvas.width = 276;
+        canvas.height = 166;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("주민 거래 미리보기 캔버스를 만들지 못했습니다.");
+        context.imageSmoothingEnabled = false;
+        const cropWidth = Math.min(276, base.naturalWidth);
+        const cropHeight = Math.min(166, base.naturalHeight);
+        context.drawImage(base, 0, 0, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
+        if (overlay) {
+          const overlayWidth = Math.min(276, overlay.naturalWidth);
+          const overlayHeight = Math.min(166, overlay.naturalHeight);
+          context.drawImage(overlay, 0, 0, overlayWidth, overlayHeight, 0, 0, overlayWidth, overlayHeight);
+        }
+        if (!cancelled) setVillagerPreviewBackgroundDataUrl(canvas.toDataURL("image/png"));
+      } catch (error) {
+        console.error("Could not compose villager trading preview:", error);
+        if (!cancelled) setVillagerPreviewBackgroundDataUrl(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [villagerBackgroundTexture?.dataUrl, villagerBackgroundArtwork]);
 
   useEffect(() => {
     let cancelled = false;
@@ -3523,6 +3571,13 @@ function App() {
     ...Array.from({ length: 27 }, (_, index) => ({ id: `beacon-player-inventory-${index}`, x: 36 + (index % 9) * 18, y: 137 + Math.floor(index / 9) * 18, title: `플레이어 인벤토리 슬롯 ${index + 1}` })),
     ...Array.from({ length: 9 }, (_, index) => ({ id: `beacon-player-hotbar-${index}`, x: 36 + index * 18, y: 195, title: `플레이어 핫바 슬롯 ${index + 1}` })),
   ];
+  const villagerPreviewSlots: InventoryPreviewSlot[] = [
+    { id: "villager-payment-primary", x: 136, y: 37, title: "주민 거래 첫 번째 재료 슬롯" },
+    { id: "villager-payment-secondary", x: 162, y: 37, title: "주민 거래 두 번째 재료 슬롯" },
+    { id: "villager-trade-result", x: 220, y: 37, title: "주민 거래 결과 슬롯" },
+    ...Array.from({ length: 27 }, (_, index) => ({ id: `villager-player-inventory-${index}`, x: 108 + (index % 9) * 18, y: 84 + Math.floor(index / 9) * 18, title: `플레이어 인벤토리 슬롯 ${index + 1}` })),
+    ...Array.from({ length: 9 }, (_, index) => ({ id: `villager-player-hotbar-${index}`, x: 108 + index * 18, y: 142, title: `플레이어 핫바 슬롯 ${index + 1}` })),
+  ];
   const brewingPreviewSlots: InventoryPreviewSlot[] = [
     { id: "brewing-fuel", x: 17, y: 17, title: "양조기 연료 슬롯" },
     { id: "brewing-ingredient", x: 79, y: 17, title: "양조 재료 슬롯" },
@@ -3659,9 +3714,10 @@ function App() {
   const isGrindstoneWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "숫돌" && vanillaWorkbenchActive;
   const isStonecutterWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "돌절단기" && vanillaWorkbenchActive;
   const isBeaconWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "신호기" && vanillaWorkbenchActive;
+  const isVillagerWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "주민 거래" && vanillaWorkbenchActive;
   const isDispenserWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "발사기·공급기" && vanillaWorkbenchActive;
   const isWidgetWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "위젯" && vanillaWorkbenchActive;
-  const isVanillaWorkbench = isHudWorkbench || isInventoryWorkbench || isChestWorkbench || isCraftingWorkbench || isFurnaceWorkbench || isAnvilWorkbench || isSmithingWorkbench || isBrewingWorkbench || isHopperWorkbench || isEnchantingWorkbench || isLoomWorkbench || isCartographyWorkbench || isGrindstoneWorkbench || isStonecutterWorkbench || isBeaconWorkbench || isDispenserWorkbench || isWidgetWorkbench;
+  const isVanillaWorkbench = isHudWorkbench || isInventoryWorkbench || isChestWorkbench || isCraftingWorkbench || isFurnaceWorkbench || isAnvilWorkbench || isSmithingWorkbench || isBrewingWorkbench || isHopperWorkbench || isEnchantingWorkbench || isLoomWorkbench || isCartographyWorkbench || isGrindstoneWorkbench || isStonecutterWorkbench || isBeaconWorkbench || isVillagerWorkbench || isDispenserWorkbench || isWidgetWorkbench;
 
   // 파일 불러오기는 캔버스 도구막대가 아닌 왼쪽 프로젝트 탐색기에서만 제공합니다.
   const explorerImportControls = (
@@ -3681,7 +3737,7 @@ function App() {
     </div>
   );
 
-  async function openVanillaHudTextureEditor(texture: ImportedTexture, initial = false, page: "HUD" | "인벤토리" | "상자" | "작업대" | "화로" | "모루" | "대장장이 작업대" | "양조기" | "발사기·공급기" | "호퍼" | "마법 부여대" | "베틀" | "지도 제작대" | "숫돌" | "돌절단기" | "신호기" | "위젯" = "HUD", baseLayerDataUrl?: string, isInventorySlotArtwork = false) {
+  async function openVanillaHudTextureEditor(texture: ImportedTexture, initial = false, page: "HUD" | "인벤토리" | "상자" | "작업대" | "화로" | "모루" | "대장장이 작업대" | "양조기" | "발사기·공급기" | "호퍼" | "마법 부여대" | "베틀" | "지도 제작대" | "숫돌" | "돌절단기" | "신호기" | "주민 거래" | "위젯" = "HUD", baseLayerDataUrl?: string, isInventorySlotArtwork = false) {
     if (!initial && !vanillaWorkbenchActiveRef.current) return;
     if (!initial && selectedWorkbenchTexturePath === texture.path) return;
 
@@ -4280,7 +4336,7 @@ function App() {
     else placeInventoryTexture(payload.texturePath, targetSlotId);
   }
 
-  function handleInventorySlotClick(slot: InventoryPreviewSlot, page: "인벤토리" | "상자" | "작업대" | "화로" | "모루" | "대장장이 작업대" | "양조기" | "호퍼" | "마법 부여대" | "베틀" | "지도 제작대" | "숫돌" | "돌절단기" | "신호기" = "인벤토리") {
+  function handleInventorySlotClick(slot: InventoryPreviewSlot, page: "인벤토리" | "상자" | "작업대" | "화로" | "모루" | "대장장이 작업대" | "양조기" | "호퍼" | "마법 부여대" | "베틀" | "지도 제작대" | "숫돌" | "돌절단기" | "신호기" | "주민 거래" = "인벤토리") {
     // HTML5 드래그 직후 발생하는 합성 click이 슬롯 편집 화면을 갑자기 열지 않도록 막습니다.
     if (Date.now() - lastInventoryDropAtRef.current < 350) return;
 
@@ -4337,7 +4393,7 @@ function App() {
     setNotice(`${slotId} 슬롯의 아이템을 제거했습니다.`);
   }
 
-  async function openVanillaInventorySlotEditor(slot: InventoryPreviewSlot, page: "인벤토리" | "상자" | "작업대" | "화로" | "모루" | "대장장이 작업대" | "양조기" | "호퍼" | "마법 부여대" | "베틀" | "지도 제작대" | "숫돌" | "돌절단기" | "신호기" = "인벤토리") {
+  async function openVanillaInventorySlotEditor(slot: InventoryPreviewSlot, page: "인벤토리" | "상자" | "작업대" | "화로" | "모루" | "대장장이 작업대" | "양조기" | "호퍼" | "마법 부여대" | "베틀" | "지도 제작대" | "숫돌" | "돌절단기" | "신호기" | "주민 거래" = "인벤토리") {
     const virtualPath = `mgui-inventory-slot:${slot.id}`;
     if (vanillaWorkbenchActiveRef.current && selectedWorkbenchTexturePath === virtualPath) return;
 
