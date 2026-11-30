@@ -2867,9 +2867,12 @@ function App() {
     setVanillaWorkbenchRegions([]);
     vanillaWorkbenchRegionsRef.current = [];
 
-    const meta = layersRef.current.find((layer) => layer.id === activeLayerRef.current);
-    if (!meta || meta.locked) { setNotice("선택한 레이어가 잠겨 있어 이미지를 넣을 수 없습니다."); return; }
-    if (meta.alphaLocked) { setNotice("투명 픽셀 잠금이 켜져 있습니다. PNG를 불러오려면 먼저 투명 픽셀 잠금을 해제해 주세요."); return; }
+    const meta = ensureEditableActiveLayer();
+    if (meta.alphaLocked) {
+      meta.alphaLocked = false;
+      layersRef.current = layersRef.current.map((layer) => layer.id === meta.id ? { ...layer, alphaLocked: false } : layer);
+      setLayers(layersRef.current);
+    }
     setNotice(`${file.name} 불러오는 중...`);
     let bitmap: ImageBitmap | null = null;
     let fallbackImage: HTMLImageElement | null = null;
@@ -2928,6 +2931,17 @@ function App() {
       } catch (error) {
         console.warn("Direct GUI texture decoding failed; trying image fallback:", texture.path, error);
       }
+    }
+
+    if (texture.blob) {
+      const fallbackFile = new File([texture.blob], texture.name, { type: "image/png" });
+      const image = await readPngAsImage(fallbackFile);
+      return {
+        source: image,
+        width: image.naturalWidth,
+        height: image.naturalHeight,
+        dispose: () => undefined,
+      };
     }
 
     const image = new Image();
