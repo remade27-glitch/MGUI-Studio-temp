@@ -318,7 +318,6 @@ function classifyUiTexture(path: string): string {
   if (value.includes("pumpkinblur") || value.includes("vignette") || value.includes("underwater") || value.includes("spyglass_scope") || value.includes("powder_snow_outline")) return "화면 효과";
   return "기타 UI";
 }
-}
 
 const EXACT_TEXTURE_NAMES: Record<string, string> = {
   "inventory": "인벤토리",
@@ -489,7 +488,6 @@ function getTextureEnglishAliases(path: string): string[] {
   if (value.endsWith("/gui/container/beacon.png")) aliases.push("beacon", "beacon GUI", "payment slot");
   return aliases;
 }
-}
 
 function createTextureSearchText(path: string, name: string, category: string, displayName: string): string {
   return [path, name, category, displayName, ...getTextureEnglishAliases(path)]
@@ -561,7 +559,6 @@ function matchesVanillaPage(texture: ImportedTexture, page: string): boolean {
     default:
       return false;
   }
-}
 }
 
 function findTextureBySuffix(textures: ImportedTexture[], ...suffixes: string[]): ImportedTexture | undefined {
