@@ -562,7 +562,7 @@ function findTextureBySuffix(textures: ImportedTexture[], ...suffixes: string[])
 
   // 같은 파일명이 여러 네임스페이스에 있으면 바닐라 원본인 minecraft를 우선합니다.
   return matches.find((texture) =>
-    /(?:^|\\/)assets\\/minecraft\\/textures\\//i.test(texture.path.replace(/\\/g, "/"))
+    /assets\/minecraft\/textures\//i.test(texture.path.replace(/\\/g, "/"))
   ) ?? matches[0];
 }
 
@@ -2902,7 +2902,7 @@ function App() {
       const minecraftCount = imported.filter((texture) => isUiTexturePath(texture.path, true)).length;
       const namespaceCounts = new Map<string, number>();
       for (const texture of imported) {
-        const namespace = texture.path.replace(/\\/g, "/").match(/(?:^|\\/)assets\\/([^/]+)\\/textures\\//i)?.[1];
+        const namespace = texture.path.replace(/\\/g, "/").match(/assets\/([^/]+)\/textures\//i)?.[1];
         if (namespace) namespaceCounts.set(namespace, (namespaceCounts.get(namespace) ?? 0) + 1);
       }
       const namespaceSummary = Array.from(namespaceCounts.entries())
@@ -3027,7 +3027,7 @@ function App() {
   const vanillaLibraryTextures = useMemo(() => {
     const guiTextures = importedTextures.filter((texture) => isUiTexturePath(texture.path, false));
     const minecraftTextures = guiTextures.filter((texture) =>
-      /(?:^|\\/)assets\\/minecraft\\/textures\\//i.test(texture.path.replace(/\\/g, "/"))
+      /assets\/minecraft\/textures\//i.test(texture.path.replace(/\\/g, "/"))
     );
     return minecraftTextures.length > 0 ? minecraftTextures : guiTextures;
   }, [importedTextures]);
