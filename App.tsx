@@ -633,7 +633,6 @@ function App() {
   const compositeNeedsFullRenderRef = useRef(false);
   const hoverUpdateFrameRef = useRef<number | null>(null);
   const pendingHoverUpdateRef = useRef<{ canvas: HTMLCanvasElement; point: Point; clientX: number; clientY: number } | null>(null);
-  const importedPreviewUrlsRef = useRef<Set<string>>(new Set());
   const circleBrushMasksRef = useRef<Map<number, Point[]>>(new Map());
   const isDrawingRef = useRef(false);
   const isSelectingRef = useRef(false);
@@ -1125,8 +1124,6 @@ function App() {
   useEffect(() => () => {
     if (compositeFrameRef.current !== null) window.cancelAnimationFrame(compositeFrameRef.current);
     if (hoverUpdateFrameRef.current !== null) window.cancelAnimationFrame(hoverUpdateFrameRef.current);
-    for (const url of importedPreviewUrlsRef.current) URL.revokeObjectURL(url);
-    importedPreviewUrlsRef.current.clear();
   }, []);
 
   useEffect(() => {
@@ -2837,6 +2834,21 @@ function App() {
     }
   }
 
+  function readBlobAsDataUrl(blob: Blob): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("PNG 미리보기 데이터를 읽지 못했습니다."));
+      reader.onload = () => {
+        if (typeof reader.result !== "string") {
+          reject(new Error("PNG 미리보기 데이터 형식이 올바르지 않습니다."));
+          return;
+        }
+        resolve(reader.result);
+      };
+      reader.readAsDataURL(blob);
+    });
+  }
+
   function readPngAsImage(file: File): Promise<HTMLImageElement> {
     return new Promise((resolve, reject) => {
       const reader = new FileReader();
@@ -2970,7 +2982,6 @@ function App() {
 
     setIsImportingArchive(true);
     setNotice(`${file.name} 내부의 GUI 텍스처를 검색하고 있습니다...`);
-    const createdPreviewUrls: string[] = [];
     try {
       const buffer = await file.arrayBuffer();
       const entries = readZipDirectory(buffer);
@@ -3015,8 +3026,9 @@ function App() {
           const categoryIndex = (categoryCounters.get(category) ?? 0) + 1;
           categoryCounters.set(category, categoryIndex);
           const displayName = getTextureDisplayName(entry.name, category, categoryIndex);
-          const previewDataUrl = URL.createObjectURL(blob);
-          createdPreviewUrls.push(previewDataUrl);
+          // 미리보기와 편집기는 수명이 제한된 blob: 주소가 아니라
+          // 압축에서 추출한 PNG 자체의 안정적인 data URL을 공유합니다.
+          const previewDataUrl = await readBlobAsDataUrl(blob);
           imported.push({
             id: entry.name,
             name,
@@ -3040,8 +3052,6 @@ function App() {
         }
       }
       if (imported.length === 0) throw new Error("편집 가능한 PNG GUI 텍스처를 찾지 못했습니다. 지원 형식은 일반 PNG 이미지입니다.");
-      for (const url of importedPreviewUrlsRef.current) URL.revokeObjectURL(url);
-      importedPreviewUrlsRef.current = new Set(createdPreviewUrls);
       setImportedTextures(imported);
       // 새 JAR/리소스팩을 불러오면 이전 원본에 연결된 바닐라 GUI 편집 결과를 초기화합니다.
       setInventoryBackgroundArtwork(null);
@@ -3078,7 +3088,6 @@ function App() {
         : ` · minecraft 경로가 없어 대체 네임스페이스 사용 (${namespaceSummary || "경로 확인 필요"})`;
       setNotice(`${file.name}에서 GUI 텍스처 ${imported.length}개를 불러왔습니다.${libraryNotice}${skippedNotice}${limitNotice}`);
     } catch (error) {
-      for (const url of createdPreviewUrls) URL.revokeObjectURL(url);
       console.error("Minecraft archive import failed:", error);
       const detail = error instanceof Error ? error.message : String(error);
       setNotice(`압축 파일을 불러오지 못했습니다: ${detail}`);
