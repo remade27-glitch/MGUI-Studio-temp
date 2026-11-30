@@ -3808,8 +3808,8 @@ function App() {
     ...Array.from({ length: 9 }, (_, index) => ({ id: `crafting-player-hotbar-${index}`, x: 8 + index * 18, y: 142, title: `플레이어 핫바 슬롯 ${index + 1}` })),
   ];
   const crafterPreviewSlots: InventoryPreviewSlot[] = [
-    ...Array.from({ length: 9 }, (_, index) => ({ id: `crafter-input-${index}`, x: 8 + (index % 3) * 18, y: 18 + Math.floor(index / 3) * 18, title: `자동 제작기 입력 슬롯 ${index + 1}` })),
-    { id: "crafter-result", x: 134, y: 35, title: "자동 제작기 결과 미리보기 슬롯" },
+    ...Array.from({ length: 9 }, (_, index) => ({ id: `crafter-input-${index}`, x: 24 + (index % 3) * 18, y: 16 + Math.floor(index / 3) * 18, title: `자동 제작기 입력 슬롯 ${index + 1}` })),
+    { id: "crafter-result", x: 128, y: 30, title: "자동 제작기 결과 미리보기 슬롯" },
     ...Array.from({ length: 27 }, (_, index) => ({ id: `crafter-player-inventory-${index}`, x: 8 + (index % 9) * 18, y: 84 + Math.floor(index / 9) * 18, title: `플레이어 인벤토리 슬롯 ${index + 1}` })),
     ...Array.from({ length: 9 }, (_, index) => ({ id: `crafter-player-hotbar-${index}`, x: 8 + index * 18, y: 142, title: `플레이어 핫바 슬롯 ${index + 1}` })),
   ];
