@@ -289,6 +289,7 @@ function classifyUiTexture(path: string): string {
   if (/icons\.png$|crosshair|hotbar|heart|armor|food|air_meter|experience_bar|jump_bar|vehicle_health|\/hud\//.test(value)) return "HUD 아이콘";
   if (/inventory|player_inventory/.test(value)) return "인벤토리";
   if (/hopper/.test(value)) return "호퍼";
+  if (/(?:^|\\/)gui\\/container\\/horse\\.png$/.test(value)) return "말 인벤토리";
   if (/(?:^|\\/)gui\\/container\\/(?:villager|villager2|merchant)\\.png$/.test(value)) return "주민 거래";
   if (/(?:^|\\/)gui\\/container\\/beacon\\.png$/.test(value)) return "신호기";
   if (/generic_54|generic_27|generic_9|chest|shulker|barrel/.test(value)) return "상자 및 보관함";
@@ -418,6 +419,8 @@ function matchesVanillaPage(texture: ImportedTexture, page: string): boolean {
       return /(?:^|\/)(?:icons|widgets|bars)\.png$|(?:^|\/)hud(?:\/|$)|crosshair|hotbar|heart|armor|food|air_meter|experience_bar|jump_bar|vehicle_health|mount_health/.test(path);
     case "인벤토리":
       return /inventory|player_inventory/.test(path);
+    case "말 인벤토리":
+      return /(?:^|\\/)gui\\/container\\/horse\\.png$/.test(path);
     case "상자":
       return /generic_(?:9|27|54)|chest|shulker|barrel|dispenser|dropper/.test(path);
     case "호퍼":
@@ -487,7 +490,7 @@ function parseStoredPalette(value: string | null): string[] | null {
   }
 }
 
-const vanillaItems = ["인벤토리", "상자", "작업대", "돌절단기", "신호기", "주민 거래", "화로", "모루", "숫돌", "대장장이 작업대", "양조기", "발사기·공급기", "호퍼", "마법 부여대", "베틀", "지도 제작대", "위젯", "HUD"];
+const vanillaItems = ["인벤토리", "말 인벤토리", "상자", "작업대", "돌절단기", "신호기", "주민 거래", "화로", "모루", "숫돌", "대장장이 작업대", "양조기", "발사기·공급기", "호퍼", "마법 부여대", "베틀", "지도 제작대", "위젯", "HUD"];
 const customPages = ["메인 메뉴", "상점", "퀘스트", "워프", "스탯"];
 const toolItems: [Tool, string, string][] = [
   ["select", "선택", "V"], ["move", "이동", "M"], ["pencil", "연필", "B"],
@@ -630,6 +633,11 @@ function App() {
   const [beaconPreviewBackgroundDataUrl, setBeaconPreviewBackgroundDataUrl] = useState<string | null>(null);
   const [villagerBackgroundArtwork, setVillagerBackgroundArtwork] = useState<string | null>(null);
   const [villagerPreviewBackgroundDataUrl, setVillagerPreviewBackgroundDataUrl] = useState<string | null>(null);
+  const [horseBackgroundArtwork, setHorseBackgroundArtwork] = useState<string | null>(null);
+  const [horsePreviewBackgroundDataUrl, setHorsePreviewBackgroundDataUrl] = useState<string | null>(null);
+  const [horseMountType, setHorseMountType] = useState<"horse" | "donkey" | "llama">("horse");
+  const [horseHasChest, setHorseHasChest] = useState(false);
+  const [llamaCargoColumns, setLlamaCargoColumns] = useState(5);
   const [widgetAssetSearch, setWidgetAssetSearch] = useState("");
   const [selectedFurnaceType, setSelectedFurnaceType] = useState<"furnace" | "blast_furnace" | "smoker">("furnace");
   const [selectedChestSize, setSelectedChestSize] = useState<"single" | "double">("single");
@@ -2844,6 +2852,7 @@ function App() {
   const stonecutterBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/stonecutter.png", "/gui/container/stonecutter.png", "/stonecutter.png");
   const beaconBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/beacon.png", "/gui/container/beacon.png", "/beacon.png");
   const villagerBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/villager.png", "/gui/container/villager.png", "/textures/gui/container/villager2.png", "/gui/container/villager2.png");
+  const horseBackgroundTexture = findTextureBySuffix(vanillaLibraryTextures, "/textures/gui/container/horse.png", "/gui/container/horse.png", "/horse.png");
   // 바닐라 상자는 일반/큰 상자가 generic_54.png를 공유합니다.
   // generic_27.png가 별도로 있으면 일반 상자에 우선 사용하고,
   // 없으면 generic_54의 상자 3줄과 아래 플레이어 인벤토리 영역을 재배치해 27칸 미리보기를 만듭니다.
@@ -3032,6 +3041,46 @@ function App() {
     })();
     return () => { cancelled = true; };
   }, [grindstoneBackgroundTexture?.dataUrl, grindstoneBackgroundArtwork]);
+
+  useEffect(() => {
+    let cancelled = false;
+    if (!horseBackgroundTexture?.dataUrl) {
+      setHorsePreviewBackgroundDataUrl(null);
+      return () => { cancelled = true; };
+    }
+    const loadImage = (src: string) => new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = () => reject(new Error("말 인벤토리 미리보기 이미지를 불러오지 못했습니다."));
+      image.src = src;
+    });
+    void (async () => {
+      try {
+        const base = await loadImage(horseBackgroundTexture.dataUrl);
+        const overlay = horseBackgroundArtwork ? await loadImage(horseBackgroundArtwork) : null;
+        if (cancelled) return;
+        const canvas = document.createElement("canvas");
+        canvas.width = 176;
+        canvas.height = 166;
+        const context = canvas.getContext("2d");
+        if (!context) throw new Error("말 인벤토리 미리보기 캔버스를 만들지 못했습니다.");
+        context.imageSmoothingEnabled = false;
+        const cropWidth = Math.min(176, base.naturalWidth);
+        const cropHeight = Math.min(166, base.naturalHeight);
+        context.drawImage(base, 0, 0, cropWidth, cropHeight, 0, 0, cropWidth, cropHeight);
+        if (overlay) {
+          const overlayWidth = Math.min(176, overlay.naturalWidth);
+          const overlayHeight = Math.min(166, overlay.naturalHeight);
+          context.drawImage(overlay, 0, 0, overlayWidth, overlayHeight, 0, 0, overlayWidth, overlayHeight);
+        }
+        if (!cancelled) setHorsePreviewBackgroundDataUrl(canvas.toDataURL("image/png"));
+      } catch (error) {
+        console.error("Could not compose horse inventory preview:", error);
+        if (!cancelled) setHorsePreviewBackgroundDataUrl(null);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [horseBackgroundTexture?.dataUrl, horseBackgroundArtwork]);
 
   useEffect(() => {
     let cancelled = false;
@@ -3578,6 +3627,27 @@ function App() {
     ...Array.from({ length: 27 }, (_, index) => ({ id: `villager-player-inventory-${index}`, x: 108 + (index % 9) * 18, y: 84 + Math.floor(index / 9) * 18, title: `플레이어 인벤토리 슬롯 ${index + 1}` })),
     ...Array.from({ length: 9 }, (_, index) => ({ id: `villager-player-hotbar-${index}`, x: 108 + index * 18, y: 142, title: `플레이어 핫바 슬롯 ${index + 1}` })),
   ];
+  const horseCargoColumnCount = horseMountType === "llama" ? llamaCargoColumns : 5;
+  const horsePreviewSlots: InventoryPreviewSlot[] = [
+    ...(horseMountType === "horse"
+      ? [
+          { id: "horse-saddle", x: 8, y: 18, title: "말 안장 슬롯" },
+          { id: "horse-armor", x: 8, y: 36, title: "말 갑옷 슬롯" },
+        ]
+      : horseMountType === "llama"
+        ? [{ id: "horse-llama-carpet", x: 8, y: 36, title: "라마 카펫 슬롯" }]
+        : [{ id: "horse-saddle", x: 8, y: 18, title: "당나귀·노새 안장 슬롯" }]),
+    ...(horseHasChest && horseMountType !== "horse"
+      ? Array.from({ length: horseCargoColumnCount * 3 }, (_, index) => ({
+          id: `horse-cargo-${index}`,
+          x: 80 + (index % horseCargoColumnCount) * 18,
+          y: 18 + Math.floor(index / horseCargoColumnCount) * 18,
+          title: `탈것 보관 슬롯 ${index + 1}`,
+        }))
+      : []),
+    ...Array.from({ length: 27 }, (_, index) => ({ id: `horse-player-inventory-${index}`, x: 8 + (index % 9) * 18, y: 84 + Math.floor(index / 9) * 18, title: `플레이어 인벤토리 슬롯 ${index + 1}` })),
+    ...Array.from({ length: 9 }, (_, index) => ({ id: `horse-player-hotbar-${index}`, x: 8 + index * 18, y: 142, title: `플레이어 핫바 슬롯 ${index + 1}` })),
+  ];
   const brewingPreviewSlots: InventoryPreviewSlot[] = [
     { id: "brewing-fuel", x: 17, y: 17, title: "양조기 연료 슬롯" },
     { id: "brewing-ingredient", x: 79, y: 17, title: "양조 재료 슬롯" },
@@ -3715,9 +3785,10 @@ function App() {
   const isStonecutterWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "돌절단기" && vanillaWorkbenchActive;
   const isBeaconWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "신호기" && vanillaWorkbenchActive;
   const isVillagerWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "주민 거래" && vanillaWorkbenchActive;
+  const isHorseWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "말 인벤토리" && vanillaWorkbenchActive;
   const isDispenserWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "발사기·공급기" && vanillaWorkbenchActive;
   const isWidgetWorkbench = mode === "vanilla" && showVanillaLibrary && selectedVanillaPage === "위젯" && vanillaWorkbenchActive;
-  const isVanillaWorkbench = isHudWorkbench || isInventoryWorkbench || isChestWorkbench || isCraftingWorkbench || isFurnaceWorkbench || isAnvilWorkbench || isSmithingWorkbench || isBrewingWorkbench || isHopperWorkbench || isEnchantingWorkbench || isLoomWorkbench || isCartographyWorkbench || isGrindstoneWorkbench || isStonecutterWorkbench || isBeaconWorkbench || isVillagerWorkbench || isDispenserWorkbench || isWidgetWorkbench;
+  const isVanillaWorkbench = isHudWorkbench || isInventoryWorkbench || isChestWorkbench || isCraftingWorkbench || isFurnaceWorkbench || isAnvilWorkbench || isSmithingWorkbench || isBrewingWorkbench || isHopperWorkbench || isEnchantingWorkbench || isLoomWorkbench || isCartographyWorkbench || isGrindstoneWorkbench || isStonecutterWorkbench || isBeaconWorkbench || isVillagerWorkbench || isHorseWorkbench || isDispenserWorkbench || isWidgetWorkbench;
 
   // 파일 불러오기는 캔버스 도구막대가 아닌 왼쪽 프로젝트 탐색기에서만 제공합니다.
   const explorerImportControls = (
@@ -3737,7 +3808,7 @@ function App() {
     </div>
   );
 
-  async function openVanillaHudTextureEditor(texture: ImportedTexture, initial = false, page: "HUD" | "인벤토리" | "상자" | "작업대" | "화로" | "모루" | "대장장이 작업대" | "양조기" | "발사기·공급기" | "호퍼" | "마법 부여대" | "베틀" | "지도 제작대" | "숫돌" | "돌절단기" | "신호기" | "주민 거래" | "위젯" = "HUD", baseLayerDataUrl?: string, isInventorySlotArtwork = false) {
+  async function openVanillaHudTextureEditor(texture: ImportedTexture, initial = false, page: "HUD" | "인벤토리" | "상자" | "작업대" | "화로" | "모루" | "대장장이 작업대" | "양조기" | "발사기·공급기" | "호퍼" | "마법 부여대" | "베틀" | "지도 제작대" | "숫돌" | "돌절단기" | "신호기" | "주민 거래" | "말 인벤토리" | "위젯" = "HUD", baseLayerDataUrl?: string, isInventorySlotArtwork = false) {
     if (!initial && !vanillaWorkbenchActiveRef.current) return;
     if (!initial && selectedWorkbenchTexturePath === texture.path) return;
 
@@ -4353,7 +4424,7 @@ function App() {
     else placeInventoryTexture(payload.texturePath, targetSlotId);
   }
 
-  function handleInventorySlotClick(slot: InventoryPreviewSlot, page: "인벤토리" | "상자" | "작업대" | "화로" | "모루" | "대장장이 작업대" | "양조기" | "호퍼" | "마법 부여대" | "베틀" | "지도 제작대" | "숫돌" | "돌절단기" | "신호기" | "주민 거래" = "인벤토리") {
+  function handleInventorySlotClick(slot: InventoryPreviewSlot, page: "인벤토리" | "상자" | "작업대" | "화로" | "모루" | "대장장이 작업대" | "양조기" | "호퍼" | "마법 부여대" | "베틀" | "지도 제작대" | "숫돌" | "돌절단기" | "신호기" | "주민 거래" | "말 인벤토리" = "인벤토리") {
     // HTML5 드래그 직후 발생하는 합성 click이 슬롯 편집 화면을 갑자기 열지 않도록 막습니다.
     if (Date.now() - lastInventoryDropAtRef.current < 350) return;
 
@@ -4410,7 +4481,7 @@ function App() {
     setNotice(`${slotId} 슬롯의 아이템을 제거했습니다.`);
   }
 
-  async function openVanillaInventorySlotEditor(slot: InventoryPreviewSlot, page: "인벤토리" | "상자" | "작업대" | "화로" | "모루" | "대장장이 작업대" | "양조기" | "호퍼" | "마법 부여대" | "베틀" | "지도 제작대" | "숫돌" | "돌절단기" | "신호기" | "주민 거래" = "인벤토리") {
+  async function openVanillaInventorySlotEditor(slot: InventoryPreviewSlot, page: "인벤토리" | "상자" | "작업대" | "화로" | "모루" | "대장장이 작업대" | "양조기" | "호퍼" | "마법 부여대" | "베틀" | "지도 제작대" | "숫돌" | "돌절단기" | "신호기" | "주민 거래" | "말 인벤토리" = "인벤토리") {
     const virtualPath = `mgui-inventory-slot:${slot.id}`;
     if (vanillaWorkbenchActiveRef.current && selectedWorkbenchTexturePath === virtualPath) return;
 
