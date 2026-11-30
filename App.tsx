@@ -655,7 +655,6 @@ function App() {
   const vanillaHudLoadSequenceRef = useRef(0);
   const [showGrid, setShowGrid] = useState(true);
   const [color, setColor] = useState("#252830");
-  const [colorHexDraft, setColorHexDraft] = useState("#252830");
   const [brushSize, setBrushSize] = useState(1);
   const [brushOpacity, setBrushOpacity] = useState(100);
   const [brushShape, setBrushShape] = useState<BrushShape>("square");
