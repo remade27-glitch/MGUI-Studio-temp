@@ -16,7 +16,6 @@ type BrushShape = "square" | "circle";
 type ShapeFillMode = "outline" | "filled";
 type Tool = "select" | "move" | "pencil" | "eraser" | "fill" | "eyedropper" | ShapeTool;
 type Point = { x: number; y: number };
-type HoverCanvasGeometry = { left: number; top: number; scaleX: number; scaleY: number };
 type Rect = { x: number; y: number; width: number; height: number };
 type LayerMeta = { id: number; name: string; visible: boolean; locked: boolean; alphaLocked: boolean; opacity: number };
 type LayerSnapshot = { meta: LayerMeta; png: string };
@@ -686,7 +685,6 @@ function App() {
   const [historyVersion, setHistoryVersion] = useState(0);
   const [pointerPosition, setPointerPosition] = useState("X: —  Y: —");
   const [hoverPoint, setHoverPoint] = useState<Point | null>(null);
-  const [hoverCanvasGeometry, setHoverCanvasGeometry] = useState<HoverCanvasGeometry | null>(null);
   const [layers, setLayers] = useState<LayerMeta[]>(layersRef.current);
   const layerOpacityChangePendingRef = useRef(false);
   const [activeLayerId, setActiveLayerId] = useState(1);
@@ -1442,33 +1440,16 @@ function App() {
       pendingHoverUpdateRef.current = null;
       if (!pending || isDrawingRef.current) return;
 
-      const canvasElement = pending.canvas;
-      const canvasBounds = canvasElement.getBoundingClientRect();
-      const stageBounds = canvasElement.parentElement?.getBoundingClientRect();
-      const { width, height } = sizeRef.current;
-      const nextGeometry = {
-        left: canvasBounds.left - (stageBounds?.left ?? canvasBounds.left),
-        top: canvasBounds.top - (stageBounds?.top ?? canvasBounds.top),
-        scaleX: canvasBounds.width / Math.max(1, width),
-        scaleY: canvasBounds.height / Math.max(1, height),
-      };
       setPointerPosition(`X: ${pending.point.x}  Y: ${pending.point.y}`);
       setHoverPoint((current) =>
         current?.x === pending.point.x && current?.y === pending.point.y ? current : pending.point
       );
       const hoverEvent = {
-        currentTarget: canvasElement,
+        currentTarget: pending.canvas,
         clientX: pending.clientX,
         clientY: pending.clientY,
       } as unknown as ReactPointerEvent<HTMLCanvasElement>;
       setHoverSelectionHandle(tool === "select" ? getSelectionResizeHandle(hoverEvent, selectionRef.current) : null);
-      setHoverCanvasGeometry((current) => current &&
-        current.left === nextGeometry.left &&
-        current.top === nextGeometry.top &&
-        current.scaleX === nextGeometry.scaleX &&
-        current.scaleY === nextGeometry.scaleY
-          ? current
-          : nextGeometry);
     });
   }
 
@@ -2166,14 +2147,7 @@ function App() {
     }
     // 브러시 사각형은 스트로크 중에도 유지하고 DOM 위치만 포인터에 즉시 맞춥니다.
     setHoverPoint(point);
-    const canvasBounds = event.currentTarget.getBoundingClientRect();
-    const stageBounds = event.currentTarget.parentElement?.getBoundingClientRect();
-    setHoverCanvasGeometry({
-      left: canvasBounds.left - (stageBounds?.left ?? canvasBounds.left),
-      top: canvasBounds.top - (stageBounds?.top ?? canvasBounds.top),
-      scaleX: canvasBounds.width / Math.max(1, sizeRef.current.width),
-      scaleY: canvasBounds.height / Math.max(1, sizeRef.current.height),
-    });
+    if (tool === "pencil" || tool === "eraser") updateBrushPreviewPosition(event, point);
     if (tool === "pencil" && pixelPerfectEnabled && brushSize === 1) beginPixelPerfectStroke(activeMeta.id);
     event.currentTarget.setPointerCapture(event.pointerId);
     paintPoint(point);
@@ -5798,7 +5772,7 @@ function App() {
                       hoverUpdateFrameRef.current = null;
                     }
                     setHoverPoint(null);
-                    setHoverCanvasGeometry(null);
+                    if (brushPreviewRef.current) brushPreviewRef.current.style.display = "none";
                     setHoverSelectionHandle(null);
                   }
                 }} />
@@ -5825,33 +5799,22 @@ function App() {
                   pointerEvents: "none",
                   zIndex: 3,
                 }} />)}
-                {hoverPoint && hoverCanvasGeometry && (tool === "pencil" || tool === "eraser") && (() => {
-                  const displayBrushSize = Math.max(1, brushSize * hoverBrushScale);
-                  const brushOffset = hoverWorkbenchRegion ? Math.floor(brushSize / 2) * hoverBrushScale : Math.floor(displayBrushSize / 2);
-                  const snappedHoverX = hoverWorkbenchRegion ? hoverWorkbenchRegion.x + Math.floor((hoverPoint.x - hoverWorkbenchRegion.x) / hoverBrushScale) * hoverBrushScale : hoverPoint.x;
-                  const snappedHoverY = hoverWorkbenchRegion ? hoverWorkbenchRegion.y + Math.floor((hoverPoint.y - hoverWorkbenchRegion.y) / hoverBrushScale) * hoverBrushScale : hoverPoint.y;
-                  const rawBrushLeft = snappedHoverX - brushOffset;
-                  const rawBrushTop = snappedHoverY - brushOffset;
-                  const brushLeft = Math.max(0, rawBrushLeft);
-                  const brushTop = Math.max(0, rawBrushTop);
-                  const visibleBrushWidth = Math.max(1, Math.min(canvasWidth, rawBrushLeft + displayBrushSize) - brushLeft);
-                  const visibleBrushHeight = Math.max(1, Math.min(canvasHeight, rawBrushTop + displayBrushSize) - brushTop);
-                  return <div ref={brushPreviewRef} aria-hidden="true" style={{
-                    position: "absolute",
-                    left: `${hoverCanvasGeometry.left + brushLeft * hoverCanvasGeometry.scaleX}px`,
-                    top: `${hoverCanvasGeometry.top + brushTop * hoverCanvasGeometry.scaleY}px`,
-                    width: `${visibleBrushWidth * hoverCanvasGeometry.scaleX}px`,
-                    height: `${visibleBrushHeight * hoverCanvasGeometry.scaleY}px`,
-                    boxSizing: "border-box",
-                    background: tool === "eraser" ? "rgba(255, 75, 75, 0.28)" : color,
-                    opacity: 0.58,
-                    border: "1px solid rgba(255,255,255,0.95)",
-                    borderRadius: brushShape === "circle" ? "50%" : 0,
-                    outline: "1px solid rgba(0,0,0,0.95)",
-                    pointerEvents: "none",
-                    zIndex: 2,
-                  }} />;
-                })()}
+                {(tool === "pencil" || tool === "eraser") && <div ref={brushPreviewRef} aria-hidden="true" style={{
+                  position: "absolute",
+                  left: 0,
+                  top: 0,
+                  width: 0,
+                  height: 0,
+                  display: "none",
+                  boxSizing: "border-box",
+                  background: tool === "eraser" ? "rgba(255, 75, 75, 0.28)" : color,
+                  opacity: 0.58,
+                  border: "1px solid rgba(255,255,255,0.95)",
+                  borderRadius: brushShape === "circle" ? "50%" : 0,
+                  outline: "1px solid rgba(0,0,0,0.95)",
+                  pointerEvents: "none",
+                  zIndex: 2,
+                }} />}
               </div>
             </div>
           </div>
