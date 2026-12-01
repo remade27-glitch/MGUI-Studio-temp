@@ -36,6 +36,19 @@ type LayerClipboard = { canvas: HTMLCanvasElement; x: number; y: number; opacity
 type ArchiveKind = "jar" | "zip";
 type ArchiveSelection = { name: string; path: string; data: Uint8Array };
 type RendererArchiveApi = { selectMinecraftArchive: (kind: ArchiveKind) => Promise<ArchiveSelection | null> };
+type MguiSaveWritable = {
+  write: (data: Blob) => Promise<void>;
+  close: () => Promise<void>;
+};
+type MguiSaveHandle = {
+  createWritable: () => Promise<MguiSaveWritable>;
+};
+type MguiSavePickerWindow = Window & {
+  showSaveFilePicker?: (options: {
+    suggestedName: string;
+    types: Array<{ description: string; accept: Record<string, string[]> }>;
+  }) => Promise<MguiSaveHandle>;
+};
 
 type ImportedTexture = {
   id: string;
@@ -3010,10 +3023,10 @@ function App() {
     commitHistory("현재 레이어를 비웠습니다.");
   }
 
-  function saveMguiProject() {
-    const requestedName = window.prompt("저장할 프로젝트 이름을 입력하세요.", projectName);
-    if (requestedName === null) return;
-    const normalizedProjectName = requestedName.trim().slice(0, 80) || "새 프로젝트";
+  async function saveMguiProject() {
+    // Electron의 JS prompt 대화상자는 환경에 따라 표시되지 않을 수 있으므로
+    // 파일 이름은 현재 프로젝트 이름을 사용하고 실제 저장 위치 선택은 파일 저장 대화상자에 맡깁니다.
+    const normalizedProjectName = projectName.trim().slice(0, 80) || "새 프로젝트";
 
     try {
       // 통합 GUI 편집 중인 경우 최신 레이어 픽셀을 텍스처 데이터에도 반영합니다.
@@ -3137,17 +3150,49 @@ function App() {
       }
 
       const safeName = normalizedProjectName.replace(/[\\/:*?"<>|]/g, "-") || "새 프로젝트";
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = safeName.toLowerCase().endsWith(".mgui") ? safeName : `${safeName}.mgui`;
-      document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      const fileName = safeName.toLowerCase().endsWith(".mgui") ? safeName : `${safeName}.mgui`;
+      const saveWindow = window as MguiSavePickerWindow;
+      let savedWithFilePicker = false;
+
+      // Chromium의 파일 시스템 저장 대화상자가 지원되면 사용자가 위치와 파일명을 직접 선택합니다.
+      if (typeof saveWindow.showSaveFilePicker === "function") {
+        try {
+          const handle = await saveWindow.showSaveFilePicker({
+            suggestedName: fileName,
+            types: [{ description: "MGUI Studio 프로젝트", accept: { "application/json": [".mgui"] } }],
+          });
+          const writable = await handle.createWritable();
+          await writable.write(blob);
+          await writable.close();
+          savedWithFilePicker = true;
+        } catch (pickerError) {
+          if (pickerError instanceof DOMException && pickerError.name === "AbortError") {
+            setNotice("프로젝트 저장을 취소했습니다.");
+            return;
+          }
+          throw pickerError;
+        }
+      }
+
+      // Electron에서 파일 시스템 저장 대화상자가 제공되지 않으면 다운로드로 저장합니다.
+      if (!savedWithFilePicker) {
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = fileName;
+        link.style.display = "none";
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        // 큰 프로젝트 다운로드가 완료되기 전에 URL이 해제되지 않도록 여유 시간을 둡니다.
+        window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+      }
+
       setProjectName(normalizedProjectName);
       setSaved(true);
-      setNotice(`프로젝트를 ${link.download} 파일로 저장했습니다. 캔버스 레이어 ${project.canvas.layers.length}개와 GUI 텍스처 ${project.library.importedTextures.length}개가 포함되었습니다.`);
+      setNotice(savedWithFilePicker
+        ? `프로젝트를 ${fileName} 파일로 저장했습니다. 캔버스 레이어 ${project.canvas.layers.length}개와 GUI 텍스처 ${project.library.importedTextures.length}개가 포함되었습니다.`
+        : `${fileName} 다운로드를 시작했습니다. 다운로드 폴더에서 저장된 파일을 확인해 주세요. 레이어 ${project.canvas.layers.length}개 · 텍스처 ${project.library.importedTextures.length}개`);
     } catch (error) {
       console.error("MGUI project save failed:", error);
       const detail = error instanceof Error ? error.message : String(error);
