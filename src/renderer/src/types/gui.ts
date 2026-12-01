@@ -53,6 +53,8 @@ export interface SlotExtra {
   price?: number;
   /** Shop sell reward (Vault economy). */
   sellPrice?: number;
+  /** Optional permission required for this item to be visible. */
+  viewPermission?: string;
   currency?: string;
   recipe?: string;
   resultAmount?: number;
