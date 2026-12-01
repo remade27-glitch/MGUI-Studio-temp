@@ -15,3 +15,4 @@ MGUI Studio는 Minecraft 서버 GUI 제작 및 편집기입니다.
 ## 최근 변경
 - v14: 슬롯 스냅 및 스마트 정렬 가이드
 - v15: 버튼 외형/미리보기 상태, 독립적인 클릭 슬롯 연결 관리
+- v16: DeluxeMenus YAML 미리보기 및 다운로드
