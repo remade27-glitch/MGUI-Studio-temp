@@ -1,0 +1,525 @@
+import { memo, useRef, useState, type ReactNode } from "react";
+import { getCustomFontFamilyName, getGuiFontOptions, type GuiCustomFont, type GuiDocument, type GuiDesignObject, type GuiSlot, type GuiTextElement, type SlotExtra, type GuiFontFamily, type GuiVerticalAlign } from "../types/gui";
+
+interface InspectorPanelProps {
+  document: GuiDocument;
+  slot: GuiSlot | null;
+  textElement: GuiTextElement | null;
+  designObject: GuiDesignObject | null;
+  itemTextures: Record<string, string[]>;
+  itemRenderNotes: Record<string, string>;
+  itemLabels: Record<string, string>;
+  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
+  onPlayerInventoryToggle: (enabled: boolean) => void;
+  onSlotChange: (patch: Partial<GuiSlot>) => void;
+  onSlotIndexChange: (nextIndex: number) => void;
+  onTextChange: (patch: Partial<GuiTextElement>) => void;
+  onTextDelete: () => void;
+  onDesignObjectChange: (patch: Partial<GuiDesignObject>) => void;
+  onDesignObjectDelete: () => void;
+  onFontImport: (file: File | undefined) => void;
+  onFontRemove: (fontId: string) => void;
+}
+
+function Field({ label, children, className = "" }: { label: string; children: ReactNode; className?: string }) {
+  return (
+    <label className={`inspector-field ${className}`}>
+      <span>{label}</span>
+      {children}
+    </label>
+  );
+}
+
+
+function fontStackForPreview(family: GuiFontFamily, customFonts: GuiCustomFont[] = []): string {
+  if (family.startsWith("custom:")) {
+    const id = family.slice("custom:".length);
+    const font = customFonts.find((entry) => entry.id === id);
+    if (font) return `"${getCustomFontFamilyName(font.id)}", "Malgun Gothic", "맑은 고딕", sans-serif`;
+  }
+  switch (family) {
+    case "malgun": return '"Malgun Gothic", "맑은 고딕", "Segoe UI", sans-serif';
+    case "segoe": return '"Segoe UI", "Malgun Gothic", "맑은 고딕", sans-serif';
+    case "arial": return 'Arial, "Malgun Gothic", "맑은 고딕", sans-serif';
+    case "gulim": return 'Gulim, "굴림", "Malgun Gothic", sans-serif';
+    case "consolas": return 'Consolas, "Malgun Gothic", "맑은 고딕", monospace';
+    default: return '"Minecraft", "Minecraftia", "Mojangles", "Courier New", "Malgun Gothic", monospace';
+  }
+}
+
+function FontLivePreview({ family, color = "#ffffff", bold = false, shadow = false, customFonts = [] }: { family: GuiFontFamily; color?: string; bold?: boolean; shadow?: boolean; customFonts?: GuiCustomFont[] }) {
+  return (
+    <div className="font-live-preview" style={{ fontFamily: fontStackForPreview(family, customFonts), color, fontWeight: bold ? 700 : 400, textShadow: shadow ? "1px 1px 0 rgba(0,0,0,.8)" : "none" }}>
+      <span>한글 메뉴 · 다이아몬드 곡괭이</span>
+      <span>Diamond Pickaxe · 10,000원 · 75%</span>
+    </div>
+  );
+}
+
+function ExtraField({
+  label,
+  value,
+  type = "text",
+  onChange
+}: {
+  label: string;
+  value: string | number | undefined;
+  type?: "text" | "number";
+  onChange: (value: string | number) => void;
+}) {
+  return (
+    <Field label={label}>
+      <input
+        type={type}
+        value={value ?? (type === "number" ? 0 : "")}
+        min={type === "number" ? 0 : undefined}
+        onChange={(event) => onChange(type === "number" ? Number(event.target.value) : event.target.value)}
+      />
+    </Field>
+  );
+}
+
+function specificFields(kind: GuiDocument["kind"], extra: SlotExtra, onChange: (patch: SlotExtra) => void) {
+  const set = (key: string, value: string | number) => onChange({ ...extra, [key]: value });
+  switch (kind) {
+    case "shop":
+      return <>
+        <ExtraField label="판매 가격" type="number" value={extra.price} onChange={(value) => set("price", value)} />
+        <ExtraField label="통화 종류" value={extra.currency} onChange={(value) => set("currency", value)} />
+      </>;
+    case "crafting":
+      return <>
+        <ExtraField label="필요 재료" value={extra.recipe} onChange={(value) => set("recipe", value)} />
+        <ExtraField label="결과 수량" type="number" value={extra.resultAmount} onChange={(value) => set("resultAmount", value)} />
+      </>;
+    case "collection":
+      return <>
+        <ExtraField label="도감 항목 ID" value={extra.collectionKey} onChange={(value) => set("collectionKey", value)} />
+        <ExtraField label="도감 카테고리" value={extra.collectionCategory} onChange={(value) => set("collectionCategory", value)} />
+      </>;
+    case "quest":
+      return <>
+        <ExtraField label="퀘스트 ID" value={extra.questId} onChange={(value) => set("questId", value)} />
+        <ExtraField label="진행도 표시" value={extra.progressText} onChange={(value) => set("progressText", value)} />
+        <ExtraField label="보상" value={extra.reward} onChange={(value) => set("reward", value)} />
+      </>;
+    case "achievement":
+      return <>
+        <ExtraField label="목표 수치" type="number" value={extra.targetCount} onChange={(value) => set("targetCount", value)} />
+        <ExtraField label="보상" value={extra.reward} onChange={(value) => set("reward", value)} />
+      </>;
+    case "upgrade":
+      return <>
+        <ExtraField label="강화 비용" type="number" value={extra.price} onChange={(value) => set("price", value)} />
+        <ExtraField label="통화 종류" value={extra.currency} onChange={(value) => set("currency", value)} />
+        <ExtraField label="성공 확률 (%)" type="number" value={extra.successRate} onChange={(value) => set("successRate", Math.max(0, Math.min(100, Number(value))))} />
+        <ExtraField label="강화 단계" type="number" value={extra.upgradeLevel} onChange={(value) => set("upgradeLevel", value)} />
+      </>;
+    case "menu":
+      return <ExtraField label="연결 페이지 ID" value={extra.destinationPage} onChange={(value) => set("destinationPage", value)} />;
+    case "storage":
+      return <ExtraField label="저장 페이지" value={extra.storagePage} onChange={(value) => set("storagePage", value)} />;
+    default:
+      return null;
+  }
+}
+
+function InspectorPanelComponent({
+  document,
+  slot,
+  textElement,
+  designObject,
+  itemTextures,
+  itemLabels,
+  itemRenderNotes,
+  onDocumentChange,
+  onPlayerInventoryToggle,
+  onSlotChange,
+  onSlotIndexChange,
+  onTextChange,
+  onTextDelete,
+  onDesignObjectChange,
+  onDesignObjectDelete,
+  onFontImport,
+  onFontRemove
+}: InspectorPanelProps) {
+  const fontInputRef = useRef<HTMLInputElement>(null);
+  const fontOptions = getGuiFontOptions(document.customFonts ?? []);
+  const [activeTab, setActiveTab] = useState<"basic" | "actions" | "advanced">("basic");
+  const updateExtra = (extra: SlotExtra) => onSlotChange({ extra });
+  const otherButtonSlotIndices = new Set<number>(document.designObjects.flatMap((object) =>
+    object.kind === "button" && object.id !== designObject?.id ? object.slotIndices : []
+  ));
+  const occupiedItemSlotIndices = new Set(document.slots.map((item) => item.slotIndex));
+
+  return (
+    <aside className="inspector-panel">
+      <div className="panel-title-row">
+        <strong>속성 편집</strong>
+        <span>{slot ? `슬롯 ${slot.slotIndex}` : textElement ? "텍스트 객체" : designObject ? designObject.name : "GUI 문서"}</span>
+      </div>
+      <details className="inspector-font-library">
+        <summary>글꼴 라이브러리 · {document.customFonts.length}개</summary>
+        <div className="font-library-body">
+          <input
+            ref={fontInputRef}
+            className="hidden-file-input"
+            type="file"
+            accept=".ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2"
+            onChange={(event) => { onFontImport(event.target.files?.[0]); event.currentTarget.value = ""; }}
+          />
+          <button type="button" className="toolbar-button block" onClick={() => fontInputRef.current?.click()}>
+            ＋ 다운로드한 글꼴 추가
+          </button>
+          {document.customFonts.length > 0 ? (
+            <div className="font-library-list">
+              {document.customFonts.map((font) => (
+                <div className="font-library-item" key={font.id}>
+                  <div className="font-library-copy">
+                    <strong style={{ fontFamily: `"${getCustomFontFamilyName(font.id)}", sans-serif` }}>{font.name}</strong>
+                    <span>{font.fileName} · {(font.sizeBytes / 1024).toFixed(0)} KB</span>
+                  </div>
+                  <button type="button" title={`${font.name} 삭제`} onClick={() => onFontRemove(font.id)}>삭제</button>
+                </div>
+              ))}
+            </div>
+          ) : <p className="font-library-empty">TTF / OTF / WOFF / WOFF2 파일을 추가하면 이 프로젝트에서 사용할 수 있습니다.</p>}
+          <p className="font-library-note">글꼴 파일은 JSON 프로젝트에 포함되므로 다른 PC에서 열어도 글꼴 데이터가 유지됩니다. 글꼴의 재배포·포함 허용 여부는 해당 글꼴 라이선스를 확인하세요.</p>
+        </div>
+      </details>
+
+      {designObject && !slot && !textElement ? (
+        <div className="inspector-scroll">
+          <div className="inspector-object-heading">
+            <div className="inspector-object-icon">{designObject.kind === "header" ? "H" : designObject.kind === "merged-field" ? "MF" : designObject.kind === "button" ? "B" : "IMG"}</div>
+            <div className="inspector-object-copy"><strong>{designObject.name}</strong><span>{designObject.kind} · {Math.round(designObject.width)} × {Math.round(designObject.height)}px</span></div>
+          </div>
+          <div className="inspector-section">
+            <h3>객체 기본 정보</h3>
+            <Field label="객체 이름"><input value={designObject.name} onChange={(event) => onDesignObjectChange({ name: event.target.value } as Partial<GuiDesignObject>)} /></Field>
+            <div className="field-grid two-columns">
+              <Field label="X 좌표(px)"><input type="number" min={0} max={256} value={designObject.x} onChange={(event) => onDesignObjectChange({ x: Math.max(0, Math.min(256 - designObject.width, Number(event.target.value) || 0)) } as Partial<GuiDesignObject>)} /></Field>
+              <Field label="Y 좌표(px)"><input type="number" min={0} max={256} value={designObject.y} onChange={(event) => onDesignObjectChange({ y: Math.max(0, Math.min(256 - designObject.height, Number(event.target.value) || 0)) } as Partial<GuiDesignObject>)} /></Field>
+              <Field label="너비(px)"><input type="number" min={8} max={256} value={designObject.width} onChange={(event) => onDesignObjectChange({ width: Math.max(8, Math.min(256 - designObject.x, Number(event.target.value) || 8)) } as Partial<GuiDesignObject>)} /></Field>
+              <Field label="높이(px)"><input type="number" min={8} max={256} value={designObject.height} onChange={(event) => onDesignObjectChange({ height: Math.max(8, Math.min(256 - designObject.y, Number(event.target.value) || 8)) } as Partial<GuiDesignObject>)} /></Field>
+            </div>
+            <label className="inspector-checkbox"><input type="checkbox" checked={designObject.visible} onChange={(event) => onDesignObjectChange({ visible: event.target.checked } as Partial<GuiDesignObject>)} /> 캔버스에 표시</label>
+            <label className="inspector-checkbox"><input type="checkbox" checked={designObject.locked} onChange={(event) => onDesignObjectChange({ locked: event.target.checked } as Partial<GuiDesignObject>)} /> 위치 잠금</label>
+            <div className="read-only-size">캔버스 객체는 오른쪽 아래 모서리를 드래그해 크기를 조절하거나 숫자로 정확히 입력할 수 있습니다.</div>
+          </div>
+          {designObject.kind === "header" && (
+            <div className="inspector-section">
+              <h3>헤더 디자인</h3>
+              <Field label="제목 텍스트"><input value={designObject.text} onChange={(event) => onDesignObjectChange({ text: event.target.value })} /></Field>
+              <div className="field-grid two-columns">
+                <Field label="배경색"><input type="color" value={designObject.backgroundColor} onChange={(event) => onDesignObjectChange({ backgroundColor: event.target.value })} /></Field>
+                <Field label="테두리 색상"><input type="color" value={designObject.borderColor} onChange={(event) => onDesignObjectChange({ borderColor: event.target.value })} /></Field>
+                <Field label="글자 색상"><input type="color" value={designObject.textColor} onChange={(event) => onDesignObjectChange({ textColor: event.target.value })} /></Field>
+                <Field label="글자 크기"><input type="number" min={6} max={32} value={designObject.fontSize} onChange={(event) => onDesignObjectChange({ fontSize: Math.max(6, Math.min(32, Number(event.target.value) || 9)) })} /></Field>
+              </div>
+              <Field label="글꼴"><select value={designObject.fontFamily} onChange={(event) => onDesignObjectChange({ fontFamily: event.target.value as GuiFontFamily })}>{fontOptions.map((font) => <option key={font.value} value={font.value}>{font.label}</option>)}</select></Field>
+              <FontLivePreview family={designObject.fontFamily} color={designObject.textColor} bold={designObject.bold} shadow={designObject.shadow} customFonts={document.customFonts} />
+              <Field label="가로 정렬"><select value={designObject.align} onChange={(event) => onDesignObjectChange({ align: event.target.value as typeof designObject.align })}><option value="left">왼쪽</option><option value="center">가운데</option><option value="right">오른쪽</option></select></Field>
+              <Field label="세로 정렬"><select value={designObject.verticalAlign} onChange={(event) => onDesignObjectChange({ verticalAlign: event.target.value as GuiVerticalAlign })}><option value="top">위쪽</option><option value="middle">가운데</option><option value="bottom">아래쪽</option></select></Field>
+              <label className="inspector-checkbox"><input type="checkbox" checked={designObject.bold} onChange={(event) => onDesignObjectChange({ bold: event.target.checked })} /> 굵게</label>
+              <label className="inspector-checkbox"><input type="checkbox" checked={designObject.shadow} onChange={(event) => onDesignObjectChange({ shadow: event.target.checked })} /> 그림자</label>
+            </div>
+          )}
+          {designObject.kind === "merged-field" && (
+            <div className="inspector-section">
+              <h3>병합 영역 디자인</h3>
+              <Field label="영역 이름"><input value={designObject.label} onChange={(event) => onDesignObjectChange({ label: event.target.value })} /></Field>
+              <div className="field-grid two-columns">
+                <Field label="배경색"><input type="color" value={designObject.backgroundColor} onChange={(event) => onDesignObjectChange({ backgroundColor: event.target.value })} /></Field>
+                <Field label="테두리 색상"><input type="color" value={designObject.borderColor} onChange={(event) => onDesignObjectChange({ borderColor: event.target.value })} /></Field>
+                <Field label="글자 색상"><input type="color" value={designObject.textColor} onChange={(event) => onDesignObjectChange({ textColor: event.target.value })} /></Field>
+                <Field label="글자 크기"><input type="number" min={6} max={32} value={designObject.fontSize} onChange={(event) => onDesignObjectChange({ fontSize: Math.max(6, Math.min(32, Number(event.target.value) || 8)) })} /></Field>
+              </div>
+              <Field label="글꼴"><select value={designObject.fontFamily} onChange={(event) => onDesignObjectChange({ fontFamily: event.target.value as GuiFontFamily })}>{fontOptions.map((font) => <option key={font.value} value={font.value}>{font.label}</option>)}</select></Field>
+              <FontLivePreview family={designObject.fontFamily} color={designObject.textColor} bold={designObject.bold} shadow={designObject.shadow} customFonts={document.customFonts} />
+              <Field label="세로 정렬"><select value={designObject.verticalAlign} onChange={(event) => onDesignObjectChange({ verticalAlign: event.target.value as GuiVerticalAlign })}><option value="top">위쪽</option><option value="middle">가운데</option><option value="bottom">아래쪽</option></select></Field>
+              <label className="inspector-checkbox"><input type="checkbox" checked={designObject.bold} onChange={(event) => onDesignObjectChange({ bold: event.target.checked })} /> 굵게</label>
+              <label className="inspector-checkbox"><input type="checkbox" checked={designObject.shadow} onChange={(event) => onDesignObjectChange({ shadow: event.target.checked })} /> 그림자</label>
+              <Field label={`영역 불투명도 ${Math.round(designObject.opacity * 100)}%`}><input type="range" min={5} max={100} value={Math.round(designObject.opacity * 100)} onChange={(event) => onDesignObjectChange({ opacity: Number(event.target.value) / 100 })} /></Field>
+              <div className="inspector-tip">연결된 인벤토리 슬롯: {designObject.slotIndices.length ? designObject.slotIndices.join(", ") : "없음"}. 병합 영역은 시각 객체이며 슬롯 번호 자체를 합치거나 제거하지 않습니다.</div>
+            </div>
+          )}
+          {designObject.kind === "button" && (
+            <>
+              <div className="inspector-section">
+                <h3>버튼 디자인</h3>
+                <Field label="버튼 외형"><select value={designObject.buttonStyle} onChange={(event) => onDesignObjectChange({ buttonStyle: event.target.value as typeof designObject.buttonStyle })}><option value="minecraft">Minecraft 기본 입체형</option><option value="flat">평면형</option><option value="outline">테두리형</option></select></Field>
+                <Field label="미리보기 상태"><select value={designObject.visualState} onChange={(event) => onDesignObjectChange({ visualState: event.target.value as typeof designObject.visualState })}><option value="normal">일반</option><option value="disabled">비활성 표시</option></select></Field>
+                <div className="inspector-tip">비활성 표시는 편집기 미리보기용입니다. 실제 게임에서 클릭을 막는 기능은 대상 플러그인 출력 단계에서 지원 여부를 확인해야 합니다.</div>
+                <Field label="버튼 텍스트"><input value={designObject.label} onChange={(event) => onDesignObjectChange({ label: event.target.value })} /></Field>
+                <div className="field-grid two-columns">
+                  <Field label="배경색"><input type="color" value={designObject.backgroundColor} onChange={(event) => onDesignObjectChange({ backgroundColor: event.target.value })} /></Field>
+                  <Field label="테두리 색상"><input type="color" value={designObject.borderColor} onChange={(event) => onDesignObjectChange({ borderColor: event.target.value })} /></Field>
+                  <Field label="글자 색상"><input type="color" value={designObject.textColor} onChange={(event) => onDesignObjectChange({ textColor: event.target.value })} /></Field>
+                  <Field label="글자 크기"><input type="number" min={6} max={32} value={designObject.fontSize} onChange={(event) => onDesignObjectChange({ fontSize: Math.max(6, Math.min(32, Number(event.target.value) || 9)) })} /></Field>
+                </div>
+                <Field label="글꼴"><select value={designObject.fontFamily} onChange={(event) => onDesignObjectChange({ fontFamily: event.target.value as GuiFontFamily })}>{fontOptions.map((font) => <option key={font.value} value={font.value}>{font.label}</option>)}</select></Field>
+              <FontLivePreview family={designObject.fontFamily} color={designObject.textColor} bold={designObject.bold} shadow={designObject.shadow} customFonts={document.customFonts} />
+                <Field label="가로 정렬"><select value={designObject.align} onChange={(event) => onDesignObjectChange({ align: event.target.value as typeof designObject.align })}><option value="left">왼쪽</option><option value="center">가운데</option><option value="right">오른쪽</option></select></Field>
+                <Field label="세로 정렬"><select value={designObject.verticalAlign} onChange={(event) => onDesignObjectChange({ verticalAlign: event.target.value as GuiVerticalAlign })}><option value="top">위쪽</option><option value="middle">가운데</option><option value="bottom">아래쪽</option></select></Field>
+                <label className="inspector-checkbox"><input type="checkbox" checked={designObject.bold} onChange={(event) => onDesignObjectChange({ bold: event.target.checked })} /> 굵게</label>
+                <label className="inspector-checkbox"><input type="checkbox" checked={designObject.shadow} onChange={(event) => onDesignObjectChange({ shadow: event.target.checked })} /> 그림자</label>
+                <div className="inspector-tip">연결된 슬롯: {designObject.slotIndices.length ? designObject.slotIndices.join(", ") : "슬롯 위에서 생성되지 않음"}</div>
+              </div>
+              <div className="inspector-section">
+                <h3>클릭 슬롯 연결</h3>
+                <div className="inspector-tip">아래 슬롯 선택은 버튼의 시각 디자인 위치·크기와 독립적으로 저장됩니다. 버튼 그림을 옮기거나 크기를 바꿔도 클릭 연결은 자동으로 이동하지 않습니다.</div>
+                <div className="button-slot-map" role="group" aria-label="버튼 클릭 슬롯 선택">
+                  {Array.from({ length: Math.max(1, Math.min(6, document.rows)) * 9 }, (_, slotIndex) => {
+                    const linked = designObject.slotIndices.includes(slotIndex);
+                    const assignedToOtherButton = otherButtonSlotIndices.has(slotIndex);
+                    return (
+                      <button key={slotIndex} type="button" className={`button-slot-cell${linked ? " is-linked" : ""}${assignedToOtherButton ? " is-owned" : ""}`} aria-pressed={linked} disabled={assignedToOtherButton && !linked}
+                        title={assignedToOtherButton ? "다른 버튼에 이미 연결된 슬롯입니다." : occupiedItemSlotIndices.has(slotIndex) ? "슬롯 " + slotIndex + " · 아이템 슬롯과 겹칩니다." : "슬롯 " + slotIndex + " 연결"}
+                        onClick={() => {
+                          const next = linked ? designObject.slotIndices.filter((index) => index !== slotIndex) : [...designObject.slotIndices, slotIndex].sort((a, b) => a - b);
+                          onDesignObjectChange({ slotIndices: next });
+                        }}>
+                        {slotIndex}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="button-slot-summary"><span>연결된 클릭 슬롯: <strong>{designObject.slotIndices.length}개</strong></span><button type="button" disabled={designObject.slotIndices.length === 0} onClick={() => onDesignObjectChange({ slotIndices: [] })}>전체 해제</button></div>
+                {designObject.slotIndices.some((index) => index >= document.rows * 9) && <div className="inspector-warning">현재 GUI 행 수 밖의 슬롯 연결이 있습니다. <button type="button" onClick={() => onDesignObjectChange({ slotIndices: designObject.slotIndices.filter((index) => index < document.rows * 9) })}>범위 밖 연결 정리</button></div>}
+                {designObject.slotIndices.some((index) => occupiedItemSlotIndices.has(index)) && <div className="inspector-warning">아이템 슬롯과 버튼 클릭 연결이 겹칩니다. 두 객체에 서로 다른 액션을 설정하면 실제 플러그인에서 충돌할 수 있습니다.</div>}
+                {designObject.slotIndices.some((index) => otherButtonSlotIndices.has(index)) && <div className="inspector-warning">다른 버튼과 중복 연결된 슬롯이 있습니다. 중복 연결 중 하나를 해제해 주세요.</div>}
+              </div>
+              <div className="inspector-section">
+                <h3>버튼 클릭 액션</h3>
+                <Field label="동작 종류"><select value={designObject.actionType} onChange={(event) => onDesignObjectChange({ actionType: event.target.value as typeof designObject.actionType })}>
+                  <option value="none">동작 없음</option><option value="player_command">플레이어 명령어</option><option value="console_command">콘솔 명령어</option><option value="open_gui">GUI 열기</option><option value="close_gui">GUI 닫기</option><option value="next_page">다음 페이지</option><option value="previous_page">이전 페이지</option><option value="send_message">메시지</option><option value="buy">구매</option><option value="sell">판매</option>
+                </select></Field>
+                {designObject.actionType !== "none" && <Field label="명령어 / 대상 값"><textarea rows={3} value={designObject.actionValue} onChange={(event) => onDesignObjectChange({ actionValue: event.target.value })} /></Field>}
+                {designObject.actionType !== "none" && designObject.slotIndices.length === 0 && <div className="inspector-warning">액션이 설정되어 있지만 연결된 클릭 슬롯이 없습니다. 위의 클릭 슬롯 연결에서 하나 이상 선택해 주세요.</div>}
+                <div className="inspector-tip">현재 액션은 MGUI 공통 프로젝트 데이터로 저장됩니다. 실제 플러그인 설정 출력은 해당 플러그인의 지원 문법을 검증한 뒤 연결합니다.</div>
+              </div>
+            </>
+          )}
+          {designObject.kind === "image" && (
+            <div className="inspector-section">
+              <h3>이미지 에셋</h3>
+              <Field label="파일 이름"><input value={designObject.fileName} readOnly /></Field>
+              <Field label={`불투명도 ${Math.round(designObject.opacity * 100)}%`}><input type="range" min={0} max={100} value={Math.round(designObject.opacity * 100)} onChange={(event) => onDesignObjectChange({ opacity: Number(event.target.value) / 100 })} /></Field>
+              <div className="inspector-tip">이미지 데이터는 프로젝트 JSON에 함께 포함됩니다. 투명 PNG는 투명도를 유지하며 확대할 때 픽셀 보간을 사용하지 않습니다.</div>
+            </div>
+          )}
+          <div className="inspector-section"><button className="toolbar-button danger block" onClick={onDesignObjectDelete}>디자인 객체 삭제</button></div>
+        </div>
+      ) : textElement && !slot ? (
+        <div className="inspector-scroll">
+          <div className="inspector-section">
+            <h3>텍스트 내용</h3>
+            <Field label="표시할 텍스트 (한글 / English)">
+              <textarea rows={5} value={textElement.text} onChange={(event) => onTextChange({ text: event.target.value })} placeholder="예: 강화 성공률 75%" />
+            </Field>
+            <div className="inspector-tip">한글 글리프를 지원하는 Windows 글꼴 fallback을 사용하고 Minecraft 색상 코드(&amp;a, &amp;f 등)를 미리보기에서 해석합니다. 줄바꿈은 선택한 글꼴의 실제 글자 폭을 측정해 처리하며, 텍스트가 영역을 넘으면 캔버스에 빨간 경고 표시가 나옵니다. 실제 게임의 한글 표시에는 대상 클라이언트에서 지원되는 리소스팩 글꼴도 필요할 수 있습니다.</div>
+          </div>
+          <div className="inspector-section">
+            <h3>텍스트 레이어</h3>
+            <Field label="레이어 이름"><input value={textElement.name} onChange={(event) => onTextChange({ name: event.target.value })} /></Field>
+            <label className="inspector-checkbox"><input type="checkbox" checked={textElement.visible} onChange={(event) => onTextChange({ visible: event.target.checked })} /> 캔버스에 표시</label>
+            <label className="inspector-checkbox"><input type="checkbox" checked={textElement.locked} onChange={(event) => onTextChange({ locked: event.target.checked })} /> 위치 잠금</label>
+          </div>
+          <div className="inspector-section">
+            <h3>텍스트 배치</h3>
+            <div className="field-grid two-columns">
+              <Field label="X 좌표(px)"><input type="number" min={0} max={256} value={textElement.x} onChange={(event) => onTextChange({ x: Math.max(0, Math.min(256, Number(event.target.value) || 0)) })} /></Field>
+              <Field label="Y 좌표(px)"><input type="number" min={0} max={256} value={textElement.y} onChange={(event) => onTextChange({ y: Math.max(0, Math.min(256, Number(event.target.value) || 0)) })} /></Field>
+              <Field label="너비(px)">
+                <input
+                  type="number"
+                  min={textElement.fontSize}
+                  max={256}
+                  value={textElement.width}
+                  onChange={(event) => {
+                    const minimum = textElement.fontSize;
+                    const value = Number(event.target.value) || minimum;
+                    onTextChange({ width: Math.max(minimum, Math.min(256, value)) });
+                  }}
+                />
+              </Field>
+              <Field label="높이(px)">
+                <input
+                  type="number"
+                  min={Math.ceil(textElement.fontSize * 1.35)}
+                  max={256}
+                  value={textElement.height}
+                  onChange={(event) => {
+                    const minimum = Math.ceil(textElement.fontSize * 1.35);
+                    const value = Number(event.target.value) || minimum;
+                    onTextChange({ height: Math.max(minimum, Math.min(256, value)) });
+                  }}
+                />
+              </Field>
+            </div>
+          </div>
+          <div className="inspector-section">
+            <h3>글꼴 및 표시</h3>
+            <div className="field-grid two-columns">
+              <Field label="글자 크기(px)"><input type="number" min={6} max={32} value={textElement.fontSize} onChange={(event) => onTextChange({ fontSize: Math.max(6, Math.min(32, Number(event.target.value) || 9)) })} /></Field>
+              <Field label="글자 색상"><input type="color" value={textElement.color} onChange={(event) => onTextChange({ color: event.target.value })} /></Field>
+            </div>
+            <Field label="글꼴">
+              <select value={textElement.fontFamily} onChange={(event) => onTextChange({ fontFamily: event.target.value as GuiFontFamily })}>
+                {fontOptions.map((font) => <option key={font.value} value={font.value}>{font.label}</option>)}
+              </select>
+            </Field>
+            <div className="field-grid two-columns">
+              <Field label="가로 정렬">
+                <select value={textElement.align} onChange={(event) => onTextChange({ align: event.target.value as GuiTextElement["align"] })}>
+                  <option value="left">왼쪽</option><option value="center">가운데</option><option value="right">오른쪽</option>
+                </select>
+              </Field>
+              <Field label="세로 정렬">
+                <select value={textElement.verticalAlign} onChange={(event) => onTextChange({ verticalAlign: event.target.value as GuiVerticalAlign })}>
+                  <option value="top">위쪽</option><option value="middle">가운데</option><option value="bottom">아래쪽</option>
+                </select>
+              </Field>
+            </div>
+            <label className="inspector-checkbox"><input type="checkbox" checked={textElement.bold} onChange={(event) => onTextChange({ bold: event.target.checked })} /> 굵게</label>
+            <label className="inspector-checkbox"><input type="checkbox" checked={textElement.shadow} onChange={(event) => onTextChange({ shadow: event.target.checked })} /> 그림자</label>
+            <FontLivePreview family={textElement.fontFamily} color={textElement.color} bold={textElement.bold} shadow={textElement.shadow} customFonts={document.customFonts} />
+            <div className="font-fallback-note">글자는 아이템 픽셀 캔버스와 분리된 4배 해상도 레이어에서 부드럽게 렌더링합니다. 맑은 고딕을 기본 추천합니다. 'Minecraft 스타일'은 시스템에 해당 글꼴이 없으면 대체 글꼴을 사용하며, 실제 게임과 동일한 기본 비트맵 폰트 및 한글 글리프 출력은 추후 리소스팩 폰트 내보내기 단계에서 검증합니다.</div>
+          </div>
+          <div className="inspector-section"><button className="toolbar-button danger block" onClick={onTextDelete}>텍스트 삭제</button></div>
+        </div>
+      ) : slot ? (
+        <>
+          <div className="inspector-object-heading">
+            <div className="inspector-object-icon">
+              {itemTextures[slot.material]?.length
+                ? itemTextures[slot.material].map((layer, index) => <img key={`${slot.material}-${index}`} src={layer} alt={index === 0 ? slot.material : ""} />)
+                : <span>?</span>}
+            </div>
+            <div className="inspector-object-copy">
+              <strong>{slot.displayName || itemLabels[slot.material] || slot.material.replace("minecraft:", "")}</strong>
+              <span>{slot.material} · 인벤토리 슬롯 {slot.slotIndex}</span>
+            </div>
+          </div>
+          {itemRenderNotes[slot.material] && <div className="inspector-item-note">{itemRenderNotes[slot.material]}</div>}
+          <div className="inspector-tabs" role="tablist" aria-label="슬롯 속성">
+            <button className={activeTab === "basic" ? "active" : ""} onClick={() => setActiveTab("basic")}>기본 정보</button>
+            <button className={activeTab === "actions" ? "active" : ""} onClick={() => setActiveTab("actions")}>클릭 액션</button>
+            <button className={activeTab === "advanced" ? "active" : ""} onClick={() => setActiveTab("advanced")}>고급 속성</button>
+          </div>
+          <div className="inspector-scroll">
+            {activeTab === "basic" && (
+              <>
+                <div className="inspector-section">
+                  <h3>슬롯 배치</h3>
+                  <div className="field-grid two-columns">
+                    <Field label="인벤토리 슬롯 번호">
+                      <input type="number" min={0} max={53} value={slot.slotIndex} onChange={(event) => onSlotIndexChange(Number(event.target.value))} />
+                    </Field>
+                    <Field label="아이템 수량">
+                      <input type="number" min={1} max={64} value={slot.amount} onChange={(event) => onSlotChange({ amount: Math.max(1, Math.min(64, Number(event.target.value) || 1)) })} />
+                    </Field>
+                    <Field label="X 좌표(px) · 자동">
+                      <input type="number" value={slot.x} readOnly aria-readonly="true" />
+                    </Field>
+                    <Field label="Y 좌표(px) · 자동">
+                      <input type="number" value={slot.y} readOnly aria-readonly="true" />
+                    </Field>
+                  </div>
+                  <div className="read-only-size">표시 크기 18 × 18px · 실제 Minecraft 인벤토리 규칙에 따라 X/Y는 슬롯 번호에서 자동 계산됩니다. 캔버스에서 다른 칸으로 드래그하거나 슬롯 번호를 바꾸세요.</div>
+                </div>
+                <div className="inspector-section">
+                  <h3>아이템 표시</h3>
+                  <Field label="아이템 Material">
+                    <input value={slot.material} placeholder="minecraft:diamond" onChange={(event) => onSlotChange({ material: event.target.value })} />
+                  </Field>
+                  <Field label="표시 이름">
+                    <input value={slot.displayName} placeholder="&b다이아몬드" onChange={(event) => onSlotChange({ displayName: event.target.value })} />
+                  </Field>
+                  <Field label="설명 Lore (한 줄에 하나씩)">
+                    <textarea rows={5} value={slot.lore.join("\n")} onChange={(event) => onSlotChange({ lore: event.target.value.split("\n") })} placeholder="&7아이템 설명을 입력하세요." />
+                  </Field>
+                </div>
+              </>
+            )}
+
+            {activeTab === "actions" && (
+              <div className="inspector-section">
+                <h3>클릭했을 때 실행할 동작</h3>
+                <Field label="동작 종류">
+                  <select value={slot.actionType} onChange={(event) => onSlotChange({ actionType: event.target.value as GuiSlot["actionType"] })}>
+                    <option value="none">동작 없음</option>
+                    <option value="player_command">플레이어 명령어</option>
+                    <option value="console_command">콘솔 명령어</option>
+                    <option value="open_gui">다른 GUI 열기</option>
+                    <option value="close_gui">GUI 닫기</option>
+                    <option value="next_page">다음 페이지</option>
+                    <option value="previous_page">이전 페이지</option>
+                    <option value="send_message">메시지 보내기</option>
+                    <option value="buy">구매</option>
+                    <option value="sell">판매</option>
+                    <option value="craft">제작</option>
+                    <option value="claim_reward">보상 수령</option>
+                    <option value="upgrade">강화</option>
+                  </select>
+                </Field>
+                {slot.actionType !== "none" && (
+                  <Field label="명령어 / 페이지 / 메시지 값">
+                    <textarea rows={5} value={slot.actionValue} onChange={(event) => onSlotChange({ actionValue: event.target.value })} placeholder="예: warp spawn" />
+                  </Field>
+                )}
+                <div className="inspector-tip">액션은 내부 공통 데이터로 저장됩니다. 플러그인별 YAML 변환은 내보내기 어댑터 단계에서 연결합니다.</div>
+              </div>
+            )}
+
+            {activeTab === "advanced" && (
+              <div className="inspector-section">
+                <h3>{document.kind === "shop" ? "상점 속성" : `${document.kind} 추가 속성`}</h3>
+                {specificFields(document.kind, slot.extra, updateExtra) ?? <p className="muted-copy">이 GUI 종류에는 별도 고급 속성이 없습니다.</p>}
+              </div>
+            )}
+          </div>
+        </>
+      ) : (
+        <div className="inspector-scroll">
+          <div className="inspector-section">
+            <h3>GUI 기본 정보</h3>
+            <Field label="프로젝트 이름">
+              <input value={document.name} onChange={(event) => onDocumentChange({ name: event.target.value })} />
+            </Field>
+            <Field label="게임 내 창 제목 (한글 지원)">
+              <input value={document.title} onChange={(event) => onDocumentChange({ title: event.target.value })} />
+            </Field>
+            <Field label="GUI 기본 글꼴">
+              <select value={document.canvas.titleFontFamily} onChange={(event) => onDocumentChange({ canvas: { ...document.canvas, titleFontFamily: event.target.value as GuiFontFamily } })}>
+                {fontOptions.map((font) => <option key={font.value} value={font.value}>{font.label}</option>)}
+              </select>
+            </Field>
+            <FontLivePreview family={document.canvas.titleFontFamily} color="#404040" bold={document.canvas.titleBold} shadow={document.canvas.titleShadow} customFonts={document.customFonts} />
+            <label className="inspector-checkbox"><input type="checkbox" checked={document.canvas.titleBold} onChange={(event) => onDocumentChange({ canvas: { ...document.canvas, titleBold: event.target.checked } })} /> GUI 제목 굵게</label>
+            <label className="inspector-checkbox"><input type="checkbox" checked={document.canvas.titleShadow} onChange={(event) => onDocumentChange({ canvas: { ...document.canvas, titleShadow: event.target.checked } })} /> GUI 제목 그림자</label>
+            <div className="font-fallback-note">기본 추천은 맑은 고딕입니다. 이 설정은 GUI 제목·인벤토리 제목·슬롯 툴팁의 편집기 표시 글꼴입니다. 실제 게임에서 같은 글꼴을 쓰려면 대상 플러그인과 리소스팩에 해당 폰트 및 한글 글리프가 포함되어야 합니다.</div>
+            <Field label="인벤토리 행 수">
+              <select value={document.rows} onChange={(event) => onDocumentChange({ rows: Number(event.target.value) })}>
+                {[1, 2, 3, 4, 5, 6].map((rows) => <option key={rows} value={rows}>{rows}행 · {rows * 9}칸</option>)}
+              </select>
+            </Field>
+            <label className="inspector-checkbox player-inventory-setting">
+              <input type="checkbox" checked={document.canvas.showPlayerInventory} onChange={(event) => onPlayerInventoryToggle(event.target.checked)} />
+              플레이어 인벤토리 포함
+            </label>
+            <div className="inspector-tip">켜면 체스트 아래에 플레이어 메인 인벤토리 27칸과 핫바 9칸이 표시됩니다. 끄면 슬롯과 제목은 숨기고 하단 프레임 7px만 남깁니다.</div>
+          </div>
+          <div className="inspector-section help-section">
+            <h3>작업 안내</h3>
+            <p>왼쪽 아이템 탭에서 재료를 선택한 뒤 아이템 배치 도구로 슬롯에 놓으세요.</p>
+            <p>선택 / 이동 도구에서는 이미 배치한 슬롯을 드래그해 캔버스 좌표를 조정할 수 있습니다.</p>
+            <p>게임 인벤토리 슬롯 번호와 픽셀 X/Y 위치는 서로 독립적으로 관리됩니다.</p>
+          </div>
+        </div>
+      )}
+    </aside>
+  );
+}
+export const InspectorPanel = memo(InspectorPanelComponent);
