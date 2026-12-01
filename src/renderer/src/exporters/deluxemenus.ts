@@ -165,7 +165,10 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       for (const loreLine of slot.lore) lines.push(`      - ${quoteYaml(loreLine)}`);
     }
     if (commands.length > 0) {
-      lines.push("    click_commands:");
+      // DeluxeMenus officially exposes separate left/right click command lists.
+      lines.push("    left_click_commands:");
+      for (const command of commands) lines.push(`      - ${command}`);
+      lines.push("    right_click_commands:");
       for (const command of commands) lines.push(`      - ${command}`);
     }
     exportedItemCount += 1;
