@@ -54,6 +54,29 @@ type LoadedTextureImage = {
   height: number;
   dispose: () => void;
 };
+type MguiProjectFile = {
+  format: "MGUI_STUDIO_PROJECT";
+  version: 1;
+  savedAt: string;
+  projectName: string;
+  canvas: {
+    width: number;
+    height: number;
+    activeLayerId: number;
+    layers: LayerSnapshot[];
+    workbenchActive: boolean;
+    workbenchRegions: VanillaWorkbenchRegion[];
+    workbenchBackup: HistorySnapshot | null;
+  };
+  editor: Record<string, unknown>;
+  library: {
+    importedTextures: ImportedTexture[];
+    archiveName: string;
+    archiveKind: "JAR" | "ZIP" | null;
+    archiveSourcePath: string;
+  };
+  artwork: Record<string, unknown>;
+};
 type InventoryPreviewSlot = {
   id: string;
   x: number;
@@ -82,6 +105,7 @@ type ZipEntry = {
 };
 
 const MAX_ARCHIVE_FILE_SIZE = 512 * 1024 * 1024;
+const MAX_MGUI_PROJECT_FILE_SIZE = 256 * 1024 * 1024;
 const MAX_ARCHIVE_TEXTURES = 4000;
 const INITIAL_TEXTURE_LIST_LIMIT = 120;
 const MAX_ARCHIVE_TEXTURE_BYTES = 96 * 1024 * 1024;
@@ -627,6 +651,7 @@ function App() {
   const brushPreviewRef = useRef<HTMLDivElement>(null);
   const canvasScrollRef = useRef<HTMLDivElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
+  const projectInputRef = useRef<HTMLInputElement>(null);
   const layerCanvasesRef = useRef<Map<number, HTMLCanvasElement>>(new Map());
   const compositeFrameRef = useRef<number | null>(null);
   const compositeDirtyRectRef = useRef<Rect | null>(null);
@@ -655,6 +680,7 @@ function App() {
   const sizeRef = useRef({ width: INITIAL_WIDTH, height: INITIAL_HEIGHT });
   const activeLayerRef = useRef(1);
 
+  const [projectName, setProjectName] = useState("새 프로젝트");
   const [mode, setMode] = useState<Mode>("vanilla");
   const [selected, setSelected] = useState("인벤토리");
   const [tool, setTool] = useState<Tool>("pencil");
