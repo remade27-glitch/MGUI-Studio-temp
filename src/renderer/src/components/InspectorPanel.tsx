@@ -190,8 +190,9 @@ function specificFields(kind: GuiDocument["kind"], extra: SlotExtra, onChange: (
   switch (kind) {
     case "shop":
       return <>
-        <ExtraField label="판매 가격" type="number" value={extra.price} onChange={(value) => set("price", value)} />
+        <ExtraField label="구매 가격" type="number" value={extra.price} onChange={(value) => set("price", value)} />
         <ExtraField label="통화 종류" value={extra.currency} onChange={(value) => set("currency", value)} />
+        <div className="inspector-tip">슬롯의 클릭 액션을 '구매'로 설정하면 Vault 경제를 사용해 잔액을 확인하고 돈을 차감한 뒤 해당 Material을 지급합니다. 자동 구매는 통화 'money' 또는 'vault'와 기본 Minecraft 아이템만 지원합니다.</div>
       </>;
     case "crafting":
       return <>
