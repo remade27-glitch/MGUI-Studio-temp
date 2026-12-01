@@ -68,6 +68,11 @@ export interface GuiSlot {
   amount: number;
   displayName: string;
   lore: string[];
+  /** Independent DeluxeMenus-compatible click actions. Legacy actionType remains for older projects. */
+  leftClickActionType?: ActionType;
+  leftClickActionValue?: string;
+  rightClickActionType?: ActionType;
+  rightClickActionValue?: string;
   actionType: ActionType;
   actionValue: string;
   extra: SlotExtra;
@@ -181,6 +186,11 @@ export interface GuiButtonObject extends GuiDesignObjectBase {
   shadow: boolean;
   align: "left" | "center" | "right";
   verticalAlign: GuiVerticalAlign;
+  /** Independent click actions; legacy actionType remains for older projects. */
+  leftClickActionType?: ActionType;
+  leftClickActionValue?: string;
+  rightClickActionType?: ActionType;
+  rightClickActionValue?: string;
   actionType: ActionType;
   actionValue: string;
   slotIndices: number[];
