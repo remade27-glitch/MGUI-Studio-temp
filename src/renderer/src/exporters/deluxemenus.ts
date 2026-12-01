@@ -88,41 +88,114 @@ function getActionForSide(
   return { type: "none", value: "", legacy: false };
 }
 
-function getSlotClickCommands(
+type ClickSide = "left" | "right" | "shiftLeft" | "shiftRight" | "middle";
+interface SlotClickExport {
+  commands: string[];
+  requirementLines: string[];
+}
+
+function emptyClickExport(): SlotClickExport {
+  return { commands: [], requirementLines: [] };
+}
+
+function purchaseClickExport(
+  slot: GuiSlot,
+  side: ClickSide,
+  warnings: string[],
+  isShop: boolean
+): SlotClickExport {
+  const sideLabel = ({ left: "좌클릭", right: "우클릭", shiftLeft: "쉬프트+좌클릭", shiftRight: "쉬프트+우클릭", middle: "중간 클릭" } as const)[side];
+  if (!isShop) {
+    warnings.push(`슬롯 ${slot.slotIndex} ${sideLabel}: 구매 액션은 상점 GUI에서만 자동 변환됩니다.`);
+    return emptyClickExport();
+  }
+  if (side !== "left" && side !== "right") {
+    warnings.push(`슬롯 ${slot.slotIndex} ${sideLabel}: DeluxeMenus의 구매 조건 자동 생성은 일반 좌·우클릭만 지원합니다.`);
+    return emptyClickExport();
+  }
+
+  const price = Number(slot.extra?.price);
+  if (!Number.isFinite(price) || price <= 0) {
+    warnings.push(`슬롯 ${slot.slotIndex}: 구매 가격은 0보다 큰 숫자여야 합니다.`);
+    return emptyClickExport();
+  }
+  const currency = typeof slot.extra?.currency === "string" ? slot.extra.currency.trim().toLowerCase() : "money";
+  if (currency !== "money" && currency !== "vault") {
+    warnings.push(`슬롯 ${slot.slotIndex}: 통화 '${slot.extra?.currency ?? ""}'는 자동 구매에 지원되지 않습니다. Vault money로 설정하거나 직접 명령어 액션을 사용하세요.`);
+    return emptyClickExport();
+  }
+
+  const material = materialForDeluxeMenus(slot.material);
+  if (material.customNamespace || !material.value || !/^[A-Z0-9_]+$/.test(material.value)) {
+    warnings.push(`슬롯 ${slot.slotIndex}: 사용자 아이템 또는 잘못된 Material은 기본 구매 명령어로 지급할 수 없어 구매 액션을 내보내지 않았습니다.`);
+    return emptyClickExport();
+  }
+
+  const normalizedPrice = Number(price.toFixed(2));
+  const amount = Math.max(1, Math.min(64, Math.round(Number(slot.amount) || 1)));
+  if (slot.displayName.trim() || slot.lore.length > 0 || (slot.enchantments?.length ?? 0) > 0) {
+    warnings.push(`슬롯 ${slot.slotIndex}: 자동 구매는 Material과 수량만 지급합니다. 설정한 표시 이름·Lore·인챈트까지 지급하려면 별도 아이템 플러그인 명령어가 필요합니다.`);
+  }
+
+  const requirementKey = `mgui_shop_balance_${slot.slotIndex}`;
+  const requirementLines = [
+    `    ${side}_click_requirement:`,
+    "      requirements:",
+    `        ${requirementKey}:`,
+    '          type: "has money"',
+    `          amount: ${normalizedPrice}`,
+    "      deny_commands:",
+    `        - ${quoteYaml("[message] &c돈이 부족합니다.")}`
+  ];
+  const commands = [
+    quoteYaml(`[takemoney] ${normalizedPrice}`),
+    quoteYaml(`[console] minecraft:give %player_name% ${material.value} ${amount}`),
+    quoteYaml("[message] &a구매 완료!")
+  ];
+  return { commands, requirementLines };
+}
+
+function getSlotClickExport(
   slot: GuiSlot,
   buttonLinks: GuiButtonObject[],
-  side: "left" | "right" | "shiftLeft" | "shiftRight" | "middle",
-  warnings: string[]
-): string[] {
+  side: ClickSide,
+  warnings: string[],
+  isShop: boolean
+): SlotClickExport {
   const slotAction = getActionForSide(slot, side);
   if (slotAction.type !== "none") {
     if (slotAction.legacy) warnings.push(`슬롯 ${slot.slotIndex}: 기존 단일 액션을 좌클릭 액션으로 유지했습니다. 우클릭은 비워 두었습니다.`);
     if (buttonLinks.some((button) => getActionForSide(button, side).type !== "none")) {
       warnings.push(`슬롯 ${slot.slotIndex}: 아이템 슬롯 액션과 버튼 액션이 함께 설정되어 있어 아이템 슬롯 액션을 우선했습니다.`);
     }
+    if (slotAction.type === "buy") return purchaseClickExport(slot, side, warnings, isShop);
     const mapped = commandLines(slotAction.type, slotAction.value);
-    if (mapped.reason) warnings.push(`슬롯 ${slot.slotIndex} ${({ left: "좌클릭", right: "우클릭", shiftLeft: "쉬프트+좌클릭", shiftRight: "쉬프트+우클릭", middle: "중간 클릭" }[side])}: ${mapped.reason}`);
-    return mapped.commands;
+    if (mapped.reason) warnings.push(`슬롯 ${slot.slotIndex} ${({ left: "좌클릭", right: "우클릭", shiftLeft: "쉬프트+좌클릭", shiftRight: "쉬프트+우클릭", middle: "중간 클릭" } as const)[side]}: ${mapped.reason}`);
+    return { commands: mapped.commands, requirementLines: [] };
   }
 
   const activeButtons = buttonLinks
     .map((button) => ({ button, action: getActionForSide(button, side) }))
     .filter((entry) => entry.action.type !== "none");
   if (activeButtons.length > 1) {
-    warnings.push(`슬롯 ${slot.slotIndex}: 여러 버튼이 같은 ${({ left: "좌클릭", right: "우클릭", shiftLeft: "쉬프트+좌클릭", shiftRight: "쉬프트+우클릭", middle: "중간 클릭" }[side])} 슬롯에 연결되어 버튼 액션을 내보내지 않았습니다.`);
-    return [];
+    warnings.push(`슬롯 ${slot.slotIndex}: 여러 버튼이 같은 ${({ left: "좌클릭", right: "우클릭", shiftLeft: "쉬프트+좌클릭", shiftRight: "쉬프트+우클릭", middle: "중간 클릭" } as const)[side]} 슬롯에 연결되어 버튼 액션을 내보내지 않았습니다.`);
+    return emptyClickExport();
   }
   if (activeButtons.length === 1) {
     const { button, action } = activeButtons[0];
     if (action.legacy) warnings.push(`버튼 '${button.name}': 기존 단일 액션을 좌클릭으로 유지했습니다. 다른 클릭 종류는 비워 두었습니다.`);
+    if (action.type === "buy") {
+      warnings.push(`버튼 '${button.name}': 구매 액션은 가격과 지급 아이템이 설정된 상점 아이템 슬롯에 직접 지정해야 합니다.`);
+      return emptyClickExport();
+    }
     const mapped = commandLines(action.type, action.value);
     if (button.visualState === "disabled") {
       warnings.push(`버튼 '${button.name}': 비활성 표시는 편집기 미리보기 전용이며 DeluxeMenus의 클릭 차단 설정으로 변환되지 않습니다.`);
     }
     if (mapped.reason) warnings.push(`버튼 '${button.name}' · 슬롯 ${slot.slotIndex}: ${mapped.reason}`);
-    return mapped.commands;
+    return { commands: mapped.commands, requirementLines: [] };
   }
-  return [];
+  return emptyClickExport();
 }
 
 export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenCommand: string): DeluxeMenusExportResult {
@@ -178,11 +251,16 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     }
 
     const linkedButtons = buttonLinks.get(slot.slotIndex) ?? [];
-    const leftCommands = getSlotClickCommands(slot, linkedButtons, "left", warnings);
-    const rightCommands = getSlotClickCommands(slot, linkedButtons, "right", warnings);
-    const shiftLeftCommands = getSlotClickCommands(slot, linkedButtons, "shiftLeft", warnings);
-    const shiftRightCommands = getSlotClickCommands(slot, linkedButtons, "shiftRight", warnings);
-    const middleCommands = getSlotClickCommands(slot, linkedButtons, "middle", warnings);
+    const leftClick = getSlotClickExport(slot, linkedButtons, "left", warnings, document.kind === "shop");
+    const rightClick = getSlotClickExport(slot, linkedButtons, "right", warnings, document.kind === "shop");
+    const shiftLeftClick = getSlotClickExport(slot, linkedButtons, "shiftLeft", warnings, document.kind === "shop");
+    const shiftRightClick = getSlotClickExport(slot, linkedButtons, "shiftRight", warnings, document.kind === "shop");
+    const middleClick = getSlotClickExport(slot, linkedButtons, "middle", warnings, document.kind === "shop");
+    const leftCommands = leftClick.commands;
+    const rightCommands = rightClick.commands;
+    const shiftLeftCommands = shiftLeftClick.commands;
+    const shiftRightCommands = shiftRightClick.commands;
+    const middleCommands = middleClick.commands;
     const linkedButton = linkedButtons.length === 1 ? linkedButtons[0] : null;
     const displayName = slot.displayName.trim() || (linkedButton?.actionType !== "none" ? linkedButton?.label : "") || "";
 
@@ -206,6 +284,8 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       lines.push("    item_flags:");
       for (const flag of itemFlags) lines.push(`      - ${flag}`);
     }
+    lines.push(...leftClick.requirementLines);
+    lines.push(...rightClick.requirementLines);
     if (leftCommands.length > 0) {
       lines.push("    left_click_commands:");
       for (const command of leftCommands) lines.push(`      - ${command}`);
