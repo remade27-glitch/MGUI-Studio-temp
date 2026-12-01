@@ -69,14 +69,16 @@ function materialForDeluxeMenus(material: string): { value: string; customNamesp
 
 function getActionForSide(
   target: GuiSlot | GuiButtonObject,
-  side: "left" | "right" | "shiftLeft" | "shiftRight"
+  side: "left" | "right" | "shiftLeft" | "shiftRight" | "middle"
 ): { type: ActionType; value: string; legacy: boolean } {
   const explicitType = side === "left" ? target.leftClickActionType
     : side === "right" ? target.rightClickActionType
-    : side === "shiftLeft" ? target.shiftLeftClickActionType : target.shiftRightClickActionType;
+    : side === "shiftLeft" ? target.shiftLeftClickActionType
+    : side === "shiftRight" ? target.shiftRightClickActionType : target.middleClickActionType;
   const explicitValue = side === "left" ? target.leftClickActionValue
     : side === "right" ? target.rightClickActionValue
-    : side === "shiftLeft" ? target.shiftLeftClickActionValue : target.shiftRightClickActionValue;
+    : side === "shiftLeft" ? target.shiftLeftClickActionValue
+    : side === "shiftRight" ? target.shiftRightClickActionValue : target.middleClickActionValue;
   if (explicitType !== undefined) return { type: explicitType, value: explicitValue ?? "", legacy: false };
   // Older schema-v4 projects stored a single action. Preserve it as left-click
   // only so the exporter never silently duplicates it onto right-click.
@@ -89,7 +91,7 @@ function getActionForSide(
 function getSlotClickCommands(
   slot: GuiSlot,
   buttonLinks: GuiButtonObject[],
-  side: "left" | "right" | "shiftLeft" | "shiftRight",
+  side: "left" | "right" | "shiftLeft" | "shiftRight" | "middle",
   warnings: string[]
 ): string[] {
   const slotAction = getActionForSide(slot, side);
@@ -99,7 +101,7 @@ function getSlotClickCommands(
       warnings.push(`슬롯 ${slot.slotIndex}: 아이템 슬롯 액션과 버튼 액션이 함께 설정되어 있어 아이템 슬롯 액션을 우선했습니다.`);
     }
     const mapped = commandLines(slotAction.type, slotAction.value);
-    if (mapped.reason) warnings.push(`슬롯 ${slot.slotIndex} ${({ left: "좌클릭", right: "우클릭", shiftLeft: "쉬프트+좌클릭", shiftRight: "쉬프트+우클릭" }[side])}: ${mapped.reason}`);
+    if (mapped.reason) warnings.push(`슬롯 ${slot.slotIndex} ${({ left: "좌클릭", right: "우클릭", shiftLeft: "쉬프트+좌클릭", shiftRight: "쉬프트+우클릭", middle: "중간 클릭" }[side])}: ${mapped.reason}`);
     return mapped.commands;
   }
 
@@ -107,7 +109,7 @@ function getSlotClickCommands(
     .map((button) => ({ button, action: getActionForSide(button, side) }))
     .filter((entry) => entry.action.type !== "none");
   if (activeButtons.length > 1) {
-    warnings.push(`슬롯 ${slot.slotIndex}: 여러 버튼이 같은 ${({ left: "좌클릭", right: "우클릭", shiftLeft: "쉬프트+좌클릭", shiftRight: "쉬프트+우클릭" }[side])} 슬롯에 연결되어 버튼 액션을 내보내지 않았습니다.`);
+    warnings.push(`슬롯 ${slot.slotIndex}: 여러 버튼이 같은 ${({ left: "좌클릭", right: "우클릭", shiftLeft: "쉬프트+좌클릭", shiftRight: "쉬프트+우클릭", middle: "중간 클릭" }[side])} 슬롯에 연결되어 버튼 액션을 내보내지 않았습니다.`);
     return [];
   }
   if (activeButtons.length === 1) {
@@ -180,6 +182,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     const rightCommands = getSlotClickCommands(slot, linkedButtons, "right", warnings);
     const shiftLeftCommands = getSlotClickCommands(slot, linkedButtons, "shiftLeft", warnings);
     const shiftRightCommands = getSlotClickCommands(slot, linkedButtons, "shiftRight", warnings);
+    const middleCommands = getSlotClickCommands(slot, linkedButtons, "middle", warnings);
     const linkedButton = linkedButtons.length === 1 ? linkedButtons[0] : null;
     const displayName = slot.displayName.trim() || (linkedButton?.actionType !== "none" ? linkedButton?.label : "") || "";
 
@@ -207,6 +210,10 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     if (shiftRightCommands.length > 0) {
       lines.push("    shift_right_click_commands:");
       for (const command of shiftRightCommands) lines.push(`      - ${command}`);
+    }
+    if (middleCommands.length > 0) {
+      lines.push("    middle_click_commands:");
+      for (const command of middleCommands) lines.push(`      - ${command}`);
     }
     exportedItemCount += 1;
   }
