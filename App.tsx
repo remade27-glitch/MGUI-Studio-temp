@@ -652,6 +652,7 @@ function App() {
   const canvasScrollRef = useRef<HTMLDivElement>(null);
   const importInputRef = useRef<HTMLInputElement>(null);
   const projectInputRef = useRef<HTMLInputElement>(null);
+  const saveProjectActionRef = useRef<() => void>(() => undefined);
   const layerCanvasesRef = useRef<Map<number, HTMLCanvasElement>>(new Map());
   const compositeFrameRef = useRef<number | null>(null);
   const compositeDirtyRectRef = useRef<Rect | null>(null);
@@ -2708,6 +2709,8 @@ function App() {
       if (target instanceof HTMLElement && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))) return;
       const commandPressed = event.ctrlKey || event.metaKey;
       if (commandPressed && !event.altKey) {
+        if (event.code === "KeyS" && !event.shiftKey) { event.preventDefault(); saveProjectActionRef.current(); return; }
+        if (event.code === "KeyO" && !event.shiftKey) { event.preventDefault(); projectInputRef.current?.click(); return; }
         if ((event.code === "Digit0" || event.code === "Numpad0") && !event.shiftKey) { event.preventDefault(); fitCanvasToView(); return; }
         if ((event.code === "Digit1" || event.code === "Numpad1") && !event.shiftKey) { event.preventDefault(); setCanvasToActualSize(); return; }
         if (event.code === "KeyA" && !event.shiftKey) { event.preventDefault(); selectAllCanvas(); return; }
@@ -3280,8 +3283,9 @@ function App() {
       artwork[key] === undefined ? fallback : artwork[key] as T;
     const validZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number(getEditor("zoom", 300)) || 300));
     const validMode: Mode = getEditor("mode", "vanilla") === "custom" ? "custom" : "vanilla";
-    const validTool: Tool = ["select", "move", "pencil", "eraser", "fill", "eyedropper", "line", "rectangle", "ellipse"].includes(String(getEditor("tool", "pencil")))
-      ? getEditor("tool", "pencil")
+    const savedTool = getEditor<string>("tool", "pencil");
+    const validTool: Tool = ["select", "move", "pencil", "eraser", "fill", "eyedropper", "line", "rectangle", "ellipse"].includes(savedTool)
+      ? savedTool as Tool
       : "pencil";
     const validPalette = getEditor<unknown>("paletteColors", DEFAULT_PALETTE);
     const palette = Array.isArray(validPalette)
@@ -3351,16 +3355,16 @@ function App() {
     setFillTolerance(Math.max(0, Math.min(255, Number(getEditor("fillTolerance", 0)) || 0)));
     setPixelPerfectEnabled(getEditor("pixelPerfectEnabled", false) === true);
     setPaletteColors(palette.length > 0 ? palette : DEFAULT_PALETTE);
-    setSelectedPaletteColor(getEditor("selectedPaletteColor", null));
+    setSelectedPaletteColor(getEditor<string | null>("selectedPaletteColor", null));
     setReplaceSourceColor(getEditor("replaceSourceColor", "#FFFFFF"));
     setReplaceTolerance(Math.max(0, Math.min(255, Number(getEditor("replaceTolerance", 0)) || 0)));
     setSelectionMoveStep(getEditor("selectionMoveStep", 1) === 10 ? 10 : 1);
     setTextureCategoryFilter(getEditor("textureCategoryFilter", "전체"));
     setTextureSearch(getEditor("textureSearch", ""));
     setTextureListLimit(Math.max(INITIAL_TEXTURE_LIST_LIMIT, Number(getEditor("textureListLimit", INITIAL_TEXTURE_LIST_LIMIT)) || INITIAL_TEXTURE_LIST_LIMIT));
-    setSelectedTexturePath(getEditor("selectedTexturePath", null));
-    setSelectedHudTexturePath(getEditor("selectedHudTexturePath", null));
-    setSelectedWorkbenchTexturePath(getEditor("selectedWorkbenchTexturePath", null));
+    setSelectedTexturePath(getEditor<string | null>("selectedTexturePath", null));
+    setSelectedHudTexturePath(getEditor<string | null>("selectedHudTexturePath", null));
+    setSelectedWorkbenchTexturePath(getEditor<string | null>("selectedWorkbenchTexturePath", null));
     const savedFurnaceType = getEditor<string>("selectedFurnaceType", "furnace");
     setSelectedFurnaceType(savedFurnaceType === "blast_furnace" || savedFurnaceType === "smoker" ? savedFurnaceType : "furnace");
     setSelectedChestSize(getEditor("selectedChestSize", "single") === "double" ? "double" : "single");
@@ -3381,42 +3385,42 @@ function App() {
     setImportedArchiveKind(library.archiveKind === "JAR" || library.archiveKind === "ZIP" ? library.archiveKind : null);
     setImportedArchiveSourcePath(typeof library.archiveSourcePath === "string" ? library.archiveSourcePath : "");
 
-    setInventorySlotArtwork(getArtwork("inventorySlotArtwork", {}));
-    setInventoryBackgroundArtwork(getArtwork("inventoryBackgroundArtwork", null));
-    setChestBackgroundArtwork(getArtwork("chestBackgroundArtwork", {}));
-    setCraftingBackgroundArtwork(getArtwork("craftingBackgroundArtwork", null));
-    setCraftingPreviewBackgroundDataUrl(getArtwork("craftingPreviewBackgroundDataUrl", null));
-    setCrafterBackgroundArtwork(getArtwork("crafterBackgroundArtwork", null));
-    setCrafterPreviewBackgroundDataUrl(getArtwork("crafterPreviewBackgroundDataUrl", null));
-    setBookBackgroundArtwork(getArtwork("bookBackgroundArtwork", null));
-    setBookPreviewBackgroundDataUrl(getArtwork("bookPreviewBackgroundDataUrl", null));
-    setFurnaceBackgroundArtwork(getArtwork("furnaceBackgroundArtwork", {}));
-    setFurnacePreviewBackgroundDataUrl(getArtwork("furnacePreviewBackgroundDataUrl", null));
-    setAnvilBackgroundArtwork(getArtwork("anvilBackgroundArtwork", null));
-    setAnvilPreviewBackgroundDataUrl(getArtwork("anvilPreviewBackgroundDataUrl", null));
-    setSmithingBackgroundArtwork(getArtwork("smithingBackgroundArtwork", null));
-    setSmithingPreviewBackgroundDataUrl(getArtwork("smithingPreviewBackgroundDataUrl", null));
-    setBrewingBackgroundArtwork(getArtwork("brewingBackgroundArtwork", null));
-    setBrewingPreviewBackgroundDataUrl(getArtwork("brewingPreviewBackgroundDataUrl", null));
-    setHopperBackgroundArtwork(getArtwork("hopperBackgroundArtwork", null));
-    setHopperPreviewBackgroundDataUrl(getArtwork("hopperPreviewBackgroundDataUrl", null));
-    setEnchantingBackgroundArtwork(getArtwork("enchantingBackgroundArtwork", null));
-    setEnchantingPreviewBackgroundDataUrl(getArtwork("enchantingPreviewBackgroundDataUrl", null));
-    setLoomBackgroundArtwork(getArtwork("loomBackgroundArtwork", null));
-    setLoomPreviewBackgroundDataUrl(getArtwork("loomPreviewBackgroundDataUrl", null));
-    setCartographyBackgroundArtwork(getArtwork("cartographyBackgroundArtwork", null));
-    setCartographyPreviewBackgroundDataUrl(getArtwork("cartographyPreviewBackgroundDataUrl", null));
-    setGrindstoneBackgroundArtwork(getArtwork("grindstoneBackgroundArtwork", null));
-    setGrindstonePreviewBackgroundDataUrl(getArtwork("grindstonePreviewBackgroundDataUrl", null));
-    setStonecutterBackgroundArtwork(getArtwork("stonecutterBackgroundArtwork", null));
-    setStonecutterPreviewBackgroundDataUrl(getArtwork("stonecutterPreviewBackgroundDataUrl", null));
-    setBeaconBackgroundArtwork(getArtwork("beaconBackgroundArtwork", null));
-    setBeaconPreviewBackgroundDataUrl(getArtwork("beaconPreviewBackgroundDataUrl", null));
-    setVillagerBackgroundArtwork(getArtwork("villagerBackgroundArtwork", null));
-    setVillagerPreviewBackgroundDataUrl(getArtwork("villagerPreviewBackgroundDataUrl", null));
-    setHorseBackgroundArtwork(getArtwork("horseBackgroundArtwork", null));
-    setHorsePreviewBackgroundDataUrl(getArtwork("horsePreviewBackgroundDataUrl", null));
-    setChestPreviewBackgroundDataUrl(getArtwork("chestPreviewBackgroundDataUrl", null));
+    setInventorySlotArtwork(getArtwork<Record<string, string>>("inventorySlotArtwork", {}));
+    setInventoryBackgroundArtwork(getArtwork<string | null>("inventoryBackgroundArtwork", null));
+    setChestBackgroundArtwork(getArtwork<Record<string, string>>("chestBackgroundArtwork", {}));
+    setCraftingBackgroundArtwork(getArtwork<string | null>("craftingBackgroundArtwork", null));
+    setCraftingPreviewBackgroundDataUrl(getArtwork<string | null>("craftingPreviewBackgroundDataUrl", null));
+    setCrafterBackgroundArtwork(getArtwork<string | null>("crafterBackgroundArtwork", null));
+    setCrafterPreviewBackgroundDataUrl(getArtwork<string | null>("crafterPreviewBackgroundDataUrl", null));
+    setBookBackgroundArtwork(getArtwork<string | null>("bookBackgroundArtwork", null));
+    setBookPreviewBackgroundDataUrl(getArtwork<string | null>("bookPreviewBackgroundDataUrl", null));
+    setFurnaceBackgroundArtwork(getArtwork<Record<string, string>>("furnaceBackgroundArtwork", {}));
+    setFurnacePreviewBackgroundDataUrl(getArtwork<string | null>("furnacePreviewBackgroundDataUrl", null));
+    setAnvilBackgroundArtwork(getArtwork<string | null>("anvilBackgroundArtwork", null));
+    setAnvilPreviewBackgroundDataUrl(getArtwork<string | null>("anvilPreviewBackgroundDataUrl", null));
+    setSmithingBackgroundArtwork(getArtwork<string | null>("smithingBackgroundArtwork", null));
+    setSmithingPreviewBackgroundDataUrl(getArtwork<string | null>("smithingPreviewBackgroundDataUrl", null));
+    setBrewingBackgroundArtwork(getArtwork<string | null>("brewingBackgroundArtwork", null));
+    setBrewingPreviewBackgroundDataUrl(getArtwork<string | null>("brewingPreviewBackgroundDataUrl", null));
+    setHopperBackgroundArtwork(getArtwork<string | null>("hopperBackgroundArtwork", null));
+    setHopperPreviewBackgroundDataUrl(getArtwork<string | null>("hopperPreviewBackgroundDataUrl", null));
+    setEnchantingBackgroundArtwork(getArtwork<string | null>("enchantingBackgroundArtwork", null));
+    setEnchantingPreviewBackgroundDataUrl(getArtwork<string | null>("enchantingPreviewBackgroundDataUrl", null));
+    setLoomBackgroundArtwork(getArtwork<string | null>("loomBackgroundArtwork", null));
+    setLoomPreviewBackgroundDataUrl(getArtwork<string | null>("loomPreviewBackgroundDataUrl", null));
+    setCartographyBackgroundArtwork(getArtwork<string | null>("cartographyBackgroundArtwork", null));
+    setCartographyPreviewBackgroundDataUrl(getArtwork<string | null>("cartographyPreviewBackgroundDataUrl", null));
+    setGrindstoneBackgroundArtwork(getArtwork<string | null>("grindstoneBackgroundArtwork", null));
+    setGrindstonePreviewBackgroundDataUrl(getArtwork<string | null>("grindstonePreviewBackgroundDataUrl", null));
+    setStonecutterBackgroundArtwork(getArtwork<string | null>("stonecutterBackgroundArtwork", null));
+    setStonecutterPreviewBackgroundDataUrl(getArtwork<string | null>("stonecutterPreviewBackgroundDataUrl", null));
+    setBeaconBackgroundArtwork(getArtwork<string | null>("beaconBackgroundArtwork", null));
+    setBeaconPreviewBackgroundDataUrl(getArtwork<string | null>("beaconPreviewBackgroundDataUrl", null));
+    setVillagerBackgroundArtwork(getArtwork<string | null>("villagerBackgroundArtwork", null));
+    setVillagerPreviewBackgroundDataUrl(getArtwork<string | null>("villagerPreviewBackgroundDataUrl", null));
+    setHorseBackgroundArtwork(getArtwork<string | null>("horseBackgroundArtwork", null));
+    setHorsePreviewBackgroundDataUrl(getArtwork<string | null>("horsePreviewBackgroundDataUrl", null));
+    setChestPreviewBackgroundDataUrl(getArtwork<string | null>("chestPreviewBackgroundDataUrl", null));
 
     setLayers(layersRef.current);
     setCanvasWidth(width);
@@ -6013,6 +6017,8 @@ function App() {
   const gridBackgroundSize = shouldDrawPixelGrid
     ? `${gridStep}px ${gridStep}px, ${gridStep}px ${gridStep}px, 32px 32px`
     : "32px 32px";
+
+  saveProjectActionRef.current = saveMguiProject;
 
   return (
     <main className="studio">
