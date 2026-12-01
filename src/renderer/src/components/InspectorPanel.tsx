@@ -1,5 +1,5 @@
 import { memo, useRef, useState, type ReactNode } from "react";
-import { getCustomFontFamilyName, getGuiFontOptions, type ActionType, type GuiCustomFont, type GuiDocument, type GuiDesignObject, type GuiSlot, type GuiTextElement, type SlotExtra, type GuiFontFamily, type GuiVerticalAlign } from "../types/gui";
+import { GUI_ITEM_FLAGS, getCustomFontFamilyName, getGuiFontOptions, type ActionType, type GuiCustomFont, type GuiDocument, type GuiDesignObject, type GuiItemFlag, type GuiSlot, type GuiTextElement, type SlotExtra, type GuiFontFamily, type GuiVerticalAlign } from "../types/gui";
 
 interface InspectorPanelProps {
   document: GuiDocument;
@@ -524,6 +524,36 @@ function InspectorPanelComponent({
                   <Field label="설명 Lore (한 줄에 하나씩)">
                     <textarea rows={5} value={slot.lore.join("\n")} onChange={(event) => onSlotChange({ lore: event.target.value.split("\n") })} placeholder="&7아이템 설명을 입력하세요." />
                   </Field>
+                  <div className="inspector-item-flags">
+                    <h4>아이템 툴팁 정보 숨기기</h4>
+                    {GUI_ITEM_FLAGS.map((flag: GuiItemFlag) => {
+                      const selected = (slot.itemFlags ?? []).includes(flag);
+                      return (
+                        <label key={flag} className="inspector-checkbox">
+                          <input
+                            type="checkbox"
+                            checked={selected}
+                            onChange={(event) => {
+                              const current = slot.itemFlags ?? [];
+                              const next = event.target.checked
+                                ? [...current, flag]
+                                : current.filter((entry) => entry !== flag);
+                              onSlotChange({ itemFlags: [...new Set(next)] });
+                            }}
+                          />
+                          {{
+                            HIDE_ATTRIBUTES: "공격력·방어력 등 속성 정보",
+                            HIDE_ENCHANTS: "마법 부여 목록",
+                            HIDE_UNBREAKABLE: "파괴 불가 정보",
+                            HIDE_DESTROYS: "파괴 가능한 블록 정보",
+                            HIDE_PLACED_ON: "설치 가능한 블록 정보",
+                            HIDE_POTION_EFFECTS: "물약 효과 정보"
+                          }[flag]}
+                        </label>
+                      );
+                    })}
+                    <div className="inspector-tip">선택한 정보만 게임 내 아이템 툴팁에서 숨깁니다. 직접 작성한 Lore 문구는 숨겨지지 않습니다.</div>
+                  </div>
                 </div>
               </>
             )}
