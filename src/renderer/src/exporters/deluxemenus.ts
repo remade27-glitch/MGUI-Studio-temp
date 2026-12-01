@@ -195,6 +195,11 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       lines.push("    lore:");
       for (const loreLine of slot.lore) lines.push(`      - ${quoteYaml(loreLine)}`);
     }
+    const itemFlags = [...new Set(slot.itemFlags ?? [])];
+    if (itemFlags.length > 0) {
+      lines.push("    item_flags:");
+      for (const flag of itemFlags) lines.push(`      - ${flag}`);
+    }
     if (leftCommands.length > 0) {
       lines.push("    left_click_commands:");
       for (const command of leftCommands) lines.push(`      - ${command}`);
