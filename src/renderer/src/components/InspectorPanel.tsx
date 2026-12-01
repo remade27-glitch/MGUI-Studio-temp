@@ -147,6 +147,44 @@ function ClickActionFields({
   );
 }
 
+function ItemTextStyleEditor({ displayName, lore, onChange }: { displayName: string; lore: string[]; onChange: (patch: { displayName?: string; lore?: string[] }) => void }) {
+  const [target, setTarget] = useState<"name" | "lore">("name");
+  const [color, setColor] = useState("#55ffff");
+  const applyCode = (code: string) => {
+    const prefix = code;
+    if (target === "name") {
+      if (!displayName.trim()) return;
+      onChange({ displayName: prefix + displayName });
+      return;
+    }
+    onChange({ lore: lore.map((line) => line.trim() ? prefix + line : line) });
+  };
+  const applyColor = () => applyCode(`&#${color.replace("#", "").toUpperCase()}`);
+  return (
+    <div className="item-text-style-editor">
+      <h4>이름 · Lore 색상 및 서식</h4>
+      <Field label="적용 대상">
+        <select value={target} onChange={(event) => setTarget(event.target.value as "name" | "lore")}>
+          <option value="name">표시 이름</option>
+          <option value="lore">모든 Lore 줄</option>
+        </select>
+      </Field>
+      <div className="item-text-color-row">
+        <label><span>HEX 색상</span><input type="color" value={color} onChange={(event) => setColor(event.target.value)} /></label>
+        <button type="button" onClick={applyColor}>색상 적용</button>
+      </div>
+      <div className="item-text-format-row">
+        <button type="button" onClick={() => applyCode("&l")}><strong>B</strong> 굵게</button>
+        <button type="button" onClick={() => applyCode("&o")}><em>I</em> 기울임</button>
+        <button type="button" onClick={() => applyCode("&n")}><u>U</u> 밑줄</button>
+        <button type="button" onClick={() => applyCode("&m")}><s>S</s> 취소선</button>
+        <button type="button" onClick={() => applyCode("&r")}>초기화</button>
+      </div>
+      <div className="inspector-tip">선택한 대상의 앞에 색상·서식 코드를 적용합니다. HEX 색상은 Minecraft 1.16+ 및 이를 지원하는 DeluxeMenus 환경에서 사용하세요.</div>
+    </div>
+  );
+}
+
 function specificFields(kind: GuiDocument["kind"], extra: SlotExtra, onChange: (patch: SlotExtra) => void) {
   const set = (key: string, value: string | number) => onChange({ ...extra, [key]: value });
   switch (kind) {
@@ -524,6 +562,7 @@ function InspectorPanelComponent({
                   <Field label="설명 Lore (한 줄에 하나씩)">
                     <textarea rows={5} value={slot.lore.join("\n")} onChange={(event) => onSlotChange({ lore: event.target.value.split("\n") })} placeholder="&7아이템 설명을 입력하세요." />
                   </Field>
+                  <ItemTextStyleEditor displayName={slot.displayName} lore={slot.lore} onChange={onSlotChange} />
                   <div className="inspector-item-flags">
                     <h4>아이템 툴팁 정보 숨기기</h4>
                     {GUI_ITEM_FLAGS.map((flag: GuiItemFlag) => {
