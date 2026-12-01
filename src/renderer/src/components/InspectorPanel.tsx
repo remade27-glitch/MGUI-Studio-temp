@@ -85,13 +85,21 @@ function ClickActionFields({
   leftValue,
   rightType,
   rightValue,
+  shiftLeftType,
+  shiftLeftValue,
+  shiftRightType,
+  shiftRightValue,
   onChange
 }: {
   leftType: ActionType;
   leftValue: string;
   rightType: ActionType;
   rightValue: string;
-  onChange: (side: "left" | "right", patch: { type: ActionType; value: string }) => void;
+  shiftLeftType: ActionType;
+  shiftLeftValue: string;
+  shiftRightType: ActionType;
+  shiftRightValue: string;
+  onChange: (side: "left" | "right" | "shiftLeft" | "shiftRight", patch: { type: ActionType; value: string }) => void;
 }) {
   const actionOptions: Array<{ value: ActionType; label: string }> = [
     { value: "none", label: "동작 없음" },
@@ -108,9 +116,9 @@ function ClickActionFields({
     { value: "claim_reward", label: "보상 수령" },
     { value: "upgrade", label: "강화" }
   ];
-  const sideEditor = (side: "left" | "right", type: ActionType, value: string) => (
+  const sideEditor = (side: "left" | "right" | "shiftLeft" | "shiftRight", type: ActionType, value: string) => (
     <div className="click-action-side">
-      <h4>{side === "left" ? "좌클릭 동작" : "우클릭 동작"}</h4>
+      <h4>{{ left: "좌클릭 동작", right: "우클릭 동작", shiftLeft: "쉬프트 + 좌클릭 동작", shiftRight: "쉬프트 + 우클릭 동작" }[side]}</h4>
       <Field label="동작 종류">
         <select value={type} onChange={(event) => onChange(side, { type: event.target.value as ActionType, value })}>
           {actionOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -127,7 +135,9 @@ function ClickActionFields({
     <div className="click-actions-editor">
       {sideEditor("left", leftType, leftValue)}
       {sideEditor("right", rightType, rightValue)}
-      <div className="inspector-tip">좌클릭과 우클릭은 독립적으로 저장됩니다. 동작 없음으로 설정한 클릭에는 DeluxeMenus 명령어가 생성되지 않습니다.</div>
+      {sideEditor("shiftLeft", shiftLeftType, shiftLeftValue)}
+      {sideEditor("shiftRight", shiftRightType, shiftRightValue)}
+      <div className="inspector-tip">일반 클릭과 쉬프트 클릭은 각각 독립적으로 저장됩니다. 동작 없음으로 설정한 입력에는 명령어가 생성되지 않습니다.</div>
     </div>
   );
 }
@@ -350,9 +360,17 @@ function InspectorPanelComponent({
                   leftValue={designObject.leftClickActionValue ?? designObject.actionValue}
                   rightType={designObject.rightClickActionType ?? "none"}
                   rightValue={designObject.rightClickActionValue ?? ""}
+                  shiftLeftType={designObject.shiftLeftClickActionType ?? "none"}
+                  shiftLeftValue={designObject.shiftLeftClickActionValue ?? ""}
+                  shiftRightType={designObject.shiftRightClickActionType ?? "none"}
+                  shiftRightValue={designObject.shiftRightClickActionValue ?? ""}
                   onChange={(side, patch) => onDesignObjectChange(side === "left"
                     ? { leftClickActionType: patch.type, leftClickActionValue: patch.value }
-                    : { rightClickActionType: patch.type, rightClickActionValue: patch.value })}
+                    : side === "right"
+                      ? { rightClickActionType: patch.type, rightClickActionValue: patch.value }
+                      : side === "shiftLeft"
+                        ? { shiftLeftClickActionType: patch.type, shiftLeftClickActionValue: patch.value }
+                        : { shiftRightClickActionType: patch.type, shiftRightClickActionValue: patch.value })}
                 />
                 {(designObject.leftClickActionType ?? designObject.actionType) !== "none" && designObject.slotIndices.length === 0 && <div className="inspector-warning">액션이 설정되어 있지만 연결된 클릭 슬롯이 없습니다. 위의 클릭 슬롯 연결에서 하나 이상 선택해 주세요.</div>}
               </div>
@@ -509,9 +527,17 @@ function InspectorPanelComponent({
                   leftValue={slot.leftClickActionValue ?? slot.actionValue}
                   rightType={slot.rightClickActionType ?? "none"}
                   rightValue={slot.rightClickActionValue ?? ""}
+                  shiftLeftType={slot.shiftLeftClickActionType ?? "none"}
+                  shiftLeftValue={slot.shiftLeftClickActionValue ?? ""}
+                  shiftRightType={slot.shiftRightClickActionType ?? "none"}
+                  shiftRightValue={slot.shiftRightClickActionValue ?? ""}
                   onChange={(side, patch) => onSlotChange(side === "left"
                     ? { leftClickActionType: patch.type, leftClickActionValue: patch.value }
-                    : { rightClickActionType: patch.type, rightClickActionValue: patch.value })}
+                    : side === "right"
+                      ? { rightClickActionType: patch.type, rightClickActionValue: patch.value }
+                      : side === "shiftLeft"
+                        ? { shiftLeftClickActionType: patch.type, shiftLeftClickActionValue: patch.value }
+                        : { shiftRightClickActionType: patch.type, shiftRightClickActionValue: patch.value })}
                 />
               </div>
             )}
