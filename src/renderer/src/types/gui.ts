@@ -77,6 +77,8 @@ export interface GuiSlot {
   shiftLeftClickActionValue?: string;
   shiftRightClickActionType?: ActionType;
   shiftRightClickActionValue?: string;
+  middleClickActionType?: ActionType;
+  middleClickActionValue?: string;
   actionType: ActionType;
   actionValue: string;
   extra: SlotExtra;
@@ -199,6 +201,8 @@ export interface GuiButtonObject extends GuiDesignObjectBase {
   shiftLeftClickActionValue?: string;
   shiftRightClickActionType?: ActionType;
   shiftRightClickActionValue?: string;
+  middleClickActionType?: ActionType;
+  middleClickActionValue?: string;
   actionType: ActionType;
   actionValue: string;
   slotIndices: number[];
