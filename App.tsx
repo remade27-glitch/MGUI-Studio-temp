@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./App.css";
 import { CanvasStage } from "./components/CanvasStage";
 import { InspectorPanel } from "./components/InspectorPanel";
+import { DeluxeMenusExportDialog } from "./components/DeluxeMenusExportDialog";
 import { createDefaultDocument, createTemplateSlots } from "./presets/gui-presets";
 import {
   createId,
@@ -74,6 +75,7 @@ function App() {
   const [zoom, setZoom] = useState(3.2);
   const [notice, setNotice] = useState("새 서버 GUI 프로젝트를 시작했습니다.");
   const [busy, setBusy] = useState(false);
+  const [showDeluxeMenusExport, setShowDeluxeMenusExport] = useState(false);
   const [leftTab, setLeftTab] = useState<LeftTab>("items");
   const [itemSearch, setItemSearch] = useState("");
   const [itemCategory, setItemCategory] = useState<ItemCategory>("전체");
@@ -832,6 +834,7 @@ function App() {
         <div className="topbar-actions">
           <button className="toolbar-button" onClick={newDocument} disabled={busy}>새 GUI</button>
           <button className="toolbar-button" onClick={openJson} disabled={busy}>JSON 열기</button>
+          <button className="toolbar-button" onClick={() => setShowDeluxeMenusExport(true)} disabled={busy}>DeluxeMenus YAML</button>
           <button className="toolbar-button primary" onClick={saveJson} disabled={busy}>{busy ? "처리 중…" : "JSON 저장"}</button>
         </div>
       </header>
@@ -1109,6 +1112,7 @@ function App() {
           onFontRemove={removeCustomFont}
         />
       </div>
+      {showDeluxeMenusExport && <DeluxeMenusExportDialog document={document} onClose={() => setShowDeluxeMenusExport(false)} />}
     </main>
   );
 }
