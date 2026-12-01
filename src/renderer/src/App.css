@@ -296,3 +296,13 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .export-message li+li{margin-top:3px}
 .export-message.warning{border:1px solid #695535;background:rgba(116,84,35,.15);color:#e5c58e}
 .export-message.error{border:1px solid #70404a;background:rgba(130,48,61,.16);color:#f0a8b1}
+
+
+/* v21: DeluxeMenus item name and lore formatting controls */
+.item-text-style-editor { margin: 12px 0 14px; padding: 10px; border: 1px solid #394654; border-radius: 5px; background: #171e27; }
+.item-text-style-editor h4 { margin: 0 0 10px; color: #d5dfeb; font-size: 10px; }
+.item-text-color-row, .item-text-format-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 7px 0; }
+.item-text-color-row label { display: flex; align-items: center; gap: 7px; color: #9eabbc; font-size: 9px; }
+.item-text-color-row input[type="color"] { width: 34px; height: 27px; padding: 2px; border: 1px solid #414a57; border-radius: 4px; background: #191e26; }
+.item-text-color-row button, .item-text-format-row button { border: 1px solid #414a57; border-radius: 4px; padding: 6px 8px; color: #dce5ef; background: #252e39; font-size: 9px; cursor: pointer; }
+.item-text-color-row button:hover, .item-text-format-row button:hover { border-color: #79aeea; background: #303d4c; }
