@@ -79,6 +79,10 @@ export interface GuiSlot {
   amount: number;
   displayName: string;
   lore: string[];
+  /** DeluxeMenus enchantments use Bukkit names with levels, e.g. SHARPNESS;5. */
+  enchantments?: string[];
+  /** Force the enchanted glint without adding a visible enchantment (1.20.5+). */
+  enchantmentGlintOverride?: boolean;
   /** DeluxeMenus item flags hide selected vanilla tooltip sections. */
   itemFlags?: GuiItemFlag[];
   /** Independent DeluxeMenus-compatible click actions. Legacy actionType remains for older projects. */
@@ -522,6 +526,10 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     amount: Math.max(1, Math.min(64, Math.round(Number(slot.amount) || 1))),
     displayName: typeof slot.displayName === "string" ? slot.displayName : "",
     lore: Array.isArray(slot.lore) ? slot.lore.filter((line): line is string => typeof line === "string") : [],
+    enchantments: Array.isArray(slot.enchantments)
+      ? slot.enchantments.filter((entry): entry is string => typeof entry === "string" && /^[A-Z0-9_]+;[1-9][0-9]{0,2}$/.test(entry.trim())).map((entry) => entry.trim().toUpperCase()).slice(0, 16)
+      : [],
+    enchantmentGlintOverride: slot.enchantmentGlintOverride === true,
     itemFlags: Array.isArray(slot.itemFlags)
       ? [...new Set(slot.itemFlags.filter((flag): flag is GuiItemFlag => GUI_ITEM_FLAGS.includes(flag)))]
       : [],
