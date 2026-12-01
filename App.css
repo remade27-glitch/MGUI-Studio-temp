@@ -271,3 +271,28 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .button-slot-summary strong{color:#d8f7ff}
 .button-slot-summary button,.inspector-warning button{padding:4px 7px;border:1px solid #475366;border-radius:4px;background:#252d39;color:#d1d9e5;font-size:9px}
 .inspector-warning{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px;padding:7px;border:1px solid #6a5635;border-radius:4px;background:rgba(108,82,39,.16);color:#e6c58b;font-size:10px;line-height:1.45}
+
+
+/* v16 DeluxeMenus YAML export dialog */
+.export-dialog-backdrop{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(5,8,13,.76);backdrop-filter:blur(3px)}
+.export-dialog{display:flex;flex-direction:column;width:min(820px,96vw);max-height:min(88vh,900px);overflow:hidden;border:1px solid #3b4655;border-radius:9px;background:#171c24;box-shadow:0 24px 80px rgba(0,0,0,.55);color:#e5eaf1}
+.export-dialog-header,.export-dialog-footer{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 18px;border-bottom:1px solid #303947}
+.export-dialog-header>div{display:flex;flex-direction:column;gap:4px}
+.export-dialog-header strong{font-size:14px}
+.export-dialog-header span{font-size:10px;color:#8f9bad}
+.export-dialog-footer{justify-content:flex-end;border-top:1px solid #303947;border-bottom:0}
+.export-dialog-body{display:flex;flex-direction:column;gap:12px;padding:16px 18px;overflow:auto}
+.export-dialog-settings{display:flex;align-items:flex-end;gap:14px}
+.export-field{display:flex;flex:1;flex-direction:column;gap:6px;color:#aeb8c7;font-size:11px}
+.export-field input{height:32px;padding:0 9px;border:1px solid #3a4656;border-radius:4px;background:#10151c;color:#e8edf5}
+.export-stat{display:flex;flex-direction:column;gap:4px;min-width:110px;color:#8e9aaa;font-size:10px}
+.export-stat strong{font-size:16px;color:#e6f8fc}
+.export-preview-label{display:flex;flex-direction:column;gap:7px;color:#aeb8c7;font-size:11px}
+.deluxemenus-yaml-preview{width:100%;min-height:260px;resize:vertical;padding:12px;border:1px solid #303b49;border-radius:5px;background:#0e1218;color:#c6e3d2;font:11px/1.55 Consolas,"Cascadia Code",monospace;tab-size:2}
+.export-message{padding:10px 12px;border-radius:5px;font-size:10px;line-height:1.5}
+.export-message strong{display:block;margin-bottom:5px}
+.export-message p{margin:3px 0}
+.export-message ul{margin:4px 0 0;padding-left:18px}
+.export-message li+li{margin-top:3px}
+.export-message.warning{border:1px solid #695535;background:rgba(116,84,35,.15);color:#e5c58e}
+.export-message.error{border:1px solid #70404a;background:rgba(130,48,61,.16);color:#f0a8b1}
