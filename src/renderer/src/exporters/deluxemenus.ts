@@ -135,10 +135,6 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     "items:"
   ];
 
-  if (validSlots.length === 0) {
-    lines.push("  {}");
-  }
-
   let exportedItemCount = 0;
   for (const slot of validSlots) {
     const material = materialForDeluxeMenus(slot.material);
@@ -174,6 +170,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     exportedItemCount += 1;
   }
 
+  if (exportedItemCount === 0) lines.push("  {}");
   lines.push("");
   return {
     yaml: lines.join("\n"),
