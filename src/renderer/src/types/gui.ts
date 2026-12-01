@@ -582,6 +582,10 @@ export function validateGuiDocument(value: unknown): GuiDocument {
       bold: Boolean(item.bold), shadow: item.shadow !== false, align: item.align === "left" || item.align === "right" ? item.align : "center", verticalAlign: normalizeVerticalAlign(item.verticalAlign, "middle"),
       actionType: typeof item.actionType === "string" ? item.actionType as ActionType : "none",
       actionValue: safeText(item.actionValue, ""),
+      leftClickActionType: typeof item.leftClickActionType === "string" ? item.leftClickActionType as ActionType : undefined,
+      leftClickActionValue: typeof item.leftClickActionValue === "string" ? safeText(item.leftClickActionValue, "") : undefined,
+      rightClickActionType: typeof item.rightClickActionType === "string" ? item.rightClickActionType as ActionType : undefined,
+      rightClickActionValue: typeof item.rightClickActionValue === "string" ? safeText(item.rightClickActionValue, "") : undefined,
       slotIndices: Array.isArray(item.slotIndices) ? [...new Set(item.slotIndices.filter((index): index is number => Number.isInteger(index) && index >= 0 && index < 54))].slice(0, 54) : []
     }];
     const dataUrl = typeof item.dataUrl === "string" && item.dataUrl.startsWith("data:image/") && item.dataUrl.length <= 8_000_000 ? item.dataUrl : "";
