@@ -563,6 +563,22 @@ function InspectorPanelComponent({
                     <textarea rows={5} value={slot.lore.join("\n")} onChange={(event) => onSlotChange({ lore: event.target.value.split("\n") })} placeholder="&7아이템 설명을 입력하세요." />
                   </Field>
                   <ItemTextStyleEditor displayName={slot.displayName} lore={slot.lore} onChange={onSlotChange} />
+                  <div className="inspector-item-enchantments">
+                    <h4>인챈트 설정</h4>
+                    <Field label="인챈트 목록 (한 줄에 하나씩 · ENCHANTMENT;LEVEL)">
+                      <textarea
+                        rows={4}
+                        value={(slot.enchantments ?? []).join("\n")}
+                        onChange={(event) => onSlotChange({ enchantments: event.target.value.split("\n").map((line) => line.trim().toUpperCase()).filter((line) => /^[A-Z0-9_]+;[1-9][0-9]{0,2}$/.test(line)).slice(0, 16) })}
+                        placeholder={"SHARPNESS;5\nUNBREAKING;3"}
+                      />
+                    </Field>
+                    <label className="inspector-checkbox">
+                      <input type="checkbox" checked={slot.enchantmentGlintOverride === true} onChange={(event) => onSlotChange({ enchantmentGlintOverride: event.target.checked })} />
+                      인챈트가 없어도 반짝임 표시
+                    </label>
+                    <div className="inspector-tip">인챈트는 실제 아이템에 적용됩니다. 반짝임만 켜면 인챈트 효과 없이 빛나는 외형을 표시합니다. 반짝임 강제 옵션은 Minecraft 1.20.5+ 환경에서 지원됩니다.</div>
+                  </div>
                   <div className="inspector-item-flags">
                     <h4>아이템 툴팁 정보 숨기기</h4>
                     {GUI_ITEM_FLAGS.map((flag: GuiItemFlag) => {
