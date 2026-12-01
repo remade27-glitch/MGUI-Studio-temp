@@ -1,5 +1,5 @@
 import { memo, useRef, useState, type ReactNode } from "react";
-import { getCustomFontFamilyName, getGuiFontOptions, type GuiCustomFont, type GuiDocument, type GuiDesignObject, type GuiSlot, type GuiTextElement, type SlotExtra, type GuiFontFamily, type GuiVerticalAlign } from "../types/gui";
+import { getCustomFontFamilyName, getGuiFontOptions, type ActionType, type GuiCustomFont, type GuiDocument, type GuiDesignObject, type GuiSlot, type GuiTextElement, type SlotExtra, type GuiFontFamily, type GuiVerticalAlign } from "../types/gui";
 
 interface InspectorPanelProps {
   document: GuiDocument;
@@ -76,6 +76,59 @@ function ExtraField({
         onChange={(event) => onChange(type === "number" ? Number(event.target.value) : event.target.value)}
       />
     </Field>
+  );
+}
+
+
+function ClickActionFields({
+  leftType,
+  leftValue,
+  rightType,
+  rightValue,
+  onChange
+}: {
+  leftType: ActionType;
+  leftValue: string;
+  rightType: ActionType;
+  rightValue: string;
+  onChange: (side: "left" | "right", patch: { type: ActionType; value: string }) => void;
+}) {
+  const actionOptions: Array<{ value: ActionType; label: string }> = [
+    { value: "none", label: "동작 없음" },
+    { value: "player_command", label: "플레이어 명령어" },
+    { value: "console_command", label: "콘솔 명령어" },
+    { value: "open_gui", label: "GUI 열기" },
+    { value: "close_gui", label: "GUI 닫기" },
+    { value: "next_page", label: "다음 페이지" },
+    { value: "previous_page", label: "이전 페이지" },
+    { value: "send_message", label: "메시지" },
+    { value: "buy", label: "구매" },
+    { value: "sell", label: "판매" },
+    { value: "craft", label: "제작" },
+    { value: "claim_reward", label: "보상 수령" },
+    { value: "upgrade", label: "강화" }
+  ];
+  const sideEditor = (side: "left" | "right", type: ActionType, value: string) => (
+    <div className="click-action-side">
+      <h4>{side === "left" ? "좌클릭 동작" : "우클릭 동작"}</h4>
+      <Field label="동작 종류">
+        <select value={type} onChange={(event) => onChange(side, { type: event.target.value as ActionType, value })}>
+          {actionOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+      </Field>
+      {type !== "none" && (
+        <Field label="명령어 / 대상 값">
+          <textarea rows={3} value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: warp spawn" />
+        </Field>
+      )}
+    </div>
+  );
+  return (
+    <div className="click-actions-editor">
+      {sideEditor("left", leftType, leftValue)}
+      {sideEditor("right", rightType, rightValue)}
+      <div className="inspector-tip">좌클릭과 우클릭은 독립적으로 저장됩니다. 동작 없음으로 설정한 클릭에는 DeluxeMenus 명령어가 생성되지 않습니다.</div>
+    </div>
   );
 }
 
@@ -292,12 +345,16 @@ function InspectorPanelComponent({
               </div>
               <div className="inspector-section">
                 <h3>버튼 클릭 액션</h3>
-                <Field label="동작 종류"><select value={designObject.actionType} onChange={(event) => onDesignObjectChange({ actionType: event.target.value as typeof designObject.actionType })}>
-                  <option value="none">동작 없음</option><option value="player_command">플레이어 명령어</option><option value="console_command">콘솔 명령어</option><option value="open_gui">GUI 열기</option><option value="close_gui">GUI 닫기</option><option value="next_page">다음 페이지</option><option value="previous_page">이전 페이지</option><option value="send_message">메시지</option><option value="buy">구매</option><option value="sell">판매</option>
-                </select></Field>
-                {designObject.actionType !== "none" && <Field label="명령어 / 대상 값"><textarea rows={3} value={designObject.actionValue} onChange={(event) => onDesignObjectChange({ actionValue: event.target.value })} /></Field>}
-                {designObject.actionType !== "none" && designObject.slotIndices.length === 0 && <div className="inspector-warning">액션이 설정되어 있지만 연결된 클릭 슬롯이 없습니다. 위의 클릭 슬롯 연결에서 하나 이상 선택해 주세요.</div>}
-                <div className="inspector-tip">현재 액션은 MGUI 공통 프로젝트 데이터로 저장됩니다. 실제 플러그인 설정 출력은 해당 플러그인의 지원 문법을 검증한 뒤 연결합니다.</div>
+                <ClickActionFields
+                  leftType={designObject.leftClickActionType ?? designObject.actionType}
+                  leftValue={designObject.leftClickActionValue ?? designObject.actionValue}
+                  rightType={designObject.rightClickActionType ?? "none"}
+                  rightValue={designObject.rightClickActionValue ?? ""}
+                  onChange={(side, patch) => onDesignObjectChange(side === "left"
+                    ? { leftClickActionType: patch.type, leftClickActionValue: patch.value }
+                    : { rightClickActionType: patch.type, rightClickActionValue: patch.value })}
+                />
+                {(designObject.leftClickActionType ?? designObject.actionType) !== "none" && designObject.slotIndices.length === 0 && <div className="inspector-warning">액션이 설정되어 있지만 연결된 클릭 슬롯이 없습니다. 위의 클릭 슬롯 연결에서 하나 이상 선택해 주세요.</div>}
               </div>
             </>
           )}
@@ -447,29 +504,15 @@ function InspectorPanelComponent({
             {activeTab === "actions" && (
               <div className="inspector-section">
                 <h3>클릭했을 때 실행할 동작</h3>
-                <Field label="동작 종류">
-                  <select value={slot.actionType} onChange={(event) => onSlotChange({ actionType: event.target.value as GuiSlot["actionType"] })}>
-                    <option value="none">동작 없음</option>
-                    <option value="player_command">플레이어 명령어</option>
-                    <option value="console_command">콘솔 명령어</option>
-                    <option value="open_gui">다른 GUI 열기</option>
-                    <option value="close_gui">GUI 닫기</option>
-                    <option value="next_page">다음 페이지</option>
-                    <option value="previous_page">이전 페이지</option>
-                    <option value="send_message">메시지 보내기</option>
-                    <option value="buy">구매</option>
-                    <option value="sell">판매</option>
-                    <option value="craft">제작</option>
-                    <option value="claim_reward">보상 수령</option>
-                    <option value="upgrade">강화</option>
-                  </select>
-                </Field>
-                {slot.actionType !== "none" && (
-                  <Field label="명령어 / 페이지 / 메시지 값">
-                    <textarea rows={5} value={slot.actionValue} onChange={(event) => onSlotChange({ actionValue: event.target.value })} placeholder="예: warp spawn" />
-                  </Field>
-                )}
-                <div className="inspector-tip">액션은 내부 공통 데이터로 저장됩니다. 플러그인별 YAML 변환은 내보내기 어댑터 단계에서 연결합니다.</div>
+                <ClickActionFields
+                  leftType={slot.leftClickActionType ?? slot.actionType}
+                  leftValue={slot.leftClickActionValue ?? slot.actionValue}
+                  rightType={slot.rightClickActionType ?? "none"}
+                  rightValue={slot.rightClickActionValue ?? ""}
+                  onChange={(side, patch) => onSlotChange(side === "left"
+                    ? { leftClickActionType: patch.type, leftClickActionValue: patch.value }
+                    : { rightClickActionType: patch.type, rightClickActionValue: patch.value })}
+                />
               </div>
             )}
 
