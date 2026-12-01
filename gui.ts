@@ -164,8 +164,13 @@ export interface GuiMergedFieldObject extends GuiDesignObjectBase {
   slotIndices: number[];
 }
 
+export type GuiButtonStyle = "minecraft" | "flat" | "outline";
+export type GuiButtonVisualState = "normal" | "disabled";
+
 export interface GuiButtonObject extends GuiDesignObjectBase {
   kind: "button";
+  buttonStyle: GuiButtonStyle;
+  visualState: GuiButtonVisualState;
   label: string;
   backgroundColor: string;
   borderColor: string;
@@ -338,7 +343,7 @@ export function createDesignObject(kind: GuiDesignObject["kind"], x = 40, y = 36
   };
   if (kind === "header") return { ...base, kind, text: "메뉴 제목", backgroundColor: "#c6c6c6", borderColor: "#373737", textColor: "#404040", fontSize: 9, fontFamily: "malgun", bold: true, shadow: false, align: "center", verticalAlign: "middle" };
   if (kind === "merged-field") return { ...base, kind, label: "병합 영역", backgroundColor: "#5c7896", borderColor: "#9fc7ed", textColor: "#ffffff", fontSize: 8, fontFamily: "malgun", bold: true, shadow: false, verticalAlign: "middle", opacity: 0.28, slotIndices: [] };
-  if (kind === "button") return { ...base, kind, label: "새 버튼", backgroundColor: "#d8c18a", borderColor: "#51452e", textColor: "#28231a", fontSize: 9, fontFamily: "malgun", bold: true, shadow: false, align: "center", verticalAlign: "middle", actionType: "none", actionValue: "", slotIndices: [] };
+  if (kind === "button") return { ...base, kind, buttonStyle: "minecraft", visualState: "normal", label: "새 버튼", backgroundColor: "#d8c18a", borderColor: "#51452e", textColor: "#28231a", fontSize: 9, fontFamily: "malgun", bold: true, shadow: false, align: "center", verticalAlign: "middle", actionType: "none", actionValue: "", slotIndices: [] };
   if (kind === "image") return { ...base, kind: "image", fileName: "image.png", dataUrl: "", opacity: 1 };
   return { ...base, kind: "text", text: "새 텍스트", fontSize: 9, fontFamily: "malgun", color: "#ffffff", bold: true, shadow: false, align: "left", verticalAlign: "top" };
 }
@@ -558,13 +563,16 @@ export function validateGuiDocument(value: unknown): GuiDocument {
       slotIndices: Array.isArray(item.slotIndices) ? item.slotIndices.filter((index): index is number => Number.isInteger(index) && index >= 0 && index < 54).slice(0, 54) : []
     }];
     if (kind === "button") return [{
-      ...base, kind, label: safeText(item.label, "새 버튼"),
+      ...base, kind,
+      buttonStyle: item.buttonStyle === "flat" || item.buttonStyle === "outline" ? item.buttonStyle : "minecraft",
+      visualState: item.visualState === "disabled" ? "disabled" : "normal",
+      label: safeText(item.label, "새 버튼"),
       backgroundColor: color(item.backgroundColor, "#d8c18a"), borderColor: color(item.borderColor, "#51452e"),
       textColor: color(item.textColor, "#28231a"), fontSize: safeFont(item.fontSize), fontFamily: safeFamily(item.fontFamily),
       bold: Boolean(item.bold), shadow: item.shadow !== false, align: item.align === "left" || item.align === "right" ? item.align : "center", verticalAlign: normalizeVerticalAlign(item.verticalAlign, "middle"),
       actionType: typeof item.actionType === "string" ? item.actionType as ActionType : "none",
       actionValue: safeText(item.actionValue, ""),
-      slotIndices: Array.isArray(item.slotIndices) ? item.slotIndices.filter((index): index is number => Number.isInteger(index) && index >= 0 && index < 54).slice(0, 54) : []
+      slotIndices: Array.isArray(item.slotIndices) ? [...new Set(item.slotIndices.filter((index): index is number => Number.isInteger(index) && index >= 0 && index < 54))].slice(0, 54) : []
     }];
     const dataUrl = typeof item.dataUrl === "string" && item.dataUrl.startsWith("data:image/") && item.dataUrl.length <= 8_000_000 ? item.dataUrl : "";
     return [{ ...base, kind: "image", fileName: safeText(item.fileName, "image.png"), dataUrl, opacity: Math.max(0, Math.min(1, Number(item.opacity ?? 1))) }];
