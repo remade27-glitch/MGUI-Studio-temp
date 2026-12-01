@@ -1,0 +1,600 @@
+export const GUI_KINDS = [
+  "collection",
+  "shop",
+  "crafting",
+  "storage",
+  "quest",
+  "achievement",
+  "upgrade",
+  "menu"
+] as const;
+
+export type GuiKind = (typeof GUI_KINDS)[number];
+
+export const GUI_KIND_LABELS: Record<GuiKind, string> = {
+  collection: "아이템 도감",
+  shop: "상점",
+  crafting: "제작 · 요리",
+  storage: "창고 · 백팩",
+  quest: "퀘스트",
+  achievement: "업적",
+  upgrade: "강화",
+  menu: "메인 메뉴"
+};
+
+export type ActionType =
+  | "none"
+  | "player_command"
+  | "console_command"
+  | "open_gui"
+  | "close_gui"
+  | "next_page"
+  | "previous_page"
+  | "send_message"
+  | "buy"
+  | "sell"
+  | "craft"
+  | "claim_reward"
+  | "upgrade";
+
+export interface SlotExtra {
+  price?: number;
+  currency?: string;
+  recipe?: string;
+  resultAmount?: number;
+  collectionKey?: string;
+  collectionCategory?: string;
+  questId?: string;
+  progressText?: string;
+  reward?: string;
+  targetCount?: number;
+  successRate?: number;
+  upgradeLevel?: number;
+  destinationPage?: string;
+  storagePage?: string;
+  [key: string]: string | number | boolean | undefined;
+}
+
+export interface GuiSlot {
+  id: string;
+  /** Minecraft inventory index. This is independent from x/y. */
+  slotIndex: number;
+  /** Pixel position in the 256x256 editor canvas. */
+  x: number;
+  y: number;
+  width: 18;
+  height: 18;
+  material: string;
+  amount: number;
+  displayName: string;
+  lore: string[];
+  actionType: ActionType;
+  actionValue: string;
+  extra: SlotExtra;
+}
+
+export type BuiltInGuiFontFamily = "minecraft" | "malgun" | "segoe" | "arial" | "gulim" | "consolas";
+export type GuiFontFamily = BuiltInGuiFontFamily | `custom:${string}`;
+export type GuiVerticalAlign = "top" | "middle" | "bottom";
+
+/** User imported font bytes are embedded in the project JSON for portability. */
+export interface GuiCustomFont {
+  id: string;
+  name: string;
+  fileName: string;
+  mimeType: "font/ttf" | "font/otf" | "font/woff" | "font/woff2";
+  dataUrl: string;
+  sizeBytes: number;
+}
+
+export function getCustomFontFamilyName(id: string): string {
+  return `MGUIFont_${id.replace(/[^a-zA-Z0-9_]/g, "_")}`;
+}
+
+export function getGuiFontOptions(customFonts: GuiCustomFont[] = []): Array<{ value: GuiFontFamily; label: string; description: string }> {
+  return [
+    ...GUI_FONT_OPTIONS,
+    ...customFonts.map((font) => ({
+      value: `custom:${font.id}` as GuiFontFamily,
+      label: `${font.name} (사용자 글꼴)`,
+      description: `${font.fileName} · 프로젝트에 글꼴 파일 포함`
+    }))
+  ];
+}
+
+export const GUI_FONT_OPTIONS: Array<{ value: GuiFontFamily; label: string; description: string }> = [
+  { value: "malgun", label: "맑은 고딕 (추천 · 한글 선명)", description: "Windows 기본 한글 글꼴. 한글 메뉴에 권장합니다." },
+  { value: "minecraft", label: "Minecraft 스타일 (유사 글꼴)", description: "Minecraft 느낌의 고정폭 글꼴 스택. 정확한 게임 폰트와 동일하지는 않습니다." },
+  { value: "segoe", label: "Segoe UI", description: "깔끔한 Windows UI 글꼴" },
+  { value: "arial", label: "Arial", description: "영문과 숫자에 적합한 기본 글꼴" },
+  { value: "gulim", label: "굴림", description: "Windows 한글 글꼴" },
+  { value: "consolas", label: "Consolas (코드형)", description: "영문·숫자 고정폭 글꼴. 한글은 대체 글꼴을 사용합니다." }
+];
+
+export interface GuiDesignObjectBase {
+  id: string;
+  name: string;
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  visible: boolean;
+  locked: boolean;
+}
+
+/** Text is a first-class design layer, not a separate always-on-top overlay. */
+export interface GuiTextElement extends GuiDesignObjectBase {
+  kind: "text";
+  text: string;
+  fontSize: number;
+  fontFamily: GuiFontFamily;
+  color: string;
+  bold: boolean;
+  shadow: boolean;
+  align: 'left' | 'center' | 'right';
+  verticalAlign: GuiVerticalAlign;
+}
+
+export interface GuiHeaderObject extends GuiDesignObjectBase {
+  kind: "header";
+  text: string;
+  backgroundColor: string;
+  borderColor: string;
+  textColor: string;
+  fontSize: number;
+  fontFamily: GuiFontFamily;
+  bold: boolean;
+  shadow: boolean;
+  align: "left" | "center" | "right";
+  verticalAlign: GuiVerticalAlign;
+}
+
+export interface GuiMergedFieldObject extends GuiDesignObjectBase {
+  kind: "merged-field";
+  label: string;
+  backgroundColor: string;
+  borderColor: string;
+  textColor: string;
+  fontSize: number;
+  fontFamily: GuiFontFamily;
+  bold: boolean;
+  shadow: boolean;
+  verticalAlign: GuiVerticalAlign;
+  opacity: number;
+  slotIndices: number[];
+}
+
+export type GuiButtonStyle = "minecraft" | "flat" | "outline";
+export type GuiButtonVisualState = "normal" | "disabled";
+
+export interface GuiButtonObject extends GuiDesignObjectBase {
+  kind: "button";
+  buttonStyle: GuiButtonStyle;
+  visualState: GuiButtonVisualState;
+  label: string;
+  backgroundColor: string;
+  borderColor: string;
+  textColor: string;
+  fontSize: number;
+  fontFamily: GuiFontFamily;
+  bold: boolean;
+  shadow: boolean;
+  align: "left" | "center" | "right";
+  verticalAlign: GuiVerticalAlign;
+  actionType: ActionType;
+  actionValue: string;
+  slotIndices: number[];
+}
+
+export interface GuiImageObject extends GuiDesignObjectBase {
+  kind: "image";
+  fileName: string;
+  dataUrl: string;
+  opacity: number;
+}
+
+/** Non-inventory visual objects. ItemSlot remains represented by GuiSlot. */
+export type GuiDesignObject = GuiHeaderObject | GuiMergedFieldObject | GuiButtonObject | GuiImageObject | GuiTextElement;
+
+export interface GuiDocument {
+  format: "mgui-server";
+  schemaVersion: 1 | 2 | 3 | 4;
+  id: string;
+  name: string;
+  kind: GuiKind;
+  title: string;
+  rows: number;
+  canvas: {
+    width: 256;
+    height: 256;
+    background: string;
+    showPixelGrid: boolean;
+    showPlayerInventory: boolean;
+    titleFontFamily: GuiFontFamily;
+    titleBold: boolean;
+    titleShadow: boolean;
+    /** Inventory cells hidden only in the visual editor; their game slot indices remain intact. */
+    hiddenSlotIndices: number[];
+  };
+  slots: GuiSlot[];
+  /** Deprecated compatibility field. New text objects are stored in designObjects. */
+  texts: GuiTextElement[];
+  /** Ordered visual layer stack: header, merged field, button, text and image. */
+  designObjects: GuiDesignObject[];
+  customFonts: GuiCustomFont[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface SaveJsonResult {
+  canceled: boolean;
+  filePath?: string;
+  error?: string;
+}
+
+export interface OpenJsonResult {
+  canceled: boolean;
+  fileName?: string;
+  content?: string;
+  error?: string;
+}
+
+export type MinecraftItemCategory = "광물" | "블록" | "도구" | "무기" | "방어구" | "음식" | "재료" | "레드스톤" | "기타";
+export type MinecraftItemRenderKind = "sprite" | "model-texture" | "tinted-sprite" | "special" | "missing";
+
+export interface MinecraftItemCatalogueEntry {
+  material: string;
+  label: string;
+  category: MinecraftItemCategory;
+  renderKind: MinecraftItemRenderKind;
+  modelType: string;
+}
+
+export interface MinecraftItemTextureResult {
+  material: string;
+  layers: string[];
+  renderKind: MinecraftItemRenderKind;
+  modelType: string;
+  note?: string;
+}
+
+export interface LoadItemCatalogueResult {
+  canceled: boolean;
+  error?: string;
+  version?: string;
+  revision?: number;
+  catalogue?: MinecraftItemCatalogueEntry[];
+}
+
+export interface LoadGuiTexturesResult {
+  error?: string;
+  stale?: boolean;
+  revision?: number;
+  textures?: {
+    chest: { dataUrl: string; width: number; height: number; path: string } | null;
+    slot: { dataUrl: string; width: number; height: number; path: string } | null;
+  };
+}
+
+export interface LoadItemTexturesResult {
+  error?: string;
+  stale?: boolean;
+  items?: MinecraftItemTextureResult[];
+}
+
+export interface MguiElectronApi {
+  saveJson: (request: { suggestedName: string; content: string }) => Promise<SaveJsonResult>;
+  openJson: () => Promise<OpenJsonResult>;
+  /** Loads the full item registry from the user-selected local vanilla client JAR. */
+  loadItemCatalogue: () => Promise<LoadItemCatalogueResult>;
+  /** Requests only a small batch of item textures from the cached JAR index. */
+  getItemTextures: (materials: string[], revision: number) => Promise<LoadItemTexturesResult>;
+  getGuiTextures: (revision: number) => Promise<LoadGuiTexturesResult>;
+}
+
+export function createId(prefix: string): string {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/**
+ * When the player inventory preview is hidden, retain only a tiny lower
+ * frame strip: a compact 7px lower frame strip.
+ * The label and all player slots remain hidden.
+ */
+export const COMPACT_GUI_FOOTER_HEIGHT = 7;
+
+export function defaultSlotPosition(slotIndex: number, rows = 6, showPlayerInventory = true): { x: number; y: number } {
+  const safeRows = Math.max(1, Math.min(6, Math.trunc(rows)));
+  const row = Math.floor(slotIndex / 9);
+  const containerSectionHeight = safeRows * 18 + 17;
+  const frameHeight = showPlayerInventory
+    ? 114 + safeRows * 18
+    : containerSectionHeight + COMPACT_GUI_FOOTER_HEIGHT;
+  const frameY = Math.round((256 - frameHeight) / 2);
+  return { x: 47 + (slotIndex % 9) * 18, y: frameY + 17 + row * 18 };
+}
+
+export function createTextElement(x = 48, y = 196): GuiTextElement {
+  const fontSize = 9;
+  const minWidth = fontSize;
+  const minHeight = Math.ceil(fontSize * 1.35);
+  const safeX = Math.max(0, Math.min(256 - minWidth, Math.round(x)));
+  const safeY = Math.max(0, Math.min(256 - minHeight, Math.round(y)));
+  const width = Math.max(minWidth, Math.min(160, 256 - safeX));
+  const height = Math.max(minHeight, Math.min(48, 256 - safeY));
+  return { id: createId('text'), kind: "text", name: "텍스트", text: '새 텍스트', x: safeX, y: safeY, width, height, fontSize, fontFamily: "malgun", color: '#ffffff', bold: true, shadow: false, align: 'left', verticalAlign: "top", visible: true, locked: false };
+}
+
+
+export function createDesignObject(kind: "header", x?: number, y?: number, width?: number, height?: number): GuiHeaderObject;
+export function createDesignObject(kind: "merged-field", x?: number, y?: number, width?: number, height?: number): GuiMergedFieldObject;
+export function createDesignObject(kind: "button", x?: number, y?: number, width?: number, height?: number): GuiButtonObject;
+export function createDesignObject(kind: "image", x?: number, y?: number, width?: number, height?: number): GuiImageObject;
+export function createDesignObject(kind: "text", x?: number, y?: number, width?: number, height?: number): GuiTextElement;
+export function createDesignObject(kind: GuiDesignObject["kind"], x = 40, y = 36, width = 72, height = 22): GuiDesignObject {
+  const base: GuiDesignObjectBase = {
+    id: createId(kind), name: kind === "header" ? "헤더" : kind === "merged-field" ? "병합 영역" : kind === "button" ? "버튼" : kind === "image" ? "이미지" : "텍스트",
+    x: Math.max(0, Math.min(256 - width, Math.round(x))),
+    y: Math.max(0, Math.min(256 - height, Math.round(y))),
+    width: Math.max(8, Math.min(256, Math.round(width))),
+    height: Math.max(8, Math.min(256, Math.round(height))),
+    visible: true,
+    locked: false
+  };
+  if (kind === "header") return { ...base, kind, text: "메뉴 제목", backgroundColor: "#c6c6c6", borderColor: "#373737", textColor: "#404040", fontSize: 9, fontFamily: "malgun", bold: true, shadow: false, align: "center", verticalAlign: "middle" };
+  if (kind === "merged-field") return { ...base, kind, label: "병합 영역", backgroundColor: "#5c7896", borderColor: "#9fc7ed", textColor: "#ffffff", fontSize: 8, fontFamily: "malgun", bold: true, shadow: false, verticalAlign: "middle", opacity: 0.28, slotIndices: [] };
+  if (kind === "button") return { ...base, kind, buttonStyle: "minecraft", visualState: "normal", label: "새 버튼", backgroundColor: "#d8c18a", borderColor: "#51452e", textColor: "#28231a", fontSize: 9, fontFamily: "malgun", bold: true, shadow: false, align: "center", verticalAlign: "middle", actionType: "none", actionValue: "", slotIndices: [] };
+  if (kind === "image") return { ...base, kind: "image", fileName: "image.png", dataUrl: "", opacity: 1 };
+  return { ...base, kind: "text", text: "새 텍스트", fontSize: 9, fontFamily: "malgun", color: "#ffffff", bold: true, shadow: false, align: "left", verticalAlign: "top" };
+}
+
+export function createSlot(slotIndex: number, kind: GuiKind, rows = 6, showPlayerInventory = true): GuiSlot {
+  const position = defaultSlotPosition(slotIndex, rows, showPlayerInventory);
+  const extra: SlotExtra = {};
+
+  if (kind === "shop") {
+    extra.price = 100;
+    extra.currency = "money";
+  } else if (kind === "crafting") {
+    extra.recipe = "";
+    extra.resultAmount = 1;
+  } else if (kind === "collection") {
+    extra.collectionKey = "";
+    extra.collectionCategory = "기본";
+  } else if (kind === "quest") {
+    extra.questId = "";
+    extra.progressText = "0/1";
+    extra.reward = "";
+  } else if (kind === "achievement") {
+    extra.targetCount = 1;
+    extra.reward = "";
+  } else if (kind === "upgrade") {
+    extra.price = 100;
+    extra.currency = "money";
+    extra.successRate = 100;
+    extra.upgradeLevel = 1;
+  } else if (kind === "menu") {
+    extra.destinationPage = "";
+  }
+
+  return {
+    id: createId("slot"),
+    slotIndex,
+    x: position.x,
+    y: position.y,
+    width: 18,
+    height: 18,
+    material: "minecraft:stone",
+    amount: 1,
+    displayName: "",
+    lore: [],
+    actionType: "none",
+    actionValue: "",
+    extra
+  };
+}
+
+export function isGuiFontFamily(value: unknown, customFonts: GuiCustomFont[] = []): value is GuiFontFamily {
+  if (value === "minecraft" || value === "malgun" || value === "segoe" || value === "arial" || value === "gulim" || value === "consolas") return true;
+  if (typeof value !== "string" || !value.startsWith("custom:")) return false;
+  const id = value.slice("custom:".length);
+  return customFonts.some((font) => font.id === id);
+}
+
+function normalizeVerticalAlign(value: unknown, fallback: GuiVerticalAlign = "top"): GuiVerticalAlign {
+  return value === "middle" || value === "bottom" || value === "top" ? value : fallback;
+}
+
+export function validateGuiDocument(value: unknown): GuiDocument {
+  if (!value || typeof value !== "object") {
+    throw new Error("JSON 프로젝트 형식이 올바르지 않습니다.");
+  }
+
+  const data = value as Partial<GuiDocument>;
+  if (data.format !== "mgui-server" || (data.schemaVersion !== 1 && data.schemaVersion !== 2 && data.schemaVersion !== 3 && data.schemaVersion !== 4)) {
+    throw new Error("지원하지 않는 MGUI 서버 프로젝트 형식입니다.");
+  }
+  if (!data.id || !data.name || !data.kind || !GUI_KINDS.includes(data.kind)) {
+    throw new Error("프로젝트 기본 정보가 누락되었거나 올바르지 않습니다.");
+  }
+  if (!Array.isArray(data.slots) || data.slots.length > 54) {
+    throw new Error("슬롯 데이터가 올바르지 않습니다. 슬롯은 최대 54개까지 지원합니다.");
+  }
+
+  const ids = new Set<string>();
+  const indices = new Set<number>();
+  for (const rawSlot of data.slots) {
+    if (!rawSlot || typeof rawSlot !== "object") throw new Error("잘못된 슬롯 데이터가 있습니다.");
+    const slot = rawSlot as GuiSlot;
+    if (
+      typeof slot.id !== "string" ||
+      !Number.isInteger(slot.slotIndex) || slot.slotIndex < 0 || slot.slotIndex > 53 ||
+      !Number.isFinite(slot.x) || slot.x < 0 || slot.x > 238 ||
+      !Number.isFinite(slot.y) || slot.y < 0 || slot.y > 238 ||
+      typeof slot.material !== "string" ||
+      !Number.isFinite(slot.amount)
+    ) {
+      throw new Error("슬롯 번호, 좌표 또는 아이템 속성이 올바르지 않습니다.");
+    }
+    if (ids.has(slot.id) || indices.has(slot.slotIndex)) {
+      throw new Error("중복된 슬롯 ID 또는 슬롯 번호가 있습니다.");
+    }
+    ids.add(slot.id);
+    indices.add(slot.slotIndex);
+  }
+
+  const rows = Number(data.rows);
+  if (!Number.isInteger(rows) || rows < 1 || rows > 6) {
+    throw new Error("인벤토리 행 수는 1~6행이어야 합니다.");
+  }
+  if (!data.canvas || data.canvas.width !== 256 || data.canvas.height !== 256) {
+    throw new Error("캔버스는 256×256 크기여야 합니다.");
+  }
+
+  const showPlayerInventory = data.canvas.showPlayerInventory !== false;
+  const rawCustomFonts = Array.isArray(data.customFonts) ? data.customFonts : [];
+  const customFonts: GuiCustomFont[] = [];
+  let totalCustomFontBytes = 0;
+  for (const rawFont of rawCustomFonts.slice(0, 12)) {
+    if (!rawFont || typeof rawFont !== "object") continue;
+    const font = rawFont as Partial<GuiCustomFont>;
+    const mimeType = font.mimeType;
+    if ((mimeType !== "font/ttf" && mimeType !== "font/otf" && mimeType !== "font/woff" && mimeType !== "font/woff2") || typeof font.id !== "string" || typeof font.name !== "string" || typeof font.fileName !== "string" || typeof font.dataUrl !== "string") continue;
+    if (!font.dataUrl.startsWith(`data:${mimeType};base64,`) || font.dataUrl.length > 11_200_000) continue;
+    const sizeBytes = Number(font.sizeBytes) || Math.floor(font.dataUrl.length * 0.75);
+    if (sizeBytes <= 0 || sizeBytes > 8 * 1024 * 1024 || totalCustomFontBytes + sizeBytes > 24 * 1024 * 1024) continue;
+    if (customFonts.some((entry) => entry.id === font.id)) continue;
+    customFonts.push({ id: font.id, name: font.name.slice(0, 80), fileName: font.fileName.slice(0, 180), mimeType, dataUrl: font.dataUrl, sizeBytes });
+    totalCustomFontBytes += sizeBytes;
+  }
+  const titleFontFamily: GuiFontFamily = isGuiFontFamily(data.canvas.titleFontFamily, customFonts) ? data.canvas.titleFontFamily : "malgun";
+  const titleBold = data.canvas.titleBold !== false;
+  const titleShadow = data.canvas.titleShadow === true;
+  const hiddenSlotIndices = Array.isArray(data.canvas.hiddenSlotIndices)
+    ? [...new Set(data.canvas.hiddenSlotIndices.filter((index): index is number => Number.isInteger(index) && index >= 0 && index < rows * 9))]
+    : [];
+  const normalizedSlots = data.slots.map((slot) => {
+    const currentDefault = defaultSlotPosition(slot.slotIndex, rows, showPlayerInventory);
+    return {
+    ...slot,
+    // Inventory slot coordinates are determined by the actual Minecraft
+    // container index. This migrates both v4 and manually-offset v4 items onto
+    // the real chest grid rather than retaining impossible free-pixel slots.
+    x: currentDefault.x,
+    y: currentDefault.y,
+    width: 18 as const,
+    height: 18 as const,
+    amount: Math.max(1, Math.min(64, Math.round(Number(slot.amount) || 1))),
+    displayName: typeof slot.displayName === "string" ? slot.displayName : "",
+    lore: Array.isArray(slot.lore) ? slot.lore.filter((line): line is string => typeof line === "string") : [],
+    actionType: slot.actionType ?? "none",
+    actionValue: typeof slot.actionValue === "string" ? slot.actionValue : "",
+    extra: slot.extra && typeof slot.extra === "object" ? slot.extra : {}
+  };
+  });
+
+  const legacyTexts: GuiTextElement[] = Array.isArray(data.texts)
+    ? data.texts.filter((item): item is GuiTextElement => Boolean(item) && typeof item === "object" && typeof (item as GuiTextElement).id === "string" && typeof (item as GuiTextElement).text === "string").map((item) => {
+        const fontSize = Math.max(6, Math.min(32, Math.round(Number(item.fontSize) || 9)));
+        const width = Math.max(fontSize, Math.min(256, Math.round(Number(item.width) || 160)));
+        const height = Math.max(Math.ceil(fontSize * 1.35), Math.min(256, Math.round(Number(item.height) || 48)));
+        return {
+          ...item,
+          kind: "text" as const,
+          name: typeof item.name === "string" ? item.name : "텍스트",
+          text: item.text.slice(0, 2048),
+          x: Math.max(0, Math.min(256 - width, Math.round(Number(item.x) || 0))),
+          y: Math.max(0, Math.min(256 - height, Math.round(Number(item.y) || 0))),
+          width,
+          height,
+          fontSize,
+          fontFamily: isGuiFontFamily(item.fontFamily, customFonts) ? item.fontFamily : "malgun",
+          verticalAlign: normalizeVerticalAlign((item as GuiTextElement).verticalAlign),
+          color: typeof item.color === "string" && /^#[0-9a-f]{6}$/i.test(item.color) ? item.color : "#ffffff",
+          bold: Boolean(item.bold),
+          shadow: item.shadow !== false,
+          align: item.align === "center" || item.align === "right" ? item.align : "left",
+          visible: item.visible !== false,
+          locked: Boolean(item.locked)
+        };
+      })
+    : [];
+
+  const rawObjects = Array.isArray((data as Partial<GuiDocument>).designObjects)
+    ? (data as Partial<GuiDocument>).designObjects as unknown[]
+    : [];
+  if (rawObjects.length + legacyTexts.length > 128) throw new Error("디자인 객체는 최대 128개까지 지원합니다.");
+  const normalizedObjects: GuiDesignObject[] = rawObjects.flatMap((raw): GuiDesignObject[] => {
+    if (!raw || typeof raw !== "object") return [];
+    const item = raw as Partial<GuiDesignObject> & Record<string, unknown>;
+    const kind = item.kind;
+    if (kind !== "header" && kind !== "merged-field" && kind !== "button" && kind !== "image" && kind !== "text") return [];
+    const width = Math.max(kind === "text" ? 6 : 8, Math.min(256, Math.round(Number(item.width) || (kind === "text" ? 160 : 72))));
+    const height = Math.max(kind === "text" ? 9 : 8, Math.min(256, Math.round(Number(item.height) || (kind === "text" ? 48 : 22))));
+    const x = Math.max(0, Math.min(256 - width, Math.round(Number(item.x) || 0)));
+    const y = Math.max(0, Math.min(256 - height, Math.round(Number(item.y) || 0)));
+    const base = {
+      id: typeof item.id === "string" ? item.id : createId(kind),
+      name: typeof item.name === "string" ? item.name.slice(0, 80) : (kind === "text" ? "텍스트" : kind),
+      x, y, width, height,
+      visible: item.visible !== false,
+      locked: Boolean(item.locked)
+    };
+    const color = (value: unknown, fallback: string) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value) ? value : fallback;
+    const safeText = (value: unknown, fallback: string) => typeof value === "string" ? value.slice(0, 2048) : fallback;
+    const safeFont = (value: unknown) => Math.max(6, Math.min(32, Math.round(Number(value) || 9)));
+    const safeFamily = (value: unknown): GuiFontFamily => isGuiFontFamily(value, customFonts) ? value : "malgun";
+    if (kind === "text") return [{
+      ...base, kind, text: safeText(item.text, "새 텍스트"),
+      fontSize: safeFont(item.fontSize), fontFamily: safeFamily(item.fontFamily), color: color(item.color, "#ffffff"),
+      bold: Boolean(item.bold), shadow: item.shadow !== false, align: item.align === "center" || item.align === "right" ? item.align : "left", verticalAlign: normalizeVerticalAlign(item.verticalAlign)
+    }];
+    if (kind === "header") return [{
+      ...base, kind, text: safeText(item.text, "메뉴 제목"),
+      backgroundColor: color(item.backgroundColor, "#c6c6c6"), borderColor: color(item.borderColor, "#373737"),
+      textColor: color(item.textColor, "#404040"), fontSize: safeFont(item.fontSize), fontFamily: safeFamily(item.fontFamily),
+      bold: Boolean(item.bold), shadow: Boolean(item.shadow), align: item.align === "left" || item.align === "right" ? item.align : "center", verticalAlign: normalizeVerticalAlign(item.verticalAlign, "middle")
+    }];
+    if (kind === "merged-field") return [{
+      ...base, kind, label: safeText(item.label, "병합 영역"),
+      backgroundColor: color(item.backgroundColor, "#5c7896"), borderColor: color(item.borderColor, "#9fc7ed"),
+      textColor: color(item.textColor, "#ffffff"), fontSize: safeFont(item.fontSize), fontFamily: safeFamily(item.fontFamily),
+      bold: Boolean(item.bold), shadow: item.shadow !== false, verticalAlign: normalizeVerticalAlign(item.verticalAlign, "middle"), opacity: Math.max(0.05, Math.min(1, Number(item.opacity) || 0.28)),
+      slotIndices: Array.isArray(item.slotIndices) ? item.slotIndices.filter((index): index is number => Number.isInteger(index) && index >= 0 && index < 54).slice(0, 54) : []
+    }];
+    if (kind === "button") return [{
+      ...base, kind,
+      buttonStyle: item.buttonStyle === "flat" || item.buttonStyle === "outline" ? item.buttonStyle : "minecraft",
+      visualState: item.visualState === "disabled" ? "disabled" : "normal",
+      label: safeText(item.label, "새 버튼"),
+      backgroundColor: color(item.backgroundColor, "#d8c18a"), borderColor: color(item.borderColor, "#51452e"),
+      textColor: color(item.textColor, "#28231a"), fontSize: safeFont(item.fontSize), fontFamily: safeFamily(item.fontFamily),
+      bold: Boolean(item.bold), shadow: item.shadow !== false, align: item.align === "left" || item.align === "right" ? item.align : "center", verticalAlign: normalizeVerticalAlign(item.verticalAlign, "middle"),
+      actionType: typeof item.actionType === "string" ? item.actionType as ActionType : "none",
+      actionValue: safeText(item.actionValue, ""),
+      slotIndices: Array.isArray(item.slotIndices) ? [...new Set(item.slotIndices.filter((index): index is number => Number.isInteger(index) && index >= 0 && index < 54))].slice(0, 54) : []
+    }];
+    const dataUrl = typeof item.dataUrl === "string" && item.dataUrl.startsWith("data:image/") && item.dataUrl.length <= 8_000_000 ? item.dataUrl : "";
+    return [{ ...base, kind: "image", fileName: safeText(item.fileName, "image.png"), dataUrl, opacity: Math.max(0, Math.min(1, Number(item.opacity ?? 1))) }];
+  });
+  // Merge legacy text storage into the ordered visual layer stack. Texts are no
+  // longer forced above every image/button; their order is saved with layers.
+  const objectIds = new Set(normalizedObjects.map((object) => object.id));
+  for (const text of legacyTexts) if (!objectIds.has(text.id)) normalizedObjects.push(text);
+
+  return {
+    ...data,
+    schemaVersion: 4,
+    customFonts,
+    canvas: { ...data.canvas, showPlayerInventory, titleFontFamily, titleBold, titleShadow, hiddenSlotIndices },
+    slots: normalizedSlots,
+    texts: [],
+    designObjects: normalizedObjects
+  } as GuiDocument;
+}
+
+declare global {
+  interface Window {
+    mgui: MguiElectronApi;
+  }
+}
