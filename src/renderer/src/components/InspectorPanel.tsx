@@ -128,11 +128,13 @@ function ClickActionFields({
           {actionOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
       </Field>
-      {type !== "none" && (
+      {type === "buy" ? (
+        <div className="inspector-tip">가격과 통화는 상점 GUI의 슬롯 '고급' 설정에서 지정합니다. 지급할 아이템은 현재 슬롯의 Material과 수량을 사용합니다.</div>
+      ) : type !== "none" ? (
         <Field label="명령어 / 대상 값">
           <textarea rows={3} value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: warp spawn" />
         </Field>
-      )}
+      ) : null}
     </div>
   );
   return (
@@ -192,7 +194,7 @@ function specificFields(kind: GuiDocument["kind"], extra: SlotExtra, onChange: (
       return <>
         <ExtraField label="구매 가격" type="number" value={extra.price} onChange={(value) => set("price", value)} />
         <ExtraField label="통화 종류" value={extra.currency} onChange={(value) => set("currency", value)} />
-        <div className="inspector-tip">슬롯의 클릭 액션을 '구매'로 설정하면 Vault 경제를 사용해 잔액을 확인하고 돈을 차감한 뒤 해당 Material을 지급합니다. 자동 구매는 통화 'money' 또는 'vault'와 기본 Minecraft 아이템만 지원합니다.</div>
+        <div className="inspector-tip">슬롯의 클릭 액션을 '구매'로 설정하면 Vault 경제로 잔액 확인 및 차감 후 해당 Material을 지급합니다. 통화 입력은 'money' 또는 'vault'로 설정하세요. 서버에는 Vault와 Vault를 지원하는 경제 플러그인이 필요합니다. 기본 Minecraft 아이템만 자동 지급하며, 커스텀 아이템의 이름·Lore·인챈트는 별도 아이템 플러그인 명령어가 필요합니다.</div>
       </>;
     case "crafting":
       return <>
