@@ -67,24 +67,49 @@ function materialForDeluxeMenus(material: string): { value: string; customNamesp
   return { value: normalized.toUpperCase(), customNamespace: false };
 }
 
-function getSlotCommands(slot: GuiSlot, buttonLinks: GuiButtonObject[], warnings: string[]): string[] {
-  if (slot.actionType !== "none") {
-    if (buttonLinks.some((button) => button.actionType !== "none")) {
+function getActionForSide(
+  target: GuiSlot | GuiButtonObject,
+  side: "left" | "right"
+): { type: ActionType; value: string; legacy: boolean } {
+  const explicitType = side === "left" ? target.leftClickActionType : target.rightClickActionType;
+  const explicitValue = side === "left" ? target.leftClickActionValue : target.rightClickActionValue;
+  if (explicitType !== undefined) return { type: explicitType, value: explicitValue ?? "", legacy: false };
+  // Older schema-v4 projects stored a single action. Preserve it as left-click
+  // only so the exporter never silently duplicates it onto right-click.
+  if (side === "left" && target.actionType !== "none") {
+    return { type: target.actionType, value: target.actionValue, legacy: true };
+  }
+  return { type: "none", value: "", legacy: false };
+}
+
+function getSlotClickCommands(
+  slot: GuiSlot,
+  buttonLinks: GuiButtonObject[],
+  side: "left" | "right",
+  warnings: string[]
+): string[] {
+  const slotAction = getActionForSide(slot, side);
+  if (slotAction.type !== "none") {
+    if (slotAction.legacy) warnings.push(`슬롯 ${slot.slotIndex}: 기존 단일 액션을 좌클릭 액션으로 유지했습니다. 우클릭은 비워 두었습니다.`);
+    if (buttonLinks.some((button) => getActionForSide(button, side).type !== "none")) {
       warnings.push(`슬롯 ${slot.slotIndex}: 아이템 슬롯 액션과 버튼 액션이 함께 설정되어 있어 아이템 슬롯 액션을 우선했습니다.`);
     }
-    const mapped = commandLines(slot.actionType, slot.actionValue);
-    if (mapped.reason) warnings.push(`슬롯 ${slot.slotIndex}: ${mapped.reason}`);
+    const mapped = commandLines(slotAction.type, slotAction.value);
+    if (mapped.reason) warnings.push(`슬롯 ${slot.slotIndex} ${side === "left" ? "좌클릭" : "우클릭"}: ${mapped.reason}`);
     return mapped.commands;
   }
 
-  const activeButtons = buttonLinks.filter((button) => button.actionType !== "none");
+  const activeButtons = buttonLinks
+    .map((button) => ({ button, action: getActionForSide(button, side) }))
+    .filter((entry) => entry.action.type !== "none");
   if (activeButtons.length > 1) {
-    warnings.push(`슬롯 ${slot.slotIndex}: 여러 버튼이 같은 슬롯에 연결되어 버튼 액션을 내보내지 않았습니다.`);
+    warnings.push(`슬롯 ${slot.slotIndex}: 여러 버튼이 같은 ${side === "left" ? "좌클릭" : "우클릭"} 슬롯에 연결되어 버튼 액션을 내보내지 않았습니다.`);
     return [];
   }
   if (activeButtons.length === 1) {
-    const button = activeButtons[0];
-    const mapped = commandLines(button.actionType, button.actionValue);
+    const { button, action } = activeButtons[0];
+    if (action.legacy) warnings.push(`버튼 '${button.name}': 기존 단일 액션을 좌클릭으로 유지했습니다. 우클릭은 비워 두었습니다.`);
+    const mapped = commandLines(action.type, action.value);
     if (button.visualState === "disabled") {
       warnings.push(`버튼 '${button.name}': 비활성 표시는 편집기 미리보기 전용이며 DeluxeMenus의 클릭 차단 설정으로 변환되지 않습니다.`);
     }
@@ -147,7 +172,8 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     }
 
     const linkedButtons = buttonLinks.get(slot.slotIndex) ?? [];
-    const commands = getSlotCommands(slot, linkedButtons, warnings);
+    const leftCommands = getSlotClickCommands(slot, linkedButtons, "left", warnings);
+    const rightCommands = getSlotClickCommands(slot, linkedButtons, "right", warnings);
     const linkedButton = linkedButtons.length === 1 ? linkedButtons[0] : null;
     const displayName = slot.displayName.trim() || (linkedButton?.actionType !== "none" ? linkedButton?.label : "") || "";
 
@@ -160,12 +186,13 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       lines.push("    lore:");
       for (const loreLine of slot.lore) lines.push(`      - ${quoteYaml(loreLine)}`);
     }
-    if (commands.length > 0) {
-      // DeluxeMenus officially exposes separate left/right click command lists.
+    if (leftCommands.length > 0) {
       lines.push("    left_click_commands:");
-      for (const command of commands) lines.push(`      - ${command}`);
+      for (const command of leftCommands) lines.push(`      - ${command}`);
+    }
+    if (rightCommands.length > 0) {
       lines.push("    right_click_commands:");
-      for (const command of commands) lines.push(`      - ${command}`);
+      for (const command of rightCommands) lines.push(`      - ${command}`);
     }
     exportedItemCount += 1;
   }
