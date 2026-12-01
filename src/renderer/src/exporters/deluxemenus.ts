@@ -195,6 +195,12 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       lines.push("    lore:");
       for (const loreLine of slot.lore) lines.push(`      - ${quoteYaml(loreLine)}`);
     }
+    const enchantments = [...new Set((slot.enchantments ?? []).filter((entry) => /^[A-Z0-9_]+;[1-9][0-9]{0,2}$/.test(entry.trim())).map((entry) => entry.trim().toUpperCase()))];
+    if (enchantments.length > 0) {
+      lines.push("    enchantments:");
+      for (const enchantment of enchantments) lines.push(`      - ${quoteYaml(enchantment)}`);
+    }
+    if (slot.enchantmentGlintOverride === true) lines.push("    enchantment_glint_override: true");
     const itemFlags = [...new Set(slot.itemFlags ?? [])];
     if (itemFlags.length > 0) {
       lines.push("    item_flags:");
