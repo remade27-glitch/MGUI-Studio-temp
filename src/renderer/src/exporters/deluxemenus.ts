@@ -1,0 +1,182 @@
+import type { ActionType, GuiButtonObject, GuiDocument, GuiSlot } from "../types/gui";
+
+export interface DeluxeMenusExportResult {
+  yaml: string;
+  warnings: string[];
+  errors: string[];
+  exportedItemCount: number;
+  openCommand: string;
+}
+
+function quoteYaml(value: string): string {
+  // JSON string scalars are valid YAML double-quoted scalars and correctly
+  // escape quotes, backslashes, and line breaks.
+  return JSON.stringify(value);
+}
+
+function normalizeOpenCommand(value: string): string {
+  const first = value.trim().replace(/^\/+/, "").split(/\s+/)[0] ?? "";
+  const safe = first.replace(/[^a-zA-Z0-9_-]/g, "").toLowerCase();
+  return safe || "mgui_menu";
+}
+
+function commandLines(type: ActionType, value: string): { commands: string[]; reason?: string } {
+  const trimmed = value.trim();
+  const lines = trimmed.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
+  const removeSlash = (line: string) => line.replace(/^\/+/, "");
+
+  switch (type) {
+    case "none":
+      return { commands: [] };
+    case "player_command":
+      return lines.length
+        ? { commands: lines.map((line) => quoteCommand("[player]", removeSlash(line))) }
+        : { commands: [], reason: "플레이어 명령어 값이 비어 있습니다." };
+    case "console_command":
+      return lines.length
+        ? { commands: lines.map((line) => quoteCommand("[console]", removeSlash(line))) }
+        : { commands: [], reason: "콘솔 명령어 값이 비어 있습니다." };
+    case "open_gui":
+      return trimmed
+        ? { commands: [quoteCommand("[openguimenu]", trimmed)] }
+        : { commands: [], reason: "열 GUI 이름이 비어 있습니다." };
+    case "close_gui":
+      return { commands: [quoteYaml("[close]")] };
+    case "send_message":
+      return trimmed
+        ? { commands: [quoteYaml("[message] " + trimmed)] }
+        : { commands: [], reason: "메시지 내용이 비어 있습니다." };
+    default:
+      return {
+        commands: [],
+        reason: `'${type}' 액션은 DeluxeMenus 기본 클릭 명령어로 직접 변환할 수 없습니다. 서버 플러그인 명령어로 바꿔 주세요.`
+      };
+  }
+}
+
+function quoteCommand(prefix: string, value: string): string {
+  return quoteYaml(prefix + " " + value);
+}
+
+function materialForDeluxeMenus(material: string): { value: string; customNamespace: boolean } {
+  const normalized = material.trim();
+  if (normalized.toLowerCase().startsWith("minecraft:")) {
+    return { value: normalized.slice("minecraft:".length).toUpperCase(), customNamespace: false };
+  }
+  if (normalized.includes(":")) return { value: normalized, customNamespace: true };
+  return { value: normalized.toUpperCase(), customNamespace: false };
+}
+
+function getSlotCommands(slot: GuiSlot, buttonLinks: GuiButtonObject[], warnings: string[]): string[] {
+  if (slot.actionType !== "none") {
+    if (buttonLinks.some((button) => button.actionType !== "none")) {
+      warnings.push(`슬롯 ${slot.slotIndex}: 아이템 슬롯 액션과 버튼 액션이 함께 설정되어 있어 아이템 슬롯 액션을 우선했습니다.`);
+    }
+    const mapped = commandLines(slot.actionType, slot.actionValue);
+    if (mapped.reason) warnings.push(`슬롯 ${slot.slotIndex}: ${mapped.reason}`);
+    return mapped.commands;
+  }
+
+  const activeButtons = buttonLinks.filter((button) => button.actionType !== "none");
+  if (activeButtons.length > 1) {
+    warnings.push(`슬롯 ${slot.slotIndex}: 여러 버튼이 같은 슬롯에 연결되어 버튼 액션을 내보내지 않았습니다.`);
+    return [];
+  }
+  if (activeButtons.length === 1) {
+    const button = activeButtons[0];
+    const mapped = commandLines(button.actionType, button.actionValue);
+    if (button.visualState === "disabled") {
+      warnings.push(`버튼 '${button.name}': 비활성 표시는 편집기 미리보기 전용이며 DeluxeMenus의 클릭 차단 설정으로 변환되지 않습니다.`);
+    }
+    if (mapped.reason) warnings.push(`버튼 '${button.name}' · 슬롯 ${slot.slotIndex}: ${mapped.reason}`);
+    return mapped.commands;
+  }
+  return [];
+}
+
+export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenCommand: string): DeluxeMenusExportResult {
+  const warnings: string[] = [];
+  const errors: string[] = [];
+  const openCommand = normalizeOpenCommand(requestedOpenCommand);
+  if (openCommand !== requestedOpenCommand.trim().replace(/^\/+/, "").split(/\s+/)[0]?.replace(/[^a-zA-Z0-9_-]/g, "").toLowerCase()) {
+    warnings.push(`열기 명령어는 '${openCommand}'로 정리했습니다. 공백과 특수문자는 제거됩니다.`);
+  }
+
+  if (document.slots.length === 0) {
+    errors.push("내보낼 아이템 슬롯이 없습니다. 먼저 실제 아이템 슬롯을 하나 이상 배치해 주세요.");
+  }
+
+  const buttonLinks = new Map<number, GuiButtonObject[]>();
+  for (const object of document.designObjects) {
+    if (object.kind !== "button") continue;
+    if (object.actionType !== "none" && object.slotIndices.length === 0) {
+      warnings.push(`버튼 '${object.name}': 연결된 인벤토리 슬롯이 없어 DeluxeMenus 아이템으로 내보낼 수 없습니다.`);
+    }
+    for (const index of object.slotIndices) {
+      const current = buttonLinks.get(index) ?? [];
+      current.push(object);
+      buttonLinks.set(index, current);
+    }
+  }
+
+  const validSlots = [...document.slots]
+    .filter((slot) => Number.isInteger(slot.slotIndex) && slot.slotIndex >= 0 && slot.slotIndex < document.rows * 9)
+    .sort((a, b) => a.slotIndex - b.slotIndex);
+
+  for (const slot of document.slots) {
+    if (slot.slotIndex >= document.rows * 9) warnings.push(`슬롯 ${slot.slotIndex}: 현재 ${document.rows}행 GUI 범위 밖이라 제외했습니다.`);
+  }
+
+  const lines: string[] = [
+    `# Generated by MGUI Studio · ${document.name.replace(/[\r\n]/g, " ")}`,
+    `menu_title: ${quoteYaml(document.title || document.name)}`,
+    `open_command: ${quoteYaml(openCommand)}`,
+    `size: ${Math.max(1, Math.min(6, document.rows)) * 9}`,
+    "items:"
+  ];
+
+  if (validSlots.length === 0) {
+    lines.push("  {}");
+  }
+
+  let exportedItemCount = 0;
+  for (const slot of validSlots) {
+    const material = materialForDeluxeMenus(slot.material);
+    if (!material.value || !/^[a-zA-Z0-9_:-]+$/.test(material.value)) {
+      warnings.push(`슬롯 ${slot.slotIndex}: Material '${slot.material}' 형식이 올바르지 않아 제외했습니다.`);
+      continue;
+    }
+    if (material.customNamespace) {
+      warnings.push(`슬롯 ${slot.slotIndex}: 사용자 네임스페이스 Material '${material.value}'은 서버의 해당 아이템 플러그인 형식과 일치하는지 확인해야 합니다.`);
+    }
+
+    const linkedButtons = buttonLinks.get(slot.slotIndex) ?? [];
+    const commands = getSlotCommands(slot, linkedButtons, warnings);
+    const linkedButton = linkedButtons.length === 1 ? linkedButtons[0] : null;
+    const displayName = slot.displayName.trim() || (linkedButton?.actionType !== "none" ? linkedButton?.label : "") || "";
+
+    lines.push(`  ${quoteYaml("slot_" + slot.slotIndex)}:`);
+    lines.push(`    material: ${quoteYaml(material.value)}`);
+    lines.push(`    slot: ${slot.slotIndex}`);
+    if (slot.amount > 1) lines.push(`    amount: ${Math.max(1, Math.min(64, Math.round(slot.amount)))}`);
+    if (displayName) lines.push(`    display_name: ${quoteYaml(displayName)}`);
+    if (slot.lore.length > 0) {
+      lines.push("    lore:");
+      for (const loreLine of slot.lore) lines.push(`      - ${quoteYaml(loreLine)}`);
+    }
+    if (commands.length > 0) {
+      lines.push("    click_commands:");
+      for (const command of commands) lines.push(`      - ${command}`);
+    }
+    exportedItemCount += 1;
+  }
+
+  lines.push("");
+  return {
+    yaml: lines.join("\n"),
+    warnings: [...new Set(warnings)],
+    errors,
+    exportedItemCount,
+    openCommand
+  };
+}
