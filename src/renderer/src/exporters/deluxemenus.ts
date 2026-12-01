@@ -44,6 +44,10 @@ function commandLines(type: ActionType, value: string): { commands: string[]; re
       return { commands: [quoteYaml("[close]")] };
     case "refresh_gui":
       return { commands: [quoteYaml("[refresh]")] };
+    case "broadcast_message":
+      return trimmed
+        ? { commands: [quoteYaml("[broadcast] " + trimmed)] }
+        : { commands: [], reason: "전체 공지 내용이 비어 있습니다." };
     case "send_message":
       return trimmed
         ? { commands: [quoteYaml("[message] " + trimmed)] }
