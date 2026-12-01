@@ -1158,12 +1158,13 @@ function App() {
     const canvas = canvasRef.current;
     if (!canvas || (tool !== "pencil" && tool !== "eraser")) return;
 
-    const handleRawPointerUpdate = (event: PointerEvent) => {
+    const handleRawPointerUpdate = (event: Event) => {
+      const pointerEvent = event as PointerEvent;
       const bounds = canvas.getBoundingClientRect();
       if (bounds.width <= 0 || bounds.height <= 0) return;
       let sample = event;
       try {
-        const coalesced = event.getCoalescedEvents?.();
+        const coalesced = pointerEvent.getCoalescedEvents?.();
         if (coalesced && coalesced.length > 0) sample = coalesced[coalesced.length - 1];
       } catch {
         // Chromium 환경에서 coalesced samples를 지원하지 않으면 원본 이벤트를 사용합니다.
@@ -3336,7 +3337,7 @@ function App() {
     const getArtwork = <T,>(key: string, fallback: T): T =>
       artwork[key] === undefined ? fallback : artwork[key] as T;
     const validZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number(getEditor("zoom", 300)) || 300));
-    const validMode: Mode = getEditor("mode", "vanilla") === "custom" ? "custom" : "vanilla";
+    const validMode: Mode = getEditor<string>("mode", "vanilla") === "custom" ? "custom" : "vanilla";
     const savedTool = getEditor<string>("tool", "pencil");
     const validTool: Tool = ["select", "move", "pencil", "eraser", "fill", "eyedropper", "line", "rectangle", "ellipse"].includes(savedTool)
       ? savedTool as Tool
@@ -3391,7 +3392,7 @@ function App() {
     vanillaWorkbenchBackupRef.current = restoredBackup;
     setVanillaWorkbenchActive(vanillaWorkbenchActiveRef.current);
     setVanillaWorkbenchRegions(regions);
-    setShowVanillaLibrary(getEditor("showVanillaLibrary", false) === true);
+    setShowVanillaLibrary(getEditor<boolean>("showVanillaLibrary", false) === true);
     setSelectedVanillaPage(getEditor("selectedVanillaPage", "인벤토리"));
     setMode(validMode);
     setSelected(getEditor("selected", "인벤토리"));
@@ -3404,15 +3405,15 @@ function App() {
     setColor(typeof getEditor("color", "#FFFFFF") === "string" ? getEditor("color", "#FFFFFF") : "#FFFFFF");
     setBrushSize(Math.max(1, Math.min(MAX_BRUSH_SIZE, Number(getEditor("brushSize", 1)) || 1)));
     setBrushOpacity(Math.max(1, Math.min(100, Number(getEditor("brushOpacity", 100)) || 100)));
-    setBrushShape(getEditor("brushShape", "square") === "circle" ? "circle" : "square");
-    setShapeFillMode(getEditor("shapeFillMode", "outline") === "filled" ? "filled" : "outline");
+    setBrushShape(getEditor<string>("brushShape", "square") === "circle" ? "circle" : "square");
+    setShapeFillMode(getEditor<string>("shapeFillMode", "outline") === "filled" ? "filled" : "outline");
     setFillTolerance(Math.max(0, Math.min(255, Number(getEditor("fillTolerance", 0)) || 0)));
-    setPixelPerfectEnabled(getEditor("pixelPerfectEnabled", false) === true);
+    setPixelPerfectEnabled(getEditor<boolean>("pixelPerfectEnabled", false) === true);
     setPaletteColors(palette.length > 0 ? palette : DEFAULT_PALETTE);
     setSelectedPaletteColor(getEditor<string | null>("selectedPaletteColor", null));
     setReplaceSourceColor(getEditor("replaceSourceColor", "#FFFFFF"));
     setReplaceTolerance(Math.max(0, Math.min(255, Number(getEditor("replaceTolerance", 0)) || 0)));
-    setSelectionMoveStep(getEditor("selectionMoveStep", 1) === 10 ? 10 : 1);
+    setSelectionMoveStep(getEditor<number>("selectionMoveStep", 1) === 10 ? 10 : 1);
     setTextureCategoryFilter(getEditor("textureCategoryFilter", "전체"));
     setTextureSearch(getEditor("textureSearch", ""));
     setTextureListLimit(Math.max(INITIAL_TEXTURE_LIST_LIMIT, Number(getEditor("textureListLimit", INITIAL_TEXTURE_LIST_LIMIT)) || INITIAL_TEXTURE_LIST_LIMIT));
@@ -3421,11 +3422,11 @@ function App() {
     setSelectedWorkbenchTexturePath(getEditor<string | null>("selectedWorkbenchTexturePath", null));
     const savedFurnaceType = getEditor<string>("selectedFurnaceType", "furnace");
     setSelectedFurnaceType(savedFurnaceType === "blast_furnace" || savedFurnaceType === "smoker" ? savedFurnaceType : "furnace");
-    setSelectedChestSize(getEditor("selectedChestSize", "single") === "double" ? "double" : "single");
+    setSelectedChestSize(getEditor<string>("selectedChestSize", "single") === "double" ? "double" : "single");
     setSelectedInventorySlotTitle(getEditor("selectedInventorySlotTitle", ""));
     const savedHorseMountType = getEditor<string>("horseMountType", "horse");
     setHorseMountType(savedHorseMountType === "donkey" || savedHorseMountType === "llama" ? savedHorseMountType : "horse");
-    setHorseHasChest(getEditor("horseHasChest", false) === true);
+    setHorseHasChest(getEditor<boolean>("horseHasChest", false) === true);
     setLlamaCargoColumns(Math.max(1, Math.min(15, Number(getEditor("llamaCargoColumns", 5)) || 5)));
     setWidgetAssetSearch(getEditor("widgetAssetSearch", ""));
     setCreativeInventoryAssetSearch(getEditor("creativeInventoryAssetSearch", ""));
