@@ -3008,6 +3008,8 @@ function App() {
 
   function saveMguiProject() {
     try {
+      // 통합 GUI 편집 중인 경우 최신 레이어 픽셀을 텍스처 데이터에도 반영합니다.
+      if (vanillaWorkbenchActiveRef.current) syncVanillaWorkbenchTextures();
       const project: MguiProjectFile = {
         format: "MGUI_STUDIO_PROJECT",
         version: 1,
@@ -3359,10 +3361,12 @@ function App() {
     setSelectedTexturePath(getEditor("selectedTexturePath", null));
     setSelectedHudTexturePath(getEditor("selectedHudTexturePath", null));
     setSelectedWorkbenchTexturePath(getEditor("selectedWorkbenchTexturePath", null));
-    setSelectedFurnaceType(getEditor("selectedFurnaceType", "furnace"));
+    const savedFurnaceType = getEditor<string>("selectedFurnaceType", "furnace");
+    setSelectedFurnaceType(savedFurnaceType === "blast_furnace" || savedFurnaceType === "smoker" ? savedFurnaceType : "furnace");
     setSelectedChestSize(getEditor("selectedChestSize", "single") === "double" ? "double" : "single");
     setSelectedInventorySlotTitle(getEditor("selectedInventorySlotTitle", ""));
-    setHorseMountType(getEditor("horseMountType", "horse"));
+    const savedHorseMountType = getEditor<string>("horseMountType", "horse");
+    setHorseMountType(savedHorseMountType === "donkey" || savedHorseMountType === "llama" ? savedHorseMountType : "horse");
     setHorseHasChest(getEditor("horseHasChest", false) === true);
     setLlamaCargoColumns(Math.max(1, Math.min(15, Number(getEditor("llamaCargoColumns", 5)) || 5)));
     setWidgetAssetSearch(getEditor("widgetAssetSearch", ""));
@@ -6012,6 +6016,14 @@ function App() {
 
   return (
     <main className="studio">
+      <input
+        ref={projectInputRef}
+        type="file"
+        accept=".mgui,application/json"
+        aria-label="MGUI 프로젝트 파일 열기"
+        onChange={handleProjectFileChange}
+        style={{ display: "none" }}
+      />
       <header className="topbar">
         <div className="brand">
           <div className="brand-icon">M</div>
@@ -6020,8 +6032,10 @@ function App() {
             <div className="brand-subtitle">MINECRAFT GUI CREATOR</div>
           </div>
         </div>
-        <div className="project-name"><span className="status-dot" />새 프로젝트 {!saved && <span className="unsaved">*</span>}</div>
+        <div className="project-name"><span className="status-dot" />{projectName} {!saved && <span className="unsaved">*</span>}</div>
         <div className="top-actions">
+          <button type="button" onClick={saveMguiProject} title="캔버스, 레이어, GUI 텍스처와 편집 설정을 .mgui 프로젝트로 저장">프로젝트 저장</button>
+          <button type="button" onClick={() => projectInputRef.current?.click()} title="저장한 .mgui 프로젝트 열기">프로젝트 열기</button>
           <button onClick={isVanillaWorkbench ? () => { syncVanillaWorkbenchTextures(); setNotice(`${isSettingsMenuWorkbench ? "설정 메뉴" : isTitleScreenWorkbench ? "타이틀 화면" : isPauseMenuWorkbench ? "일시 정지 메뉴" : isAdvancementsWorkbench ? "발전 과제" : isCreativeInventoryWorkbench ? "크리에이티브 인벤토리" : isBookWorkbench ? "책 GUI" : isCrafterWorkbench ? "자동 제작기" : isHudWorkbench ? "HUD" : "인벤토리"} 텍스처를 미리보기 데이터에 반영했습니다.`); } : downloadPng}>{isVanillaWorkbench ? "미리보기 갱신" : "PNG 저장"}</button>
           <button onClick={undo} disabled={!canUndo}>실행 취소</button>
           <button onClick={redo} disabled={!canRedo}>다시 실행</button>
