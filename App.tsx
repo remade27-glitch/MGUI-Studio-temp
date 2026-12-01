@@ -3029,6 +3029,9 @@ function App() {
     const normalizedProjectName = projectName.trim().slice(0, 80) || "새 프로젝트";
 
     try {
+      setNotice("프로젝트 데이터를 저장 파일로 준비하고 있습니다...");
+      // 저장 준비 상태가 화면에 먼저 표시되도록 현재 프레임을 양보합니다.
+      await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
       // 통합 GUI 편집 중인 경우 최신 레이어 픽셀을 텍스처 데이터에도 반영합니다.
       if (vanillaWorkbenchActiveRef.current) syncVanillaWorkbenchTextures();
       const project: MguiProjectFile = {
@@ -3170,7 +3173,9 @@ function App() {
             setNotice("프로젝트 저장을 취소했습니다.");
             return;
           }
-          throw pickerError;
+          // Electron 환경에서 파일 저장 API가 존재해도 실행 권한/지원 문제로 실패하면
+          // 브라우저 다운로드 방식으로 다시 시도합니다.
+          console.warn("Native project save picker failed; using download fallback:", pickerError);
         }
       }
 
@@ -3192,7 +3197,7 @@ function App() {
       setSaved(true);
       setNotice(savedWithFilePicker
         ? `프로젝트를 ${fileName} 파일로 저장했습니다. 캔버스 레이어 ${project.canvas.layers.length}개와 GUI 텍스처 ${project.library.importedTextures.length}개가 포함되었습니다.`
-        : `${fileName} 다운로드를 시작했습니다. 다운로드 폴더에서 저장된 파일을 확인해 주세요. 레이어 ${project.canvas.layers.length}개 · 텍스처 ${project.library.importedTextures.length}개`);
+        : `${fileName} 다운로드를 요청했습니다. 브라우저/앱의 다운로드 목록 또는 Windows 다운로드 폴더를 확인해 주세요. 레이어 ${project.canvas.layers.length}개 · 텍스처 ${project.library.importedTextures.length}개`);
     } catch (error) {
       console.error("MGUI project save failed:", error);
       const detail = error instanceof Error ? error.message : String(error);
