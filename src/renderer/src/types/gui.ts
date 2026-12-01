@@ -49,7 +49,10 @@ export const GUI_ITEM_FLAGS = [
 export type GuiItemFlag = (typeof GUI_ITEM_FLAGS)[number];
 
 export interface SlotExtra {
+  /** Shop purchase price (Vault economy). */
   price?: number;
+  /** Shop sell reward (Vault economy). */
+  sellPrice?: number;
   currency?: string;
   recipe?: string;
   resultAmount?: number;
@@ -393,6 +396,7 @@ export function createSlot(slotIndex: number, kind: GuiKind, rows = 6, showPlaye
 
   if (kind === "shop") {
     extra.price = 100;
+    extra.sellPrice = 0;
     extra.currency = "money";
   } else if (kind === "crafting") {
     extra.recipe = "";
