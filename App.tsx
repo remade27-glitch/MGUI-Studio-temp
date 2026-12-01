@@ -3029,9 +3029,9 @@ function App() {
     const normalizedProjectName = projectName.trim().slice(0, 80) || "새 프로젝트";
 
     try {
-      setNotice("프로젝트 데이터를 저장 파일로 준비하고 있습니다...");
-      // 저장 준비 상태가 화면에 먼저 표시되도록 현재 프레임을 양보합니다.
-      await new Promise<void>((resolve) => window.requestAnimationFrame(() => resolve()));
+      // 파일 저장 대화상자는 사용자 클릭 권한이 유지된 상태에서 열어야 하므로
+      // 저장창 호출 전에는 비동기 대기나 프레임 양보를 하지 않습니다.
+      setNotice("프로젝트 저장 파일을 준비하고 있습니다...");
       // 통합 GUI 편집 중인 경우 최신 레이어 픽셀을 텍스처 데이터에도 반영합니다.
       if (vanillaWorkbenchActiveRef.current) syncVanillaWorkbenchTextures();
       const project: MguiProjectFile = {
