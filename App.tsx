@@ -1162,7 +1162,7 @@ function App() {
       const pointerEvent = event as PointerEvent;
       const bounds = canvas.getBoundingClientRect();
       if (bounds.width <= 0 || bounds.height <= 0) return;
-      let sample = event;
+      let sample: PointerEvent = pointerEvent;
       try {
         const coalesced = pointerEvent.getCoalescedEvents?.();
         if (coalesced && coalesced.length > 0) sample = coalesced[coalesced.length - 1];
