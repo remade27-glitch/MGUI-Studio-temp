@@ -73,6 +73,10 @@ export interface GuiSlot {
   leftClickActionValue?: string;
   rightClickActionType?: ActionType;
   rightClickActionValue?: string;
+  shiftLeftClickActionType?: ActionType;
+  shiftLeftClickActionValue?: string;
+  shiftRightClickActionType?: ActionType;
+  shiftRightClickActionValue?: string;
   actionType: ActionType;
   actionValue: string;
   extra: SlotExtra;
@@ -191,6 +195,10 @@ export interface GuiButtonObject extends GuiDesignObjectBase {
   leftClickActionValue?: string;
   rightClickActionType?: ActionType;
   rightClickActionValue?: string;
+  shiftLeftClickActionType?: ActionType;
+  shiftLeftClickActionValue?: string;
+  shiftRightClickActionType?: ActionType;
+  shiftRightClickActionValue?: string;
   actionType: ActionType;
   actionValue: string;
   slotIndices: number[];
@@ -586,6 +594,10 @@ export function validateGuiDocument(value: unknown): GuiDocument {
       leftClickActionValue: typeof item.leftClickActionValue === "string" ? safeText(item.leftClickActionValue, "") : undefined,
       rightClickActionType: typeof item.rightClickActionType === "string" ? item.rightClickActionType as ActionType : undefined,
       rightClickActionValue: typeof item.rightClickActionValue === "string" ? safeText(item.rightClickActionValue, "") : undefined,
+      shiftLeftClickActionType: typeof item.shiftLeftClickActionType === "string" ? item.shiftLeftClickActionType as ActionType : undefined,
+      shiftLeftClickActionValue: typeof item.shiftLeftClickActionValue === "string" ? safeText(item.shiftLeftClickActionValue, "") : undefined,
+      shiftRightClickActionType: typeof item.shiftRightClickActionType === "string" ? item.shiftRightClickActionType as ActionType : undefined,
+      shiftRightClickActionValue: typeof item.shiftRightClickActionValue === "string" ? safeText(item.shiftRightClickActionValue, "") : undefined,
       slotIndices: Array.isArray(item.slotIndices) ? [...new Set(item.slotIndices.filter((index): index is number => Number.isInteger(index) && index >= 0 && index < 54))].slice(0, 54) : []
     }];
     const dataUrl = typeof item.dataUrl === "string" && item.dataUrl.startsWith("data:image/") && item.dataUrl.length <= 8_000_000 ? item.dataUrl : "";
