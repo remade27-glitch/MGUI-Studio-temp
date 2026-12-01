@@ -147,6 +147,10 @@ function InspectorPanelComponent({
   const fontOptions = getGuiFontOptions(document.customFonts ?? []);
   const [activeTab, setActiveTab] = useState<"basic" | "actions" | "advanced">("basic");
   const updateExtra = (extra: SlotExtra) => onSlotChange({ extra });
+  const otherButtonSlotIndices = new Set<number>(document.designObjects.flatMap((object) =>
+    object.kind === "button" && object.id !== designObject?.id ? object.slotIndices : []
+  ));
+  const occupiedItemSlotIndices = new Set(document.slots.map((item) => item.slotIndex));
 
   return (
     <aside className="inspector-panel">
@@ -244,6 +248,9 @@ function InspectorPanelComponent({
             <>
               <div className="inspector-section">
                 <h3>버튼 디자인</h3>
+                <Field label="버튼 외형"><select value={designObject.buttonStyle} onChange={(event) => onDesignObjectChange({ buttonStyle: event.target.value as typeof designObject.buttonStyle })}><option value="minecraft">Minecraft 기본 입체형</option><option value="flat">평면형</option><option value="outline">테두리형</option></select></Field>
+                <Field label="미리보기 상태"><select value={designObject.visualState} onChange={(event) => onDesignObjectChange({ visualState: event.target.value as typeof designObject.visualState })}><option value="normal">일반</option><option value="disabled">비활성 표시</option></select></Field>
+                <div className="inspector-tip">비활성 표시는 편집기 미리보기용입니다. 실제 게임에서 클릭을 막는 기능은 대상 플러그인 출력 단계에서 지원 여부를 확인해야 합니다.</div>
                 <Field label="버튼 텍스트"><input value={designObject.label} onChange={(event) => onDesignObjectChange({ label: event.target.value })} /></Field>
                 <div className="field-grid two-columns">
                   <Field label="배경색"><input type="color" value={designObject.backgroundColor} onChange={(event) => onDesignObjectChange({ backgroundColor: event.target.value })} /></Field>
@@ -260,11 +267,36 @@ function InspectorPanelComponent({
                 <div className="inspector-tip">연결된 슬롯: {designObject.slotIndices.length ? designObject.slotIndices.join(", ") : "슬롯 위에서 생성되지 않음"}</div>
               </div>
               <div className="inspector-section">
+                <h3>클릭 슬롯 연결</h3>
+                <div className="inspector-tip">아래 슬롯 선택은 버튼의 시각 디자인 위치·크기와 독립적으로 저장됩니다. 버튼 그림을 옮기거나 크기를 바꿔도 클릭 연결은 자동으로 이동하지 않습니다.</div>
+                <div className="button-slot-map" role="group" aria-label="버튼 클릭 슬롯 선택">
+                  {Array.from({ length: Math.max(1, Math.min(6, document.rows)) * 9 }, (_, slotIndex) => {
+                    const linked = designObject.slotIndices.includes(slotIndex);
+                    const assignedToOtherButton = otherButtonSlotIndices.has(slotIndex);
+                    return (
+                      <button key={slotIndex} type="button" className={`button-slot-cell${linked ? " is-linked" : ""}${assignedToOtherButton ? " is-owned" : ""}`} aria-pressed={linked} disabled={assignedToOtherButton && !linked}
+                        title={assignedToOtherButton ? "다른 버튼에 이미 연결된 슬롯입니다." : occupiedItemSlotIndices.has(slotIndex) ? "슬롯 " + slotIndex + " · 아이템 슬롯과 겹칩니다." : "슬롯 " + slotIndex + " 연결"}
+                        onClick={() => {
+                          const next = linked ? designObject.slotIndices.filter((index) => index !== slotIndex) : [...designObject.slotIndices, slotIndex].sort((a, b) => a - b);
+                          onDesignObjectChange({ slotIndices: next });
+                        }}>
+                        {slotIndex}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="button-slot-summary"><span>연결된 클릭 슬롯: <strong>{designObject.slotIndices.length}개</strong></span><button type="button" disabled={designObject.slotIndices.length === 0} onClick={() => onDesignObjectChange({ slotIndices: [] })}>전체 해제</button></div>
+                {designObject.slotIndices.some((index) => index >= document.rows * 9) && <div className="inspector-warning">현재 GUI 행 수 밖의 슬롯 연결이 있습니다. <button type="button" onClick={() => onDesignObjectChange({ slotIndices: designObject.slotIndices.filter((index) => index < document.rows * 9) })}>범위 밖 연결 정리</button></div>}
+                {designObject.slotIndices.some((index) => occupiedItemSlotIndices.has(index)) && <div className="inspector-warning">아이템 슬롯과 버튼 클릭 연결이 겹칩니다. 두 객체에 서로 다른 액션을 설정하면 실제 플러그인에서 충돌할 수 있습니다.</div>}
+                {designObject.slotIndices.some((index) => otherButtonSlotIndices.has(index)) && <div className="inspector-warning">다른 버튼과 중복 연결된 슬롯이 있습니다. 중복 연결 중 하나를 해제해 주세요.</div>}
+              </div>
+              <div className="inspector-section">
                 <h3>버튼 클릭 액션</h3>
                 <Field label="동작 종류"><select value={designObject.actionType} onChange={(event) => onDesignObjectChange({ actionType: event.target.value as typeof designObject.actionType })}>
                   <option value="none">동작 없음</option><option value="player_command">플레이어 명령어</option><option value="console_command">콘솔 명령어</option><option value="open_gui">GUI 열기</option><option value="close_gui">GUI 닫기</option><option value="next_page">다음 페이지</option><option value="previous_page">이전 페이지</option><option value="send_message">메시지</option><option value="buy">구매</option><option value="sell">판매</option>
                 </select></Field>
                 {designObject.actionType !== "none" && <Field label="명령어 / 대상 값"><textarea rows={3} value={designObject.actionValue} onChange={(event) => onDesignObjectChange({ actionValue: event.target.value })} /></Field>}
+                {designObject.actionType !== "none" && designObject.slotIndices.length === 0 && <div className="inspector-warning">액션이 설정되어 있지만 연결된 클릭 슬롯이 없습니다. 위의 클릭 슬롯 연결에서 하나 이상 선택해 주세요.</div>}
                 <div className="inspector-tip">현재 액션은 MGUI 공통 프로젝트 데이터로 저장됩니다. 실제 플러그인 설정 출력은 해당 플러그인의 지원 문법을 검증한 뒤 연결합니다.</div>
               </div>
             </>
