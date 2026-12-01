@@ -42,6 +42,8 @@ function commandLines(type: ActionType, value: string): { commands: string[]; re
         : { commands: [], reason: "열 GUI 이름이 비어 있습니다." };
     case "close_gui":
       return { commands: [quoteYaml("[close]")] };
+    case "refresh_gui":
+      return { commands: [quoteYaml("[refresh]")] };
     case "send_message":
       return trimmed
         ? { commands: [quoteYaml("[message] " + trimmed)] }
