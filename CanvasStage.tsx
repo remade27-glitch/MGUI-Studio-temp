@@ -339,11 +339,32 @@ function drawDesignObject(
     context.globalAlpha = 1;
     if (object.label.trim()) drawRichMinecraftText(textContext, object.label, { x: position.x + 3, y: position.y + 3, width: object.width - 6, height: object.height - 6 }, { fontSize: object.fontSize, fontFamily: object.fontFamily, customFonts, color: object.textColor, bold: object.bold, align: "center", verticalAlign: object.verticalAlign, shadow: object.shadow, maxLines: 2 });
   } else if (object.kind === "button") {
-    context.fillStyle = object.backgroundColor; context.fillRect(position.x, position.y, object.width, object.height);
-    context.strokeStyle = object.borderColor; context.lineWidth = 1.5; context.strokeRect(position.x + 0.75, position.y + 0.75, object.width - 1.5, object.height - 1.5);
-    context.fillStyle = "rgba(255,255,255,.28)"; context.fillRect(position.x + 2, position.y + 2, Math.max(0, object.width - 4), 1);
-    context.fillStyle = "rgba(0,0,0,.16)"; context.fillRect(position.x + 2, position.y + object.height - 3, Math.max(0, object.width - 4), 1);
-    drawRichMinecraftText(textContext, object.label, { x: position.x + 3, y: position.y + 3, width: object.width - 6, height: object.height - 6 }, { fontSize: object.fontSize, fontFamily: object.fontFamily, customFonts, color: object.textColor, bold: object.bold, align: object.align, verticalAlign: object.verticalAlign, shadow: object.shadow, maxLines: 3 });
+    const isDisabledPreview = object.visualState === "disabled";
+    context.save();
+    context.globalAlpha = isDisabledPreview ? 0.55 : 1;
+    if (object.buttonStyle === "outline") {
+      context.globalAlpha *= 0.14;
+      context.fillStyle = object.backgroundColor;
+      context.fillRect(position.x, position.y, object.width, object.height);
+      context.globalAlpha = isDisabledPreview ? 0.55 : 1;
+      context.strokeStyle = object.borderColor;
+      context.lineWidth = 1.25;
+      context.strokeRect(position.x + 0.625, position.y + 0.625, object.width - 1.25, object.height - 1.25);
+    } else {
+      context.fillStyle = object.backgroundColor;
+      context.fillRect(position.x, position.y, object.width, object.height);
+      context.strokeStyle = object.borderColor;
+      context.lineWidth = object.buttonStyle === "minecraft" ? 1.5 : 1;
+      context.strokeRect(position.x + 0.5, position.y + 0.5, object.width - 1, object.height - 1);
+      if (object.buttonStyle === "minecraft") {
+        context.fillStyle = "rgba(255,255,255,.28)";
+        context.fillRect(position.x + 2, position.y + 2, Math.max(0, object.width - 4), 1);
+        context.fillStyle = "rgba(0,0,0,.16)";
+        context.fillRect(position.x + 2, position.y + object.height - 3, Math.max(0, object.width - 4), 1);
+      }
+    }
+    context.restore();
+    drawRichMinecraftText(textContext, object.label, { x: position.x + 3, y: position.y + 3, width: object.width - 6, height: object.height - 6 }, { fontSize: object.fontSize, fontFamily: object.fontFamily, customFonts, color: isDisabledPreview ? "#8b8b8b" : object.textColor, bold: object.bold, align: object.align, verticalAlign: object.verticalAlign, shadow: object.shadow, maxLines: 3 });
   } else if (object.kind === "image") {
     if (object.dataUrl) {
       let image = imageCache.get(object.dataUrl);
@@ -611,6 +632,23 @@ function drawCanvas(
       : object;
     const selected = object.kind === "text" ? object.id === props.selectedTextId : object.id === props.selectedObjectId;
     drawDesignObject(context, textContext, renderObject, position, selected, guiImageCache, onImageReady, props.customFonts);
+  }
+
+  // Editor-only click target overlay: button art can move without changing these slot targets.
+  const selectedButton = props.designObjects.find((object) => object.kind === "button" && object.id === props.selectedObjectId);
+  if (selectedButton && selectedButton.kind === "button" && selectedButton.slotIndices.length > 0) {
+    context.save();
+    context.fillStyle = "rgba(54, 190, 220, .16)";
+    context.strokeStyle = "#59d7ee";
+    context.lineWidth = 1;
+    context.setLineDash([2, 2]);
+    for (const slotIndex of selectedButton.slotIndices) {
+      if (!Number.isInteger(slotIndex) || slotIndex < 0 || slotIndex >= props.rows * 9) continue;
+      const slotPosition = getInventorySlotPosition(slotIndex, props.rows, props.showPlayerInventory);
+      context.fillRect(slotPosition.x + 1, slotPosition.y + 1, SLOT_SIZE - 2, SLOT_SIZE - 2);
+      context.strokeRect(slotPosition.x + 0.5, slotPosition.y + 0.5, SLOT_SIZE - 1, SLOT_SIZE - 1);
+    }
+    context.restore();
   }
 
   if (drag?.kind === "hide-slots") {
