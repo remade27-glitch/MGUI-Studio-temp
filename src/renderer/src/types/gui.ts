@@ -35,7 +35,8 @@ export type ActionType =
   | "sell"
   | "craft"
   | "claim_reward"
-  | "upgrade";
+  | "upgrade"
+  | "refresh_gui";
 
 export const GUI_ITEM_FLAGS = [
   "HIDE_ATTRIBUTES",
