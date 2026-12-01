@@ -37,6 +37,17 @@ export type ActionType =
   | "claim_reward"
   | "upgrade";
 
+export const GUI_ITEM_FLAGS = [
+  "HIDE_ATTRIBUTES",
+  "HIDE_ENCHANTS",
+  "HIDE_UNBREAKABLE",
+  "HIDE_DESTROYS",
+  "HIDE_PLACED_ON",
+  "HIDE_POTION_EFFECTS"
+] as const;
+
+export type GuiItemFlag = (typeof GUI_ITEM_FLAGS)[number];
+
 export interface SlotExtra {
   price?: number;
   currency?: string;
@@ -68,6 +79,8 @@ export interface GuiSlot {
   amount: number;
   displayName: string;
   lore: string[];
+  /** DeluxeMenus item flags hide selected vanilla tooltip sections. */
+  itemFlags?: GuiItemFlag[];
   /** Independent DeluxeMenus-compatible click actions. Legacy actionType remains for older projects. */
   leftClickActionType?: ActionType;
   leftClickActionValue?: string;
@@ -509,6 +522,9 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     amount: Math.max(1, Math.min(64, Math.round(Number(slot.amount) || 1))),
     displayName: typeof slot.displayName === "string" ? slot.displayName : "",
     lore: Array.isArray(slot.lore) ? slot.lore.filter((line): line is string => typeof line === "string") : [],
+    itemFlags: Array.isArray(slot.itemFlags)
+      ? [...new Set(slot.itemFlags.filter((flag): flag is GuiItemFlag => GUI_ITEM_FLAGS.includes(flag)))]
+      : [],
     actionType: slot.actionType ?? "none",
     actionValue: typeof slot.actionValue === "string" ? slot.actionValue : "",
     extra: slot.extra && typeof slot.extra === "object" ? slot.extra : {}
