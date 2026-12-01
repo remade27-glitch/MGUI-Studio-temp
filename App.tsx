@@ -3010,6 +3010,10 @@ function App() {
   }
 
   function saveMguiProject() {
+    const requestedName = window.prompt("저장할 프로젝트 이름을 입력하세요.", projectName);
+    if (requestedName === null) return;
+    const normalizedProjectName = requestedName.trim().slice(0, 80) || "새 프로젝트";
+
     try {
       // 통합 GUI 편집 중인 경우 최신 레이어 픽셀을 텍스처 데이터에도 반영합니다.
       if (vanillaWorkbenchActiveRef.current) syncVanillaWorkbenchTextures();
@@ -3017,7 +3021,7 @@ function App() {
         format: "MGUI_STUDIO_PROJECT",
         version: 1,
         savedAt: new Date().toISOString(),
-        projectName,
+        projectName: normalizedProjectName,
         canvas: {
           width: sizeRef.current.width,
           height: sizeRef.current.height,
@@ -3131,7 +3135,7 @@ function App() {
         return;
       }
 
-      const safeName = projectName.trim().replace(/[\\/:*?"<>|]/g, "-") || "새 프로젝트";
+      const safeName = normalizedProjectName.replace(/[\\/:*?"<>|]/g, "-") || "새 프로젝트";
       const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
@@ -3140,6 +3144,7 @@ function App() {
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      setProjectName(normalizedProjectName);
       setSaved(true);
       setNotice(`프로젝트를 ${link.download} 파일로 저장했습니다. 캔버스 레이어 ${project.canvas.layers.length}개와 GUI 텍스처 ${project.library.importedTextures.length}개가 포함되었습니다.`);
     } catch (error) {
