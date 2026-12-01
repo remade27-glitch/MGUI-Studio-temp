@@ -3250,29 +3250,78 @@ function App() {
       } satisfies ImportedTexture;
     });
 
-    const regions = Array.isArray(canvasData.workbenchRegions)
-      ? canvasData.workbenchRegions.filter((item): item is VanillaWorkbenchRegion => isRecord(item)
-        && typeof item.texturePath === "string"
-        && [item.x, item.y, item.drawWidth, item.drawHeight, item.sourceWidth, item.sourceHeight, item.scale].every((value) => Number.isFinite(Number(value)))
-      ).map((region) => ({
-        texturePath: region.texturePath,
-        x: Number(region.x),
-        y: Number(region.y),
-        drawWidth: Number(region.drawWidth),
-        drawHeight: Number(region.drawHeight),
-        sourceWidth: Number(region.sourceWidth),
-        sourceHeight: Number(region.sourceHeight),
-        scale: Number(region.scale),
-      }))
-      : [];
+    if (canvasData.workbenchRegions !== undefined && !Array.isArray(canvasData.workbenchRegions)) {
+      throw new Error("통합 GUI 편집 영역 데이터가 올바르지 않습니다.");
+    }
+    const regions: VanillaWorkbenchRegion[] = (canvasData.workbenchRegions as unknown[] | undefined ?? []).map((item, index) => {
+      if (!isRecord(item) || typeof item.texturePath !== "string") {
+        throw new Error(`${index + 1}번째 통합 GUI 편집 영역이 올바르지 않습니다.`);
+      }
+      const region = {
+        texturePath: item.texturePath,
+        x: Number(item.x),
+        y: Number(item.y),
+        drawWidth: Number(item.drawWidth),
+        drawHeight: Number(item.drawHeight),
+        sourceWidth: Number(item.sourceWidth),
+        sourceHeight: Number(item.sourceHeight),
+        scale: Number(item.scale),
+      };
+      if (![region.x, region.y, region.drawWidth, region.drawHeight, region.sourceWidth, region.sourceHeight, region.scale].every(Number.isFinite)
+        || region.x < 0 || region.y < 0
+        || region.drawWidth < 1 || region.drawHeight < 1
+        || region.sourceWidth < 1 || region.sourceHeight < 1
+        || region.sourceWidth > MAX_CANVAS_SIDE || region.sourceHeight > MAX_CANVAS_SIDE
+        || region.scale <= 0
+        || region.x + region.drawWidth > width || region.y + region.drawHeight > height) {
+        throw new Error(`${index + 1}번째 통합 GUI 편집 영역이 캔버스 범위를 벗어났습니다.`);
+      }
+      return region;
+    });
 
     const rawBackup = canvasData.workbenchBackup;
     let restoredBackup: HistorySnapshot | null = null;
-    if (isRecord(rawBackup) && Number.isInteger(Number(rawBackup.width)) && Number.isInteger(Number(rawBackup.height))
-      && Array.isArray(rawBackup.layers) && rawBackup.layers.length > 0
-      && rawBackup.layers.every((item) => isRecord(item) && isRecord(item.meta)
-        && typeof item.png === "string" && item.png.startsWith("data:image/png;base64,"))) {
-      restoredBackup = rawBackup as unknown as HistorySnapshot;
+    if (rawBackup !== null && rawBackup !== undefined) {
+      if (!isRecord(rawBackup)) throw new Error("통합 GUI 원본 백업 데이터가 올바르지 않습니다.");
+      const backupWidth = Number(rawBackup.width);
+      const backupHeight = Number(rawBackup.height);
+      if (!Number.isInteger(backupWidth) || !Number.isInteger(backupHeight)
+        || backupWidth < 1 || backupHeight < 1
+        || backupWidth > MAX_CANVAS_SIDE || backupHeight > MAX_CANVAS_SIDE
+        || !Array.isArray(rawBackup.layers) || rawBackup.layers.length < 1 || rawBackup.layers.length > 100) {
+        throw new Error("통합 GUI 원본 백업의 캔버스 또는 레이어 구성이 올바르지 않습니다.");
+      }
+      const backupIds = new Set<number>();
+      const backupLayers: LayerSnapshot[] = rawBackup.layers.map((item, index) => {
+        if (!isRecord(item) || !isRecord(item.meta)
+          || typeof item.png !== "string" || !item.png.startsWith("data:image/png;base64,")) {
+          throw new Error(`${index + 1}번째 원본 백업 레이어 데이터가 올바르지 않습니다.`);
+        }
+        const meta = item.meta;
+        const id = Number(meta.id);
+        if (!Number.isInteger(id) || id < 1 || backupIds.has(id) || typeof meta.name !== "string") {
+          throw new Error(`${index + 1}번째 원본 백업 레이어 정보가 올바르지 않습니다.`);
+        }
+        backupIds.add(id);
+        return {
+          meta: {
+            id,
+            name: meta.name.slice(0, 80),
+            visible: meta.visible !== false,
+            locked: meta.locked === true,
+            alphaLocked: meta.alphaLocked === true,
+            opacity: Math.max(0, Math.min(100, Number(meta.opacity ?? 100))),
+          },
+          png: item.png,
+        };
+      });
+      const backupActiveLayerId = Number(rawBackup.activeLayerId);
+      restoredBackup = {
+        width: backupWidth,
+        height: backupHeight,
+        activeLayerId: backupIds.has(backupActiveLayerId) ? backupActiveLayerId : backupLayers[0].meta.id,
+        layers: backupLayers,
+      };
     }
 
     const editor = parsed.editor;
