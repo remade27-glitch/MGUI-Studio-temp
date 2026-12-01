@@ -3006,6 +3006,445 @@ function App() {
     commitHistory("현재 레이어를 비웠습니다.");
   }
 
+  function saveMguiProject() {
+    try {
+      const project: MguiProjectFile = {
+        format: "MGUI_STUDIO_PROJECT",
+        version: 1,
+        savedAt: new Date().toISOString(),
+        projectName,
+        canvas: {
+          width: sizeRef.current.width,
+          height: sizeRef.current.height,
+          activeLayerId: activeLayerRef.current,
+          layers: layersRef.current.map((meta) => ({
+            meta: { ...meta },
+            png: getLayerCanvas(meta.id).toDataURL("image/png"),
+          })),
+          workbenchActive: vanillaWorkbenchActiveRef.current,
+          workbenchRegions: vanillaWorkbenchRegionsRef.current.map((region) => ({ ...region })),
+          workbenchBackup: vanillaWorkbenchBackupRef.current
+            ? {
+                ...vanillaWorkbenchBackupRef.current,
+                layers: vanillaWorkbenchBackupRef.current.layers.map((layer) => ({
+                  meta: { ...layer.meta },
+                  png: layer.png,
+                })),
+              }
+            : null,
+        },
+        editor: {
+          mode,
+          selected,
+          tool,
+          zoom,
+          activeTab,
+          showVanillaLibrary,
+          selectedVanillaPage,
+          showGrid,
+          color,
+          brushSize,
+          brushOpacity,
+          brushShape,
+          shapeFillMode,
+          fillTolerance,
+          pixelPerfectEnabled,
+          paletteColors,
+          selectedPaletteColor,
+          replaceSourceColor,
+          replaceTolerance,
+          selectionMoveStep,
+          textureCategoryFilter,
+          textureSearch,
+          textureListLimit,
+          selectedTexturePath,
+          selectedHudTexturePath,
+          selectedWorkbenchTexturePath,
+          selectedFurnaceType,
+          selectedChestSize,
+          selectedInventorySlotTitle,
+          horseMountType,
+          horseHasChest,
+          llamaCargoColumns,
+          widgetAssetSearch,
+          creativeInventoryAssetSearch,
+          advancementAssetSearch,
+          pauseMenuAssetSearch,
+          titleScreenAssetSearch,
+          settingsMenuAssetSearch,
+        },
+        library: {
+          importedTextures,
+          archiveName: importedArchiveName,
+          archiveKind: importedArchiveKind,
+          archiveSourcePath: importedArchiveSourcePath,
+        },
+        artwork: {
+          inventorySlotArtwork,
+          inventoryBackgroundArtwork,
+          chestBackgroundArtwork,
+          craftingBackgroundArtwork,
+          craftingPreviewBackgroundDataUrl,
+          crafterBackgroundArtwork,
+          crafterPreviewBackgroundDataUrl,
+          bookBackgroundArtwork,
+          bookPreviewBackgroundDataUrl,
+          furnaceBackgroundArtwork,
+          furnacePreviewBackgroundDataUrl,
+          anvilBackgroundArtwork,
+          anvilPreviewBackgroundDataUrl,
+          smithingBackgroundArtwork,
+          smithingPreviewBackgroundDataUrl,
+          brewingBackgroundArtwork,
+          brewingPreviewBackgroundDataUrl,
+          hopperBackgroundArtwork,
+          hopperPreviewBackgroundDataUrl,
+          enchantingBackgroundArtwork,
+          enchantingPreviewBackgroundDataUrl,
+          loomBackgroundArtwork,
+          loomPreviewBackgroundDataUrl,
+          cartographyBackgroundArtwork,
+          cartographyPreviewBackgroundDataUrl,
+          grindstoneBackgroundArtwork,
+          grindstonePreviewBackgroundDataUrl,
+          stonecutterBackgroundArtwork,
+          stonecutterPreviewBackgroundDataUrl,
+          beaconBackgroundArtwork,
+          beaconPreviewBackgroundDataUrl,
+          villagerBackgroundArtwork,
+          villagerPreviewBackgroundDataUrl,
+          horseBackgroundArtwork,
+          horsePreviewBackgroundDataUrl,
+          chestPreviewBackgroundDataUrl,
+        },
+      };
+
+      const json = JSON.stringify(project);
+      const blob = new Blob([json], { type: "application/x-mgui-project+json" });
+      if (blob.size > MAX_MGUI_PROJECT_FILE_SIZE) {
+        setNotice(`프로젝트 파일이 너무 큽니다. 현재 ${(blob.size / (1024 * 1024)).toFixed(1)}MB이며 최대 256MB까지 저장할 수 있습니다.`);
+        return;
+      }
+
+      const safeName = projectName.trim().replace(/[\\/:*?"<>|]/g, "-") || "새 프로젝트";
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = safeName.toLowerCase().endsWith(".mgui") ? safeName : `${safeName}.mgui`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      setSaved(true);
+      setNotice(`프로젝트를 ${link.download} 파일로 저장했습니다. 캔버스 레이어 ${project.canvas.layers.length}개와 GUI 텍스처 ${project.library.importedTextures.length}개가 포함되었습니다.`);
+    } catch (error) {
+      console.error("MGUI project save failed:", error);
+      const detail = error instanceof Error ? error.message : String(error);
+      setNotice(`프로젝트를 저장하지 못했습니다: ${detail}`);
+    }
+  }
+
+  async function loadMguiProjectFile(file: File) {
+    if (file.size <= 0) throw new Error("선택한 프로젝트 파일이 비어 있습니다.");
+    if (file.size > MAX_MGUI_PROJECT_FILE_SIZE) {
+      throw new Error("프로젝트 파일이 256MB 제한을 초과했습니다.");
+    }
+    if (!saved && !window.confirm("저장하지 않은 변경 사항이 있습니다. 현재 작업을 닫고 프로젝트를 열까요?")) return;
+
+    const parsed: unknown = JSON.parse(await file.text());
+    const isRecord = (value: unknown): value is Record<string, unknown> =>
+      typeof value === "object" && value !== null && !Array.isArray(value);
+    if (!isRecord(parsed) || parsed.format !== "MGUI_STUDIO_PROJECT" || parsed.version !== 1) {
+      throw new Error("지원하지 않는 프로젝트 형식입니다. MGUI Studio에서 저장한 .mgui 파일인지 확인해 주세요.");
+    }
+    if (!isRecord(parsed.canvas) || !isRecord(parsed.library) || !isRecord(parsed.editor) || !isRecord(parsed.artwork)) {
+      throw new Error("프로젝트 파일의 필수 데이터가 누락되었습니다.");
+    }
+
+    const canvasData = parsed.canvas;
+    const width = Number(canvasData.width);
+    const height = Number(canvasData.height);
+    if (!Number.isInteger(width) || !Number.isInteger(height) || width < 1 || height < 1
+      || width > MAX_CANVAS_SIDE || height > MAX_CANVAS_SIDE) {
+      throw new Error(`프로젝트 캔버스 크기가 올바르지 않습니다. 최대 크기는 ${MAX_CANVAS_SIDE} × ${MAX_CANVAS_SIDE}px입니다.`);
+    }
+    if (!Array.isArray(canvasData.layers) || canvasData.layers.length < 1 || canvasData.layers.length > 100) {
+      throw new Error("프로젝트 레이어 구성이 올바르지 않습니다.");
+    }
+
+    const layerSnapshots = canvasData.layers as unknown[];
+    const layerIds = new Set<number>();
+    const restoredLayers = await Promise.all(layerSnapshots.map(async (item, index) => {
+      if (!isRecord(item) || !isRecord(item.meta) || typeof item.png !== "string"
+        || !item.png.startsWith("data:image/png;base64,")) {
+        throw new Error(`${index + 1}번째 레이어 데이터가 올바르지 않습니다.`);
+      }
+      const meta = item.meta;
+      const id = Number(meta.id);
+      if (!Number.isInteger(id) || id < 1 || layerIds.has(id) || typeof meta.name !== "string") {
+        throw new Error(`${index + 1}번째 레이어 정보가 올바르지 않습니다.`);
+      }
+      layerIds.add(id);
+      const restoredMeta: LayerMeta = {
+        id,
+        name: meta.name.slice(0, 80),
+        visible: meta.visible !== false,
+        locked: meta.locked === true,
+        alphaLocked: meta.alphaLocked === true,
+        opacity: Math.max(0, Math.min(100, Number(meta.opacity ?? 100))),
+      };
+      const image = new Image();
+      await new Promise<void>((resolve, reject) => {
+        image.onload = () => resolve();
+        image.onerror = () => reject(new Error(`${restoredMeta.name} 레이어 PNG를 읽지 못했습니다.`));
+        image.src = item.png as string;
+      });
+      const layerCanvas = document.createElement("canvas");
+      layerCanvas.width = width;
+      layerCanvas.height = height;
+      const context = layerCanvas.getContext("2d");
+      if (!context) throw new Error(`${restoredMeta.name} 레이어 캔버스를 만들지 못했습니다.`);
+      context.imageSmoothingEnabled = false;
+      context.clearRect(0, 0, width, height);
+      context.drawImage(image, 0, 0, width, height);
+      return { meta: restoredMeta, canvas: layerCanvas, png: item.png as string };
+    }));
+
+    const library = parsed.library;
+    if (!Array.isArray(library.importedTextures) || library.importedTextures.length > MAX_ARCHIVE_TEXTURES) {
+      throw new Error("프로젝트의 GUI 텍스처 목록이 올바르지 않습니다.");
+    }
+    const restoredTextures = library.importedTextures.map((item, index) => {
+      if (!isRecord(item)
+        || typeof item.id !== "string"
+        || typeof item.name !== "string"
+        || typeof item.path !== "string"
+        || typeof item.category !== "string"
+        || typeof item.displayName !== "string"
+        || typeof item.searchText !== "string"
+        || typeof item.dataUrl !== "string"
+        || !item.dataUrl.startsWith("data:image/png;base64,")
+        || !Number.isInteger(Number(item.width))
+        || !Number.isInteger(Number(item.height))
+        || Number(item.width) < 1
+        || Number(item.height) < 1
+        || Number(item.width) > MAX_CANVAS_SIDE
+        || Number(item.height) > MAX_CANVAS_SIDE) {
+        throw new Error(`${index + 1}번째 GUI 텍스처 데이터가 올바르지 않습니다.`);
+      }
+      return {
+        id: item.id,
+        name: item.name,
+        path: item.path,
+        category: item.category,
+        displayName: item.displayName,
+        searchText: item.searchText,
+        width: Number(item.width),
+        height: Number(item.height),
+        dataUrl: item.dataUrl,
+      } satisfies ImportedTexture;
+    });
+
+    const regions = Array.isArray(canvasData.workbenchRegions)
+      ? canvasData.workbenchRegions.filter((item): item is VanillaWorkbenchRegion => isRecord(item)
+        && typeof item.texturePath === "string"
+        && [item.x, item.y, item.drawWidth, item.drawHeight, item.sourceWidth, item.sourceHeight, item.scale].every((value) => Number.isFinite(Number(value)))
+      ).map((region) => ({
+        texturePath: region.texturePath,
+        x: Number(region.x),
+        y: Number(region.y),
+        drawWidth: Number(region.drawWidth),
+        drawHeight: Number(region.drawHeight),
+        sourceWidth: Number(region.sourceWidth),
+        sourceHeight: Number(region.sourceHeight),
+        scale: Number(region.scale),
+      }))
+      : [];
+
+    const rawBackup = canvasData.workbenchBackup;
+    let restoredBackup: HistorySnapshot | null = null;
+    if (isRecord(rawBackup) && Number.isInteger(Number(rawBackup.width)) && Number.isInteger(Number(rawBackup.height))
+      && Array.isArray(rawBackup.layers) && rawBackup.layers.length > 0
+      && rawBackup.layers.every((item) => isRecord(item) && isRecord(item.meta)
+        && typeof item.png === "string" && item.png.startsWith("data:image/png;base64,"))) {
+      restoredBackup = rawBackup as unknown as HistorySnapshot;
+    }
+
+    const editor = parsed.editor;
+    const artwork = parsed.artwork;
+    const getEditor = <T,>(key: string, fallback: T): T =>
+      editor[key] === undefined ? fallback : editor[key] as T;
+    const getArtwork = <T,>(key: string, fallback: T): T =>
+      artwork[key] === undefined ? fallback : artwork[key] as T;
+    const validZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, Number(getEditor("zoom", 300)) || 300));
+    const validMode: Mode = getEditor("mode", "vanilla") === "custom" ? "custom" : "vanilla";
+    const validTool: Tool = ["select", "move", "pencil", "eraser", "fill", "eyedropper", "line", "rectangle", "ellipse"].includes(String(getEditor("tool", "pencil")))
+      ? getEditor("tool", "pencil")
+      : "pencil";
+    const validPalette = getEditor<unknown>("paletteColors", DEFAULT_PALETTE);
+    const palette = Array.isArray(validPalette)
+      ? validPalette.filter((value): value is string => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value)).slice(0, MAX_PALETTE_COLORS)
+      : DEFAULT_PALETTE;
+    const savedProjectName = typeof parsed.projectName === "string" && parsed.projectName.trim()
+      ? parsed.projectName.trim().slice(0, 80)
+      : file.name.replace(/\.mgui$/i, "");
+
+    // 모든 이미지 디코딩과 검증이 끝난 다음에만 현재 프로젝트를 교체합니다.
+    if (compositeFrameRef.current !== null) {
+      window.cancelAnimationFrame(compositeFrameRef.current);
+      compositeFrameRef.current = null;
+    }
+    if (hoverUpdateFrameRef.current !== null) {
+      window.cancelAnimationFrame(hoverUpdateFrameRef.current);
+      hoverUpdateFrameRef.current = null;
+    }
+    historyRestoreTokenRef.current += 1;
+    compositeDirtyRectRef.current = null;
+    compositeNeedsFullRenderRef.current = false;
+    const restoredMap = new Map<number, HTMLCanvasElement>();
+    for (const item of restoredLayers) restoredMap.set(item.meta.id, item.canvas);
+    layerCanvasesRef.current = restoredMap;
+    layersRef.current = restoredLayers.map((item) => item.meta);
+    sizeRef.current = { width, height };
+    activeLayerRef.current = layerIds.has(Number(canvasData.activeLayerId))
+      ? Number(canvasData.activeLayerId)
+      : restoredLayers[0].meta.id;
+    nextLayerIdRef.current = Math.max(...restoredLayers.map((item) => item.meta.id)) + 1;
+
+    isDrawingRef.current = false;
+    isSelectingRef.current = false;
+    isMovingRef.current = false;
+    selectionStartRef.current = null;
+    lastPointRef.current = null;
+    pixelPerfectStrokeRef.current = null;
+    movePreviewRef.current = null;
+    moveStartPositionRef.current = null;
+    selectionResizePreviewRef.current = null;
+    shapePreviewRef.current = null;
+    selectionRef.current = null;
+    setSelectionRect(null);
+    setHoverPoint(null);
+    if (brushPreviewRef.current) brushPreviewRef.current.style.display = "none";
+
+    vanillaWorkbenchActiveRef.current = canvasData.workbenchActive === true;
+    vanillaWorkbenchRegionsRef.current = regions;
+    vanillaWorkbenchBackupRef.current = restoredBackup;
+    setVanillaWorkbenchActive(vanillaWorkbenchActiveRef.current);
+    setVanillaWorkbenchRegions(regions);
+    setShowVanillaLibrary(getEditor("showVanillaLibrary", false) === true);
+    setSelectedVanillaPage(getEditor("selectedVanillaPage", "인벤토리"));
+    setMode(validMode);
+    setSelected(getEditor("selected", "인벤토리"));
+    setProjectName(savedProjectName);
+    setTool(validTool);
+    zoomRef.current = validZoom;
+    setZoom(validZoom);
+    setActiveTab(getEditor("activeTab", "탐색기"));
+    setShowGrid(getEditor("showGrid", true));
+    setColor(typeof getEditor("color", "#FFFFFF") === "string" ? getEditor("color", "#FFFFFF") : "#FFFFFF");
+    setBrushSize(Math.max(1, Math.min(MAX_BRUSH_SIZE, Number(getEditor("brushSize", 1)) || 1)));
+    setBrushOpacity(Math.max(1, Math.min(100, Number(getEditor("brushOpacity", 100)) || 100)));
+    setBrushShape(getEditor("brushShape", "square") === "circle" ? "circle" : "square");
+    setShapeFillMode(getEditor("shapeFillMode", "outline") === "filled" ? "filled" : "outline");
+    setFillTolerance(Math.max(0, Math.min(255, Number(getEditor("fillTolerance", 0)) || 0)));
+    setPixelPerfectEnabled(getEditor("pixelPerfectEnabled", false) === true);
+    setPaletteColors(palette.length > 0 ? palette : DEFAULT_PALETTE);
+    setSelectedPaletteColor(getEditor("selectedPaletteColor", null));
+    setReplaceSourceColor(getEditor("replaceSourceColor", "#FFFFFF"));
+    setReplaceTolerance(Math.max(0, Math.min(255, Number(getEditor("replaceTolerance", 0)) || 0)));
+    setSelectionMoveStep(getEditor("selectionMoveStep", 1) === 10 ? 10 : 1);
+    setTextureCategoryFilter(getEditor("textureCategoryFilter", "전체"));
+    setTextureSearch(getEditor("textureSearch", ""));
+    setTextureListLimit(Math.max(INITIAL_TEXTURE_LIST_LIMIT, Number(getEditor("textureListLimit", INITIAL_TEXTURE_LIST_LIMIT)) || INITIAL_TEXTURE_LIST_LIMIT));
+    setSelectedTexturePath(getEditor("selectedTexturePath", null));
+    setSelectedHudTexturePath(getEditor("selectedHudTexturePath", null));
+    setSelectedWorkbenchTexturePath(getEditor("selectedWorkbenchTexturePath", null));
+    setSelectedFurnaceType(getEditor("selectedFurnaceType", "furnace"));
+    setSelectedChestSize(getEditor("selectedChestSize", "single") === "double" ? "double" : "single");
+    setSelectedInventorySlotTitle(getEditor("selectedInventorySlotTitle", ""));
+    setHorseMountType(getEditor("horseMountType", "horse"));
+    setHorseHasChest(getEditor("horseHasChest", false) === true);
+    setLlamaCargoColumns(Math.max(1, Math.min(15, Number(getEditor("llamaCargoColumns", 5)) || 5)));
+    setWidgetAssetSearch(getEditor("widgetAssetSearch", ""));
+    setCreativeInventoryAssetSearch(getEditor("creativeInventoryAssetSearch", ""));
+    setAdvancementAssetSearch(getEditor("advancementAssetSearch", ""));
+    setPauseMenuAssetSearch(getEditor("pauseMenuAssetSearch", ""));
+    setTitleScreenAssetSearch(getEditor("titleScreenAssetSearch", ""));
+    setSettingsMenuAssetSearch(getEditor("settingsMenuAssetSearch", ""));
+
+    setImportedTextures(restoredTextures);
+    setImportedArchiveName(typeof library.archiveName === "string" ? library.archiveName : "");
+    setImportedArchiveKind(library.archiveKind === "JAR" || library.archiveKind === "ZIP" ? library.archiveKind : null);
+    setImportedArchiveSourcePath(typeof library.archiveSourcePath === "string" ? library.archiveSourcePath : "");
+
+    setInventorySlotArtwork(getArtwork("inventorySlotArtwork", {}));
+    setInventoryBackgroundArtwork(getArtwork("inventoryBackgroundArtwork", null));
+    setChestBackgroundArtwork(getArtwork("chestBackgroundArtwork", {}));
+    setCraftingBackgroundArtwork(getArtwork("craftingBackgroundArtwork", null));
+    setCraftingPreviewBackgroundDataUrl(getArtwork("craftingPreviewBackgroundDataUrl", null));
+    setCrafterBackgroundArtwork(getArtwork("crafterBackgroundArtwork", null));
+    setCrafterPreviewBackgroundDataUrl(getArtwork("crafterPreviewBackgroundDataUrl", null));
+    setBookBackgroundArtwork(getArtwork("bookBackgroundArtwork", null));
+    setBookPreviewBackgroundDataUrl(getArtwork("bookPreviewBackgroundDataUrl", null));
+    setFurnaceBackgroundArtwork(getArtwork("furnaceBackgroundArtwork", {}));
+    setFurnacePreviewBackgroundDataUrl(getArtwork("furnacePreviewBackgroundDataUrl", null));
+    setAnvilBackgroundArtwork(getArtwork("anvilBackgroundArtwork", null));
+    setAnvilPreviewBackgroundDataUrl(getArtwork("anvilPreviewBackgroundDataUrl", null));
+    setSmithingBackgroundArtwork(getArtwork("smithingBackgroundArtwork", null));
+    setSmithingPreviewBackgroundDataUrl(getArtwork("smithingPreviewBackgroundDataUrl", null));
+    setBrewingBackgroundArtwork(getArtwork("brewingBackgroundArtwork", null));
+    setBrewingPreviewBackgroundDataUrl(getArtwork("brewingPreviewBackgroundDataUrl", null));
+    setHopperBackgroundArtwork(getArtwork("hopperBackgroundArtwork", null));
+    setHopperPreviewBackgroundDataUrl(getArtwork("hopperPreviewBackgroundDataUrl", null));
+    setEnchantingBackgroundArtwork(getArtwork("enchantingBackgroundArtwork", null));
+    setEnchantingPreviewBackgroundDataUrl(getArtwork("enchantingPreviewBackgroundDataUrl", null));
+    setLoomBackgroundArtwork(getArtwork("loomBackgroundArtwork", null));
+    setLoomPreviewBackgroundDataUrl(getArtwork("loomPreviewBackgroundDataUrl", null));
+    setCartographyBackgroundArtwork(getArtwork("cartographyBackgroundArtwork", null));
+    setCartographyPreviewBackgroundDataUrl(getArtwork("cartographyPreviewBackgroundDataUrl", null));
+    setGrindstoneBackgroundArtwork(getArtwork("grindstoneBackgroundArtwork", null));
+    setGrindstonePreviewBackgroundDataUrl(getArtwork("grindstonePreviewBackgroundDataUrl", null));
+    setStonecutterBackgroundArtwork(getArtwork("stonecutterBackgroundArtwork", null));
+    setStonecutterPreviewBackgroundDataUrl(getArtwork("stonecutterPreviewBackgroundDataUrl", null));
+    setBeaconBackgroundArtwork(getArtwork("beaconBackgroundArtwork", null));
+    setBeaconPreviewBackgroundDataUrl(getArtwork("beaconPreviewBackgroundDataUrl", null));
+    setVillagerBackgroundArtwork(getArtwork("villagerBackgroundArtwork", null));
+    setVillagerPreviewBackgroundDataUrl(getArtwork("villagerPreviewBackgroundDataUrl", null));
+    setHorseBackgroundArtwork(getArtwork("horseBackgroundArtwork", null));
+    setHorsePreviewBackgroundDataUrl(getArtwork("horsePreviewBackgroundDataUrl", null));
+    setChestPreviewBackgroundDataUrl(getArtwork("chestPreviewBackgroundDataUrl", null));
+
+    setLayers(layersRef.current);
+    setCanvasWidth(width);
+    setCanvasHeight(height);
+    setCanvasSizeDraftWidth(width);
+    setCanvasSizeDraftHeight(height);
+    setActiveLayerId(activeLayerRef.current);
+    setSaved(true);
+    setHasLayerClipboard(false);
+    setEditingLayerId(null);
+    historyRef.current = [createSnapshot()];
+    historyIndexRef.current = 0;
+    setHistoryVersion((value) => value + 1);
+    renderCompositeNow();
+    compositeNeedsFullRenderRef.current = true;
+    setNotice(`프로젝트 ${savedProjectName}을(를) 열었습니다. 레이어 ${restoredLayers.length}개 · GUI 텍스처 ${restoredTextures.length}개`);
+  }
+
+  async function handleProjectFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    try {
+      await loadMguiProjectFile(file);
+    } catch (error) {
+      console.error("MGUI project open failed:", error);
+      const detail = error instanceof Error ? error.message : String(error);
+      setNotice(`프로젝트를 열지 못했습니다: ${detail}`);
+    } finally {
+      event.target.value = "";
+    }
+  }
+
   function downloadPng() {
     const { width, height } = sizeRef.current;
     const output = document.createElement("canvas");
