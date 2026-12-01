@@ -137,6 +137,7 @@ function purchaseClickExport(
     warnings.push(`슬롯 ${slot.slotIndex}: 자동 구매는 Material과 수량만 지급합니다. 설정한 표시 이름·Lore·인챈트까지 지급하려면 별도 아이템 플러그인 명령어가 필요합니다.`);
   }
 
+  warnings.push("자동 구매는 Vault와 Vault 호환 경제 플러그인이 필요합니다. 아이템 지급 명령어의 %player_name% 변수에는 PlaceholderAPI와 Player 확장이 필요합니다.");
   const requirementKey = `mgui_shop_balance_${slot.slotIndex}`;
   const requirementLines = [
     `    ${side}_click_requirement:`,
