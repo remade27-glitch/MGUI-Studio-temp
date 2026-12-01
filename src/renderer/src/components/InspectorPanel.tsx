@@ -112,6 +112,7 @@ function ClickActionFields({
     { value: "open_gui", label: "GUI 열기" },
     { value: "close_gui", label: "GUI 닫기" },
     { value: "refresh_gui", label: "현재 GUI 새로고침" },
+    { value: "broadcast_message", label: "전체 채팅 공지" },
     { value: "next_page", label: "다음 페이지" },
     { value: "previous_page", label: "이전 페이지" },
     { value: "send_message", label: "메시지" },
@@ -137,6 +138,10 @@ function ClickActionFields({
         <div className="inspector-tip">현재 열려 있는 GUI를 새로고침합니다. 구매 후 잔액, 수량, PlaceholderAPI 값 등을 다시 표시할 때 사용하세요.</div>
       ) : type === "close_gui" ? (
         <div className="inspector-tip">현재 열려 있는 GUI를 닫습니다.</div>
+      ) : type === "broadcast_message" ? (
+        <Field label="전체 공지 내용">
+          <textarea rows={3} value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: &a상점이 업데이트되었습니다!" />
+        </Field>
       ) : type !== "none" ? (
         <Field label="명령어 / 대상 값">
           <textarea rows={3} value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: warp spawn" />
