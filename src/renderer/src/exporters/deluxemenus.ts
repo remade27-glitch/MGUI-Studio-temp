@@ -156,6 +156,65 @@ function purchaseClickExport(
   return { commands, requirementLines };
 }
 
+function sellClickExport(
+  slot: GuiSlot,
+  side: ClickSide,
+  warnings: string[],
+  isShop: boolean
+): SlotClickExport {
+  const sideLabel = ({ left: "좌클릭", right: "우클릭", shiftLeft: "쉬프트+좌클릭", shiftRight: "쉬프트+우클릭", middle: "중간 클릭" } as const)[side];
+  if (!isShop) {
+    warnings.push(`슬롯 ${slot.slotIndex} ${sideLabel}: 판매 액션은 상점 GUI에서만 자동 변환됩니다.`);
+    return emptyClickExport();
+  }
+  if (side !== "left" && side !== "right") {
+    warnings.push(`슬롯 ${slot.slotIndex} ${sideLabel}: DeluxeMenus의 자동 판매 조건은 일반 좌·우클릭만 지원합니다.`);
+    return emptyClickExport();
+  }
+
+  const price = Number(slot.extra?.sellPrice);
+  if (!Number.isFinite(price) || price <= 0) {
+    warnings.push(`슬롯 ${slot.slotIndex}: 판매 가격은 0보다 큰 숫자로 설정해야 합니다.`);
+    return emptyClickExport();
+  }
+  const currency = typeof slot.extra?.currency === "string" ? slot.extra.currency.trim().toLowerCase() : "money";
+  if (currency !== "money" && currency !== "vault") {
+    warnings.push(`슬롯 ${slot.slotIndex}: 통화 '${slot.extra?.currency ?? ""}'는 자동 판매에 지원되지 않습니다. Vault money를 사용하거나 직접 명령어 액션을 설정하세요.`);
+    return emptyClickExport();
+  }
+
+  const material = materialForDeluxeMenus(slot.material);
+  if (material.customNamespace || !material.value || !/^[A-Z0-9_]+$/.test(material.value)) {
+    warnings.push(`슬롯 ${slot.slotIndex}: 사용자 네임스페이스 또는 잘못된 Material은 기본 판매 검사/회수로 처리할 수 없습니다.`);
+    return emptyClickExport();
+  }
+
+  const amount = Math.max(1, Math.min(64, Math.round(Number(slot.amount) || 1)));
+  if (slot.displayName.trim() || slot.lore.length > 0 || (slot.enchantments?.length ?? 0) > 0) {
+    warnings.push(`슬롯 ${slot.slotIndex}: 자동 판매는 Material과 수량만 확인하고 회수합니다. 이름·Lore·인챈트가 다른 같은 Material 아이템도 판매 대상이 될 수 있으니 주의하세요.`);
+  }
+
+  warnings.push("자동 판매는 Vault와 Vault 호환 경제 플러그인이 필요합니다. 아이템 회수 명령어의 %player_name% 변수에는 PlaceholderAPI와 Player 확장이 필요합니다.");
+  const requirementKey = `mgui_shop_item_${slot.slotIndex}`;
+  const requirementLines = [
+    `    ${side}_click_requirement:`,
+    "      requirements:",
+    `        ${requirementKey}:`,
+    '          type: "has item"',
+    `          material: ${quoteYaml(material.value)}`,
+    `          amount: ${amount}`,
+    "          strict: true",
+    "      deny_commands:",
+    `        - ${quoteYaml("[message] &c판매할 아이템이 부족합니다.")}`
+  ];
+  const commands = [
+    quoteYaml(`[console] minecraft:clear %player_name% ${material.value} ${amount}`),
+    quoteYaml(`[givemoney] ${Number(price.toFixed(2))}`),
+    quoteYaml("[message] &a판매 완료!")
+  ];
+  return { commands, requirementLines };
+}
+
 function getSlotClickExport(
   slot: GuiSlot,
   buttonLinks: GuiButtonObject[],
@@ -170,6 +229,7 @@ function getSlotClickExport(
       warnings.push(`슬롯 ${slot.slotIndex}: 아이템 슬롯 액션과 버튼 액션이 함께 설정되어 있어 아이템 슬롯 액션을 우선했습니다.`);
     }
     if (slotAction.type === "buy") return purchaseClickExport(slot, side, warnings, isShop);
+    if (slotAction.type === "sell") return sellClickExport(slot, side, warnings, isShop);
     const mapped = commandLines(slotAction.type, slotAction.value);
     if (mapped.reason) warnings.push(`슬롯 ${slot.slotIndex} ${({ left: "좌클릭", right: "우클릭", shiftLeft: "쉬프트+좌클릭", shiftRight: "쉬프트+우클릭", middle: "중간 클릭" } as const)[side]}: ${mapped.reason}`);
     return { commands: mapped.commands, requirementLines: [] };
