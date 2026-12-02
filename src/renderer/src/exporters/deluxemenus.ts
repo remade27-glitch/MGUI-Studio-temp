@@ -730,8 +730,29 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     `menu_title: ${quoteYaml(document.title || document.name)}`,
     `open_command: ${quoteYaml(openCommand)}`,
     `size: ${Math.max(1, Math.min(6, document.rows)) * 9}`,
-    "items:"
   ];
+
+  const rawOpenPermission = typeof document.openPermission === "string"
+    ? document.openPermission.trim()
+    : "";
+  if (rawOpenPermission) {
+    const hasWhitespace = [...rawOpenPermission].some((character) =>
+      character === " " || character === "\t" || character === "\r" || character === "\n"
+    );
+    if (hasWhitespace || rawOpenPermission.length > 128) {
+      warnings.push("GUI 열기 권한은 공백 없이 128자 이내로 입력해 주세요. 잘못된 권한은 내보내지 않았습니다.");
+    } else {
+      lines.push("open_requirement:");
+      lines.push("  requirements:");
+      lines.push("    mgui_open_permission:");
+      lines.push('      type: "has permission"');
+      lines.push("      permission: " + quoteYaml(rawOpenPermission));
+      lines.push("  deny_commands:");
+      lines.push("    - " + quoteYaml("[message] &c이 GUI를 열 권한이 없습니다."));
+    }
+  }
+
+  lines.push("items:");
 
   let exportedItemCount = 0;
   for (const slot of validSlots) {
