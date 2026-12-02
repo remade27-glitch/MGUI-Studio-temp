@@ -1500,10 +1500,23 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       const variantSlot = { ...slot, ...variant } as GuiSlot;
       const getVariantClick = (
         side: ClickSide,
-        permission: string | undefined,
-        requirements?: GuiClickRequirement[],
-        minimum?: number
+        basePermission: string | undefined,
+        baseRequirements?: GuiClickRequirement[],
+        baseMinimum?: number
       ): SlotClickExport => {
+        const variantPermission = side === "left" ? variant.leftClickPermission
+          : side === "right" ? variant.rightClickPermission
+          : side === "shiftLeft" ? variant.shiftLeftClickPermission
+          : side === "shiftRight" ? variant.shiftRightClickPermission
+          : variant.middleClickPermission;
+        const effectivePermission = variantPermission ?? basePermission;
+        const requirementSide: GuiClickRequirementSide | null = side === "middle" ? null : side;
+        const effectiveRequirements = requirementSide
+          ? variant.clickRequirements?.[requirementSide] ?? baseRequirements
+          : undefined;
+        const effectiveMinimum = requirementSide
+          ? variant.clickRequirementMinimums?.[requirementSide] ?? baseMinimum
+          : undefined;
         const hasOverride =
           (side === "left" && variant.leftClickActionType !== undefined) ||
           (side === "right" && variant.rightClickActionType !== undefined) ||
@@ -1512,15 +1525,15 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
           (side === "middle" && variant.middleClickActionType !== undefined);
         const clickButtons = hasOverride ? [] : linkedButtons;
         let result = getSlotClickExport(variantSlot, clickButtons, side, warnings, document.kind === "shop");
-        result = applyClickPermissionRequirement(result, side, slot, permission, warnings);
-        if (side !== "middle") {
+        result = applyClickPermissionRequirement(result, side, slot, effectivePermission, warnings);
+        if (requirementSide) {
           result = applyConfiguredClickRequirements(
             result,
             side,
             variantSlot,
-            requirements,
+            effectiveRequirements,
             warnings,
-            minimum
+            effectiveMinimum
           );
         }
         return result;
