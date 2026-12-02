@@ -975,7 +975,7 @@ function buildViewRequirementBlock(
   switch (requirement.type) {
     case "has_permission":
     case "does_not_have_permission": {
-      const hasWhitespace = [...input].some((character) => character === " " || character === "\${suffix}" || character === "\${suffix}" || character === "\${suffix}");
+      const hasWhitespace = [...input].some((character) => character === " " || character === "\t" || character === "\r" || character === "\n");
       if (!input || hasWhitespace || input.length > 128) return invalid("권한 노드는 공백 없이 128자 이내로 입력해 주세요.");
       block.push(
         `          type: ${quoteYaml(requirement.type === "has_permission" ? "has permission" : "!has permission")}`,
@@ -1311,7 +1311,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     const viewRequirementBlocks: Array<{ lines: string[]; optional: boolean }> = [];
     if (rawViewPermission) {
       const hasWhitespace = [...rawViewPermission].some((character) =>
-        character === " " || character === "\${suffix}" || character === "\${suffix}" || character === "\${suffix}"
+        character === " " || character === "\t" || character === "\r" || character === "\n"
       );
       if (hasWhitespace || rawViewPermission.length > 128) {
         warnings.push(`슬롯 ${slot.slotIndex}: 표시 권한은 공백 없이 128자 이내로 입력해야 합니다. 기본 권한 조건은 내보내지 않았습니다.`);
