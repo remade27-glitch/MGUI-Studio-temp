@@ -1222,7 +1222,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
         lines.push("    view_requirement:");
         lines.push("      requirements:");
         lines.push(`        mgui_view_permission_${slot.slotIndex}:`);
-        lines.push('          type: "has permission"');
+        lines.push(`          type: ${quoteYaml(slot.viewPermissionMode === "not" ? "!has permission" : "has permission")}`);
         lines.push(`          permission: ${quoteYaml(rawViewPermission)}`);
       }
     }
