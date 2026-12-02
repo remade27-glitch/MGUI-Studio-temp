@@ -107,6 +107,9 @@ export interface GuiSlot {
   itemFlags?: GuiItemFlag[];
   /** Optional DeluxeMenus permission required for this item to be visible. */
   viewPermission?: string;
+  /** Optional permissions required for left/right clicks on this item. */
+  leftClickPermission?: string;
+  rightClickPermission?: string;
   /** Independent DeluxeMenus-compatible click actions. Legacy actionType remains for older projects. */
   leftClickActionType?: ActionType;
   leftClickActionValue?: string;
@@ -558,6 +561,12 @@ export function validateGuiDocument(value: unknown): GuiDocument {
       : [],
     viewPermission: typeof slot.viewPermission === "string"
       ? slot.viewPermission.slice(0, 128)
+      : undefined,
+    leftClickPermission: typeof slot.leftClickPermission === "string"
+      ? slot.leftClickPermission.slice(0, 128)
+      : undefined,
+    rightClickPermission: typeof slot.rightClickPermission === "string"
+      ? slot.rightClickPermission.slice(0, 128)
       : undefined,
     actionType: slot.actionType ?? "none",
     actionValue: typeof slot.actionValue === "string" ? slot.actionValue : "",
