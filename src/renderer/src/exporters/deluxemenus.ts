@@ -62,7 +62,7 @@ function commandLines(type: ActionType, value: string): { commands: string[]; re
         ? { commands: [quoteYaml(`[sound] ${trimmed} 1 1`)] }
         : { commands: [], reason: "재생할 사운드 키가 비어 있습니다." };
     case "give_item": {
-      const match = trimmed.match(/^([a-zA-Z0-9_:-]+)(?:\\s+(\\d+))?$/);
+      const match = trimmed.match(/^([a-zA-Z0-9_:-]+)(?:\s+(\d+))?$/);
       if (!match) {
         return { commands: [], reason: "아이템은 'DIAMOND 3' 형식으로 Material과 수량을 입력해 주세요." };
       }
