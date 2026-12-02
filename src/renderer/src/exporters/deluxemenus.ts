@@ -1496,31 +1496,63 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
         lines.push(...entry.lines);
         if (alternate.useOptionalViewRequirements && entry.optional) lines.push("          optional: true");
       }
-      // Alternate display items share the parent slot's click requirements and actions.
-      lines.push(...leftClickWithCondition.requirementLines);
-      lines.push(...rightClickWithCondition.requirementLines);
-      lines.push(...shiftLeftClickWithCondition.requirementLines);
-      lines.push(...shiftRightClickWithCondition.requirementLines);
-      lines.push(...middleClick.requirementLines);
-      if (leftCommands.length > 0) {
-        lines.push("    left_click_commands:");
-        for (const command of leftCommands) lines.push(`      - ${command}`);
-      }
-      if (rightCommands.length > 0) {
-        lines.push("    right_click_commands:");
-        for (const command of rightCommands) lines.push(`      - ${command}`);
-      }
-      if (shiftLeftCommands.length > 0) {
-        lines.push("    shift_left_click_commands:");
-        for (const command of shiftLeftCommands) lines.push(`      - ${command}`);
-      }
-      if (shiftRightCommands.length > 0) {
-        lines.push("    shift_right_click_commands:");
-        for (const command of shiftRightCommands) lines.push(`      - ${command}`);
-      }
-      if (middleCommands.length > 0) {
-        lines.push("    middle_click_commands:");
-        for (const command of middleCommands) lines.push(`      - ${command}`);
+      // Per-variant actions override the parent slot actions; unset directions inherit them.
+      const variantSlot = { ...slot, ...variant } as GuiSlot;
+      const getVariantClick = (
+        side: ClickSide,
+        permission: string | undefined,
+        requirements?: GuiClickRequirement[],
+        minimum?: number
+      ): SlotClickExport => {
+        const hasOverride =
+          (side === "left" && variant.leftClickActionType !== undefined) ||
+          (side === "right" && variant.rightClickActionType !== undefined) ||
+          (side === "shiftLeft" && variant.shiftLeftClickActionType !== undefined) ||
+          (side === "shiftRight" && variant.shiftRightClickActionType !== undefined) ||
+          (side === "middle" && variant.middleClickActionType !== undefined);
+        const clickButtons = hasOverride ? [] : linkedButtons;
+        let result = getSlotClickExport(variantSlot, clickButtons, side, warnings, document.kind === "shop");
+        result = applyClickPermissionRequirement(result, side, slot, permission, warnings);
+        if (side !== "middle") {
+          result = applyConfiguredClickRequirements(
+            result,
+            side,
+            variantSlot,
+            requirements,
+            warnings,
+            minimum
+          );
+        }
+        return result;
+      };
+      const variantClicks: Array<{ key: string; result: SlotClickExport }> = [
+        {
+          key: "left_click",
+          result: getVariantClick("left", slot.leftClickPermission, slot.clickRequirements?.left, slot.clickRequirementMinimums?.left)
+        },
+        {
+          key: "right_click",
+          result: getVariantClick("right", slot.rightClickPermission, slot.clickRequirements?.right, slot.clickRequirementMinimums?.right)
+        },
+        {
+          key: "shift_left_click",
+          result: getVariantClick("shiftLeft", slot.shiftLeftClickPermission, slot.clickRequirements?.shiftLeft, slot.clickRequirementMinimums?.shiftLeft)
+        },
+        {
+          key: "shift_right_click",
+          result: getVariantClick("shiftRight", slot.shiftRightClickPermission, slot.clickRequirements?.shiftRight, slot.clickRequirementMinimums?.shiftRight)
+        },
+        {
+          key: "middle_click",
+          result: getVariantClick("middle", slot.middleClickPermission)
+        }
+      ];
+      for (const entry of variantClicks) {
+        lines.push(...entry.result.requirementLines);
+        if (entry.result.commands.length > 0) {
+          lines.push(`    ${entry.key}_commands:`);
+          for (const command of entry.result.commands) lines.push(`      - ${command}`);
+        }
       }
       exportedItemCount += 1;
     }
