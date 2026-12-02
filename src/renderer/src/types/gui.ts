@@ -124,6 +124,20 @@ export interface SlotExtra {
   [key: string]: string | number | boolean | undefined;
 }
 
+export interface GuiSlotVariant {
+  /** Stable editor identity for this alternate item. */
+  id: string;
+  /** Material displayed when this variant's view requirements pass. */
+  material: string;
+  amount: number;
+  displayName: string;
+  lore: string[];
+  /** Conditions that must pass for this alternate item to be shown. */
+  viewRequirements: GuiClickRequirement[];
+  /** Number of alternate view requirements that must pass; defaults to all. */
+  viewRequirementMinimums?: number;
+}
+
 export interface GuiSlot {
   id: string;
   /** Minecraft inventory index. This is independent from x/y. */
@@ -153,6 +167,8 @@ export interface GuiSlot {
   viewRequirements?: GuiClickRequirement[];
   /** Number of additional view requirements that must pass; defaults to all. */
   viewRequirementMinimums?: number;
+  /** Conditional alternate items shown in this slot before the base item fallback. */
+  alternateItems?: GuiSlotVariant[];
   /** Optional permissions required for each click type on this item. */
   leftClickPermission?: string;
   rightClickPermission?: string;
