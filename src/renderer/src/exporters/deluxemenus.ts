@@ -129,6 +129,41 @@ function commandLines(type: ActionType, value: string): { commands: string[]; re
       const amplifier = level - 1;
       return { commands: [quoteCommand("[console]", "minecraft:effect give %player_name% " + effectId + " " + duration + " " + amplifier)] };
     }
+    case "teleport_player": {
+      const parts = trimmed.split(/\s+/).filter(Boolean);
+      if (parts.length !== 3 && parts.length !== 4) {
+        return { commands: [], reason: "이동 좌표는 '100 64 -20' 또는 'minecraft:the_nether 10 70 10' 형식으로 입력해 주세요." };
+      }
+      const hasDimension = parts.length === 4;
+      const rawDimension = hasDimension ? parts[0] : "";
+      const coordinates = hasDimension ? parts.slice(1) : parts;
+      const isDimensionPartValid = (part: string) =>
+        part.length > 0 &&
+        [...part.toLowerCase()].every((char) =>
+          (char >= "a" && char <= "z") ||
+          (char >= "0" && char <= "9") ||
+          char === "_" || char === "." || char === "-" || char === "/"
+        );
+      let dimension = "";
+      if (hasDimension) {
+        const dimensionParts = rawDimension.split(":");
+        if (dimensionParts.length > 2 || !dimensionParts.every(isDimensionPartValid)) {
+          return { commands: [], reason: "차원 ID가 올바르지 않습니다. 예: minecraft:the_nether" };
+        }
+        dimension = dimensionParts.length === 1
+          ? "minecraft:" + rawDimension.toLowerCase()
+          : rawDimension.toLowerCase();
+      }
+      const parsedCoordinates = coordinates.map((coordinate) => Number(coordinate));
+      if (parsedCoordinates.some((coordinate, index) => coordinates[index].length === 0 || !Number.isFinite(coordinate))) {
+        return { commands: [], reason: "X, Y, Z 좌표는 숫자로 입력해 주세요. 예: 100 64 -20" };
+      }
+      const coordinateText = parsedCoordinates.join(" ");
+      const command = hasDimension
+        ? "minecraft:execute in " + dimension + " run minecraft:tp %player_name% " + coordinateText
+        : "minecraft:tp %player_name% " + coordinateText;
+      return { commands: [quoteCommand("[console]", command)] };
+    }
     case "send_message":
       return trimmed
         ? { commands: [quoteYaml("[message] " + trimmed)] }
