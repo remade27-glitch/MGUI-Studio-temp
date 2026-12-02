@@ -664,8 +664,10 @@ function applySingleConfiguredClickRequirement(
     };
   }
 
-  const requirementsIndex = result.requirementLines.findIndex((line) => line.trim() === "requirements:");
-  const denyIndex = result.requirementLines.findIndex((line) => line.trim() === "deny_commands:");
+  const requirementsIndex = result.requirementLines.findIndex((line) => line === "      requirements:");
+  // A requirement can itself contain an indented deny_commands block.
+  // Insert sibling requirements before the click-level deny_commands block only.
+  const denyIndex = result.requirementLines.findIndex((line) => line === "      deny_commands:");
   if (requirementsIndex < 0 || denyIndex <= requirementsIndex) {
     warnings.push(`슬롯 ${slot.slotIndex}: ${sideSettings.label}의 기존 조건과 추가 조건을 안전하게 합치지 못해 추가 조건을 내보내지 않았습니다.`);
     return result;
