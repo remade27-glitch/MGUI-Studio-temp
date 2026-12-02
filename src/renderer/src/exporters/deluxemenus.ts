@@ -471,7 +471,10 @@ function applyClickPermissionRequirement(
   if (!permission) return result;
 
   const hasWhitespace = [...permission].some((character) =>
-    character === " " || character === "\\t" || character === "\\r" || character === "\\n"
+    character === " " ||
+    character.charCodeAt(0) === 9 ||
+    character.charCodeAt(0) === 10 ||
+    character.charCodeAt(0) === 13
   );
   if (hasWhitespace || permission.length > 128) {
     warnings.push(`슬롯 ${slot.slotIndex}: ${side === "left" ? "좌클릭" : "우클릭"} 권한은 공백 없이 128자 이내로 입력해 주세요.`);
