@@ -1118,8 +1118,17 @@ function InspectorPanelComponent({
             {activeTab === "advanced" && (
               <div className="inspector-section">
                 <h3>{document.kind === "shop" ? "상점 속성" : `${document.kind} 추가 속성`}</h3>
+                <Field label="아이템 표시 조건">
+                  <select
+                    value={slot.viewPermissionMode ?? "has"}
+                    onChange={(event) => onSlotChange({ viewPermissionMode: event.target.value === "not" ? "not" : "has" })}
+                  >
+                    <option value="has">권한 보유 시 표시</option>
+                    <option value="not">권한 미보유 시 표시</option>
+                  </select>
+                </Field>
                 <ExtraField
-                  label="아이템 표시 권한 (선택)"
+                  label="확인할 권한 노드 (선택)"
                   value={slot.viewPermission ?? slot.extra?.viewPermission}
                   onChange={(value) => {
                     const permission = String(value).trim();
@@ -1129,7 +1138,7 @@ function InspectorPanelComponent({
                     });
                   }}
                 />
-                <div className="inspector-tip">권한 노드를 가진 플레이어에게만 이 슬롯의 아이템을 표시합니다. 예: myserver.shop.vip 또는 myserver.rank.admin. 비워 두면 모든 플레이어에게 표시됩니다. DeluxeMenus view_requirement로 내보냅니다.</div>
+                <div className="inspector-tip">{(slot.viewPermissionMode ?? "has") === "not" ? "입력한 권한이 없는 플레이어에게만 이 슬롯의 아이템을 표시합니다." : "입력한 권한을 가진 플레이어에게만 이 슬롯의 아이템을 표시합니다."} 예: myserver.shop.vip 또는 myserver.rank.admin. 권한 노드를 비워 두면 표시 제한이 적용되지 않습니다. DeluxeMenus view_requirement로 내보냅니다.</div>
                 {specificFields(document.kind, slot.extra, updateExtra) ?? <p className="muted-copy">이 GUI 종류에는 별도 고급 속성이 없습니다.</p>}
               </div>
             )}
