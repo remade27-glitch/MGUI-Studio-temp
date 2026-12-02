@@ -752,6 +752,42 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     }
   }
 
+  const normalizeMenuEventCommands = (raw: string[] | undefined, label: string): string[] => {
+    if (!Array.isArray(raw)) return [];
+    const commands: string[] = [];
+    for (const rawCommand of raw) {
+      const command = typeof rawCommand === "string" ? rawCommand.trim() : "";
+      if (!command) continue;
+      const closingBracket = command.indexOf("]");
+      if (!command.startsWith("[") || closingBracket < 2) {
+        warnings.push(label + " 명령어는 [message] 내용처럼 DeluxeMenus 액션 형식으로 입력해 주세요. 잘못된 줄은 제외했습니다.");
+        continue;
+      }
+      if (command.length > 512) {
+        warnings.push(label + " 명령어는 한 줄 512자 이내로 입력해 주세요. 긴 줄은 제외했습니다.");
+        continue;
+      }
+      if (commands.length >= 32) {
+        warnings.push(label + " 명령어는 최대 32개까지 내보냅니다.");
+        break;
+      }
+      commands.push(command);
+    }
+    return commands;
+  };
+
+  const openEventCommands = normalizeMenuEventCommands(document.openCommands, "GUI 열기");
+  if (openEventCommands.length > 0) {
+    lines.push("open_commands:");
+    for (const command of openEventCommands) lines.push("  - " + quoteYaml(command));
+  }
+
+  const closeEventCommands = normalizeMenuEventCommands(document.closeCommands, "GUI 닫기");
+  if (closeEventCommands.length > 0) {
+    lines.push("close_commands:");
+    for (const command of closeEventCommands) lines.push("  - " + quoteYaml(command));
+  }
+
   lines.push("items:");
 
   let exportedItemCount = 0;
