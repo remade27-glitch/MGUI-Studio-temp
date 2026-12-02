@@ -560,8 +560,7 @@ function applySingleConfiguredClickRequirement(
   }[side];
 
   if (result.commands.length === 0) {
-    warnings.push(`슬롯 ${slot.slotIndex}: ${sideSettings.label} 조건을 설정했지만 실행할 클릭 동작이 없어 조건을 내보내지 않았습니다. 먼저 클릭 동작을 지정해 주세요.`);
-    return result;
+    warnings.push(`슬롯 ${slot.slotIndex}: ${sideSettings.label} 조건은 YAML에 포함했지만 실행할 클릭 동작이 없습니다. 실제 사용하려면 클릭 동작도 설정해 주세요.`);
   }
 
   const input = typeof requirement.input === "string" ? requirement.input.trim() : "";
