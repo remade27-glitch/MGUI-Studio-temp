@@ -119,6 +119,7 @@ function ClickActionFields({
     { value: "give_item", label: "플레이어에게 아이템 지급" },
     { value: "give_potion_effect", label: "플레이어에게 포션 효과 적용" },
     { value: "teleport_player", label: "플레이어 좌표 이동" },
+    { value: "actionbar_message", label: "화면 하단 액션바 메시지" },
     { value: "give_experience", label: "플레이어에게 경험치 지급" },
     { value: "next_page", label: "다음 페이지" },
     { value: "previous_page", label: "이전 페이지" },
@@ -190,6 +191,13 @@ function ClickActionFields({
             <input value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: 100 64 -20 또는 minecraft:the_nether 10 70 10" />
           </Field>
           <div className="inspector-tip">클릭한 플레이어가 직접 이동 명령어를 실행하므로 PlaceholderAPI가 필요하지 않습니다. 현재 월드는 X Y Z를 입력하세요. 다른 차원은 minecraft:the_nether 10 70 10 또는 minecraft:the_end 0 80 0을 입력합니다. nether, end처럼 짧은 차원 이름도 지원합니다.</div>
+        </>
+      ) : type === "actionbar_message" ? (
+        <>
+          <Field label="액션바 메시지 내용">
+            <input value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: &a퀘스트 보상을 획득했습니다!" />
+          </Field>
+          <div className="inspector-tip">채팅창이 아닌 화면 하단 액션바에 메시지를 표시합니다. 색상 코드는 &a, &c처럼 입력할 수 있습니다.</div>
         </>
       ) : type !== "none" ? (
         <Field label="명령어 / 대상 값">
