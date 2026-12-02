@@ -460,6 +460,66 @@ function emptyClickExport(): SlotClickExport {
   return { commands: [], requirementLines: [] };
 }
 
+function applyClickPermissionRequirement(
+  result: SlotClickExport,
+  side: "left" | "right",
+  slot: GuiSlot,
+  rawPermission: string | undefined,
+  warnings: string[]
+): SlotClickExport {
+  const permission = typeof rawPermission === "string" ? rawPermission.trim() : "";
+  if (!permission) return result;
+
+  const hasWhitespace = [...permission].some((character) =>
+    character === " " || character === "\\t" || character === "\\r" || character === "\\n"
+  );
+  if (hasWhitespace || permission.length > 128) {
+    warnings.push(`슬롯 ${slot.slotIndex}: ${side === "left" ? "좌클릭" : "우클릭"} 권한은 공백 없이 128자 이내로 입력해 주세요.`);
+    return result;
+  }
+  if (result.commands.length === 0) {
+    warnings.push(`슬롯 ${slot.slotIndex}: ${side === "left" ? "좌클릭" : "우클릭"} 권한이 입력됐지만 변환할 클릭 명령이 없어 권한 조건을 내보내지 않았습니다.`);
+    return result;
+  }
+
+  const requirementName = `mgui_${side}_click_permission_${slot.slotIndex}`;
+  const permissionLines = [
+    `        ${requirementName}:`,
+    '          type: "has permission"',
+    `          permission: ${quoteYaml(permission)}`
+  ];
+
+  if (result.requirementLines.length === 0) {
+    return {
+      ...result,
+      requirementLines: [
+        `    ${side}_click_requirement:`,
+        "      requirements:",
+        ...permissionLines,
+        "      deny_commands:",
+        `        - ${quoteYaml("[message] &c이 기능을 사용할 권한이 없습니다.")}`
+      ]
+    };
+  }
+
+  // Automatic shop buy/sell already contributes a money/item requirement.
+  // Merge the permission into that same requirement map to avoid duplicate YAML keys.
+  const denyIndex = result.requirementLines.findIndex((line) => line.trim() === "deny_commands:");
+  if (denyIndex < 0) {
+    warnings.push(`슬롯 ${slot.slotIndex}: 기존 클릭 조건과 권한 조건을 안전하게 합치지 못해 권한 조건을 내보내지 않았습니다.`);
+    return result;
+  }
+  return {
+    ...result,
+    requirementLines: [
+      ...result.requirementLines.slice(0, denyIndex),
+      ...permissionLines,
+      "      deny_commands:",
+      `        - ${quoteYaml("[message] &c클릭 조건 또는 권한을 충족하지 않았습니다.")}`
+    ]
+  };
+}
+
 function purchaseClickExport(
   slot: GuiSlot,
   side: ClickSide,
@@ -675,8 +735,20 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     }
 
     const linkedButtons = buttonLinks.get(slot.slotIndex) ?? [];
-    const leftClick = getSlotClickExport(slot, linkedButtons, "left", warnings, document.kind === "shop");
-    const rightClick = getSlotClickExport(slot, linkedButtons, "right", warnings, document.kind === "shop");
+    const leftClick = applyClickPermissionRequirement(
+      getSlotClickExport(slot, linkedButtons, "left", warnings, document.kind === "shop"),
+      "left",
+      slot,
+      slot.leftClickPermission,
+      warnings
+    );
+    const rightClick = applyClickPermissionRequirement(
+      getSlotClickExport(slot, linkedButtons, "right", warnings, document.kind === "shop"),
+      "right",
+      slot,
+      slot.rightClickPermission,
+      warnings
+    );
     const shiftLeftClick = getSlotClickExport(slot, linkedButtons, "shiftLeft", warnings, document.kind === "shop");
     const shiftRightClick = getSlotClickExport(slot, linkedButtons, "shiftRight", warnings, document.kind === "shop");
     const middleClick = getSlotClickExport(slot, linkedButtons, "middle", warnings, document.kind === "shop");
