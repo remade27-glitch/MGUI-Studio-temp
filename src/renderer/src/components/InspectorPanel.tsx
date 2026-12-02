@@ -121,7 +121,6 @@ function ClickRequirementEditor({
   context?: "click" | "view";
 }) {
   const sideLabel = side === "left" ? "좌클릭" : side === "right" ? "우클릭" : side === "shiftLeft" ? "쉬프트+좌클릭" : "쉬프트+우클릭";
-  const conditionLabel = context === "view" ? "아이템 표시" : sideLabel;
   const updateAt = (index: number, next: GuiClickRequirement | null) => {
     const updated = [...requirements];
     if (next) updated[index] = next;
