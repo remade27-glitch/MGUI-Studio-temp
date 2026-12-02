@@ -415,6 +415,44 @@ function AlternateItemEditor({
               onMinimumRequirementsChange={(minimum) => updateVariant(index, { viewRequirementMinimums: minimum })}
             />
             {requirements.length === 0 && <div className="inspector-tip">대체 아이템을 표시하려면 표시 조건을 하나 이상 추가해 주세요. 조건이 비어 있으면 내보내지 않습니다.</div>}
+            <div className="alternate-item-action-editor">
+              <h4>대체 아이템 전용 클릭 동작</h4>
+              <div className="inspector-tip">각 클릭 동작은 기본 슬롯 동작을 상속합니다. 아래에서 동작을 변경하면 이 대체 아이템에만 적용됩니다. 클릭 권한과 추가 클릭 조건은 기본 슬롯 설정을 함께 사용합니다.</div>
+              <button
+                type="button"
+                className="toolbar-button"
+                onClick={() => updateVariant(index, {
+                  leftClickActionType: undefined, leftClickActionValue: undefined,
+                  rightClickActionType: undefined, rightClickActionValue: undefined,
+                  shiftLeftClickActionType: undefined, shiftLeftClickActionValue: undefined,
+                  shiftRightClickActionType: undefined, shiftRightClickActionValue: undefined,
+                  middleClickActionType: undefined, middleClickActionValue: undefined
+                })}
+              >기본 슬롯 클릭 동작 사용</button>
+              <ClickActionFields
+                leftType={variant.leftClickActionType ?? slot.leftClickActionType ?? slot.actionType}
+                leftValue={variant.leftClickActionValue ?? slot.leftClickActionValue ?? slot.actionValue}
+                rightType={variant.rightClickActionType ?? slot.rightClickActionType ?? "none"}
+                rightValue={variant.rightClickActionValue ?? slot.rightClickActionValue ?? ""}
+                shiftLeftType={variant.shiftLeftClickActionType ?? slot.shiftLeftClickActionType ?? "none"}
+                shiftLeftValue={variant.shiftLeftClickActionValue ?? slot.shiftLeftClickActionValue ?? ""}
+                shiftRightType={variant.shiftRightClickActionType ?? slot.shiftRightClickActionType ?? "none"}
+                shiftRightValue={variant.shiftRightClickActionValue ?? slot.shiftRightClickActionValue ?? ""}
+                middleType={variant.middleClickActionType ?? slot.middleClickActionType ?? "none"}
+                middleValue={variant.middleClickActionValue ?? slot.middleClickActionValue ?? ""}
+                onChange={(side, patch) => updateVariant(index,
+                  side === "left"
+                    ? { leftClickActionType: patch.type, leftClickActionValue: patch.value }
+                    : side === "right"
+                      ? { rightClickActionType: patch.type, rightClickActionValue: patch.value }
+                      : side === "shiftLeft"
+                        ? { shiftLeftClickActionType: patch.type, shiftLeftClickActionValue: patch.value }
+                        : side === "shiftRight"
+                          ? { shiftRightClickActionType: patch.type, shiftRightClickActionValue: patch.value }
+                          : { middleClickActionType: patch.type, middleClickActionValue: patch.value }
+                )}
+              />
+            </div>
           </div>
         );
       })}
