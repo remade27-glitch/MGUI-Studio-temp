@@ -1220,14 +1220,25 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
   }
 
   const dynamicAmounts = new Map<string, string>();
+  const itemModels = new Map<string, string>();
   for (const slot of validSlots) {
     const rawDynamicAmount = typeof slot.dynamicAmount === "string" ? slot.dynamicAmount.trim() : "";
-    if (!rawDynamicAmount) continue;
-    if (rawDynamicAmount.length > 128 || /\s/.test(rawDynamicAmount) || !/^%[^%]+%$/.test(rawDynamicAmount)) {
-      warnings.push(`슬롯 ${slot.slotIndex}: 동적 수량은 공백 없는 단일 Placeholder 형식(예: %player_level%)으로 입력해야 하므로 제외했습니다.`);
-      continue;
+    if (rawDynamicAmount) {
+      if (rawDynamicAmount.length > 128 || /\s/.test(rawDynamicAmount) || !/^%[^%]+%$/.test(rawDynamicAmount)) {
+        warnings.push(`슬롯 ${slot.slotIndex}: 동적 수량은 공백 없는 단일 Placeholder 형식(예: %player_level%)으로 입력해야 하므로 제외했습니다.`);
+      } else {
+        dynamicAmounts.set(slot.id, rawDynamicAmount);
+      }
     }
-    dynamicAmounts.set(slot.id, rawDynamicAmount);
+
+    const rawItemModel = typeof slot.itemModel === "string" ? slot.itemModel.trim() : "";
+    if (rawItemModel) {
+      if (rawItemModel.length > 128 || !/^[a-z0-9._-]+:[a-z0-9/._-]+$/.test(rawItemModel)) {
+        warnings.push(`슬롯 ${slot.slotIndex}: 아이템 모델 키는 mypack:diamond_icon 형식의 네임스페이스 키여야 하므로 제외했습니다.`);
+      } else {
+        itemModels.set(slot.id, rawItemModel);
+      }
+    }
   }
   const isPlaceholderUpdateEnabled = (slot: GuiSlot) =>
     slot.updatePlaceholders === true ||
@@ -1397,6 +1408,8 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     } else if (slot.amount > 1) {
       lines.push(`    amount: ${Math.max(1, Math.min(64, Math.round(slot.amount)))}`);
     }
+    const itemModel = itemModels.get(slot.id);
+    if (itemModel) lines.push(`    item_model: ${quoteYaml(itemModel)}`);
     if (displayName) lines.push(`    display_name: ${quoteYaml(displayName)}`);
     if (slot.lore.length > 0) {
       lines.push("    lore:");
@@ -1494,6 +1507,14 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       lines.push(`    material: ${quoteYaml(alternate.material)}`);
       lines.push(`    slot: ${slot.slotIndex}`);
       lines.push(`    priority: ${alternate.index}`);
+      const alternateItemModel = typeof variant.itemModel === "string" ? variant.itemModel.trim() : "";
+      if (alternateItemModel) {
+        if (alternateItemModel.length > 128 || !/^[a-z0-9._-]+:[a-z0-9/._-]+$/.test(alternateItemModel)) {
+          warnings.push(`슬롯 ${slot.slotIndex}: ${alternate.index + 1}번 대체 아이템 모델 키가 올바르지 않아 제외했습니다. mypack:diamond_icon 형식으로 입력해 주세요.`);
+        } else {
+          lines.push(`    item_model: ${quoteYaml(alternateItemModel)}`);
+        }
+      }
       if (isPlaceholderUpdateEnabled(slot)) lines.push("    update: true");
       if (variant.amount > 1) lines.push(`    amount: ${Math.max(1, Math.min(64, Math.round(variant.amount)))}`);
       const alternateDisplayName = typeof variant.displayName === "string" ? variant.displayName.trim() : "";
