@@ -175,6 +175,8 @@ export interface GuiSlot {
   height: 18;
   material: string;
   amount: number;
+  /** PlaceholderAPI expression that resolves to this item's stack amount. */
+  dynamicAmount?: string;
   displayName: string;
   lore: string[];
   /** Re-resolve placeholders in this item on the menu update interval. */
