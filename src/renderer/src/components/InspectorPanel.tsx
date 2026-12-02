@@ -468,6 +468,21 @@ function InspectorPanelComponent({
         </div>
       </details>
 
+      <div className="inspector-section">
+        <h3>플레이스홀더 갱신</h3>
+        <Field label="플레이스홀더 자동 갱신 간격 (초)">
+          <input
+            type="number"
+            min={1}
+            max={3600}
+            step={1}
+            value={document.updateInterval ?? 10}
+            onChange={(event) => onDocumentChange({ updateInterval: Math.max(1, Math.min(3600, Math.round(Number(event.target.value) || 1))) })}
+          />
+        </Field>
+        <div className="inspector-tip">선택한 아이템 슬롯의 '플레이스홀더 자동 갱신'을 켜면 이 간격으로 표시 이름과 Lore를 갱신합니다. 1~3600초 설정이며 기본값은 10초입니다.</div>
+      </div>
+
       {designObject && !slot && !textElement ? (
         <div className="inspector-scroll">
           <div className="inspector-object-heading">
@@ -890,17 +905,6 @@ function InspectorPanelComponent({
               DeluxeMenus 명령어 자동 등록 (register_command)
             </label>
             <div className="inspector-tip">켜면 서버 시작 시 DeluxeMenus가 명령어 등록을 시도해 탭 자동완성을 지원합니다. 설정 적용 후 서버를 재시작하세요. 다른 플러그인과 명령어가 겹치지 않는지 확인하세요.</div>
-            <Field label="플레이스홀더 자동 갱신 간격 (초)">
-              <input
-                type="number"
-                min={1}
-                max={3600}
-                step={1}
-                value={document.updateInterval ?? 10}
-                onChange={(event) => onDocumentChange({ updateInterval: Math.max(1, Math.min(3600, Math.round(Number(event.target.value) || 1))) })}
-              />
-            </Field>
-            <div className="inspector-tip">플레이스홀더 자동 갱신을 켠 슬롯의 표시 이름과 Lore를 몇 초마다 다시 계산할지 설정합니다. 최소 1초, 최대 3600초입니다. 해당 기능을 켠 슬롯이 없으면 YAML에 출력하지 않습니다.</div>
             <Field label="GUI 열릴 때 실행 명령어 (선택)">
               <textarea
                 rows={3}
