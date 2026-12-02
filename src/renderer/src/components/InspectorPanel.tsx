@@ -115,6 +115,7 @@ function ClickActionFields({
     { value: "broadcast_message", label: "전체 채팅 공지" },
     { value: "give_money", label: "돈 지급 (EssentialsX)" },
     { value: "take_money", label: "돈 차감 (EssentialsX)" },
+    { value: "play_sound", label: "플레이어에게 효과음 재생" },
     { value: "next_page", label: "다음 페이지" },
     { value: "previous_page", label: "이전 페이지" },
     { value: "send_message", label: "메시지" },
@@ -150,6 +151,13 @@ function ClickActionFields({
             <input type="number" min="0.01" step="0.01" value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: 100" />
           </Field>
           <div className="inspector-tip">EssentialsX 경제 명령어(eco give / eco take)를 콘솔에서 실행합니다. Vault 호환 경제 플러그인과 EssentialsX가 필요하며, 플레이어 이름 변수에는 PlaceholderAPI와 Player 확장이 필요합니다.</div>
+        </>
+      ) : type === "play_sound" ? (
+        <>
+          <Field label="Minecraft 사운드 키">
+            <input value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: ENTITY_PLAYER_LEVELUP" />
+          </Field>
+          <div className="inspector-tip">클릭한 플레이어에게만 효과음을 재생합니다. 기본 음량 1, 음높이 1로 내보냅니다. 사운드 키는 서버 Minecraft 버전에 맞춰 입력하세요.</div>
         </>
       ) : type !== "none" ? (
         <Field label="명령어 / 대상 값">
