@@ -63,6 +63,31 @@ export const GUI_ITEM_FLAGS = [
 
 export type GuiItemFlag = (typeof GUI_ITEM_FLAGS)[number];
 
+export type GuiClickRequirementSide = "left" | "right" | "shiftLeft" | "shiftRight";
+export type GuiClickRequirementType =
+  | "has_permission"
+  | "has_money"
+  | "has_item"
+  | "string_equals"
+  | "string_equals_ignorecase"
+  | "string_contains"
+  | "compare";
+export type GuiClickRequirementComparator = "==" | "!=" | ">" | ">=" | "<" | "<=";
+
+export interface GuiClickRequirement {
+  type: GuiClickRequirementType;
+  /** Permission, item material, or PlaceholderAPI expression. */
+  input: string;
+  /** Expected string or numeric value for comparison requirements. */
+  output: string;
+  /** Required amount for money and item requirements. */
+  amount: number;
+  /** Numeric comparator used when type is "compare". */
+  comparator: GuiClickRequirementComparator;
+  /** Message shown when this click's requirement list is not met. */
+  denyMessage: string;
+}
+
 export interface SlotExtra {
   /** Shop purchase price (Vault economy). */
   price?: number;
@@ -115,6 +140,8 @@ export interface GuiSlot {
   shiftLeftClickPermission?: string;
   shiftRightClickPermission?: string;
   middleClickPermission?: string;
+  /** Optional DeluxeMenus conditions for each supported click direction. */
+  clickRequirements?: Partial<Record<GuiClickRequirementSide, GuiClickRequirement>>;
   /** Independent DeluxeMenus-compatible click actions. Legacy actionType remains for older projects. */
   leftClickActionType?: ActionType;
   leftClickActionValue?: string;
@@ -487,6 +514,44 @@ function normalizeVerticalAlign(value: unknown, fallback: GuiVerticalAlign = "to
   return value === "middle" || value === "bottom" || value === "top" ? value : fallback;
 }
 
+function normalizeGuiClickRequirements(value: unknown): GuiSlot["clickRequirements"] {
+  if (!value || typeof value !== "object") return {};
+  const raw = value as Record<string, unknown>;
+  const sides: GuiClickRequirementSide[] = ["left", "right", "shiftLeft", "shiftRight"];
+  const types: GuiClickRequirementType[] = [
+    "has_permission",
+    "has_money",
+    "has_item",
+    "string_equals",
+    "string_equals_ignorecase",
+    "string_contains",
+    "compare"
+  ];
+  const comparators: GuiClickRequirementComparator[] = ["==", "!=", ">", ">=", "<", "<="];
+  const normalized: NonNullable<GuiSlot["clickRequirements"]> = {};
+
+  for (const side of sides) {
+    const candidate = raw[side];
+    if (!candidate || typeof candidate !== "object") continue;
+    const requirement = candidate as Record<string, unknown>;
+    if (!types.includes(requirement.type as GuiClickRequirementType)) continue;
+    const comparator = comparators.includes(requirement.comparator as GuiClickRequirementComparator)
+      ? requirement.comparator as GuiClickRequirementComparator
+      : ">=";
+    const amountValue = Number(requirement.amount);
+    normalized[side] = {
+      type: requirement.type as GuiClickRequirementType,
+      input: typeof requirement.input === "string" ? requirement.input.slice(0, 256) : "",
+      output: typeof requirement.output === "string" ? requirement.output.slice(0, 256) : "",
+      amount: Number.isFinite(amountValue) ? Math.max(0, Math.min(1_000_000_000, amountValue)) : 1,
+      comparator,
+      denyMessage: typeof requirement.denyMessage === "string" ? requirement.denyMessage.slice(0, 256) : ""
+    };
+  }
+
+  return normalized;
+}
+
 export function validateGuiDocument(value: unknown): GuiDocument {
   if (!value || typeof value !== "object") {
     throw new Error("JSON 프로젝트 형식이 올바르지 않습니다.");
@@ -568,6 +633,7 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     height: 18 as const,
     amount: Math.max(1, Math.min(64, Math.round(Number(slot.amount) || 1))),
     updatePlaceholders: slot.updatePlaceholders === true,
+    clickRequirements: normalizeGuiClickRequirements(slot.clickRequirements),
     displayName: typeof slot.displayName === "string" ? slot.displayName : "",
     lore: Array.isArray(slot.lore) ? slot.lore.filter((line): line is string => typeof line === "string") : [],
     enchantments: Array.isArray(slot.enchantments)
