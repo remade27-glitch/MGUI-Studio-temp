@@ -130,7 +130,7 @@ function commandLines(type: ActionType, value: string): { commands: string[]; re
       return { commands: [quoteCommand("[console]", "minecraft:effect give %player_name% " + effectId + " " + duration + " " + amplifier)] };
     }
     case "teleport_player": {
-      const parts = trimmed.split(/\\s+/).filter(Boolean);
+      const parts = trimmed.split(/\s+/).filter(Boolean);
       if (parts.length !== 3 && parts.length !== 4) {
         return { commands: [], reason: "이동 좌표는 '100 64 -20' 또는 'minecraft:the_nether 10 70 10' 형식으로 입력해 주세요." };
       }
