@@ -9,7 +9,7 @@ interface InspectorPanelProps {
   itemTextures: Record<string, string[]>;
   itemRenderNotes: Record<string, string>;
   itemLabels: Record<string, string>;
-  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows" | "openPermission">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
+  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows" | "openPermission" | "openCommands" | "closeCommands">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
   onPlayerInventoryToggle: (enabled: boolean) => void;
   onSlotChange: (patch: Partial<GuiSlot>) => void;
   onSlotIndexChange: (nextIndex: number) => void;
@@ -871,6 +871,24 @@ function InspectorPanelComponent({
               />
             </Field>
             <div className="inspector-tip">이 권한을 가진 플레이어만 이 GUI를 열 수 있습니다. 비워 두면 누구나 열 수 있습니다. 아이템 표시 권한 및 클릭 권한과는 별도로 적용되며 DeluxeMenus open_requirement로 내보냅니다.</div>
+            <Field label="GUI 열릴 때 실행 명령어 (선택)">
+              <textarea
+                rows={3}
+                value={(document.openCommands ?? []).join("\n")}
+                onChange={(event) => onDocumentChange({ openCommands: event.target.value.split("\n") })}
+                placeholder={"[message] &a상점에 오신 것을 환영합니다!\n[sound] BLOCK_BEACON_ACTIVATE"}
+              />
+            </Field>
+            <div className="inspector-tip">GUI가 열릴 때 실행할 DeluxeMenus 액션을 한 줄에 하나씩 입력합니다. 예: [message] 환영합니다!, [sound] BLOCK_BEACON_ACTIVATE, [console] say 메뉴가 열렸습니다.</div>
+            <Field label="GUI 닫힐 때 실행 명령어 (선택)">
+              <textarea
+                rows={3}
+                value={(document.closeCommands ?? []).join("\n")}
+                onChange={(event) => onDocumentChange({ closeCommands: event.target.value.split("\n") })}
+                placeholder={"[message] &7메뉴를 닫았습니다.\n[sound] BLOCK_CHEST_CLOSE"}
+              />
+            </Field>
+            <div className="inspector-tip">GUI가 닫힐 때 실행할 액션입니다. DeluxeMenus에서는 아이템 클릭의 [close] 액션으로 닫을 때만 실행됩니다. ESC 키나 다른 방법으로 닫으면 실행되지 않습니다.</div>
             <Field label="GUI 기본 글꼴">
               <select value={document.canvas.titleFontFamily} onChange={(event) => onDocumentChange({ canvas: { ...document.canvas, titleFontFamily: event.target.value as GuiFontFamily } })}>
                 {fontOptions.map((font) => <option key={font.value} value={font.value}>{font.label}</option>)}
