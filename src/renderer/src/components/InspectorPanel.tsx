@@ -126,14 +126,14 @@ function ClickActionFields({
     { value: "clear_title", label: "화면 중앙 타이틀 즉시 지우기" },
     { value: "play_particle", label: "플레이어 주변 파티클 효과" },
     { value: "give_experience", label: "플레이어에게 경험치 지급" },
-    { value: "next_page", label: "다음 페이지" },
-    { value: "previous_page", label: "이전 페이지" },
+    { value: "next_page", label: "다음 페이지 (대상 GUI 지정)" },
+    { value: "previous_page", label: "이전 페이지 (대상 GUI 지정)" },
     { value: "send_message", label: "메시지" },
     { value: "buy", label: "구매" },
     { value: "sell", label: "판매" },
-    { value: "craft", label: "제작" },
-    { value: "claim_reward", label: "보상 수령" },
-    { value: "upgrade", label: "강화" }
+    { value: "craft", label: "제작 (서버 플러그인 필요)" },
+    { value: "claim_reward", label: "보상 수령 (서버 플러그인 필요)" },
+    { value: "upgrade", label: "강화 (서버 플러그인 필요)" }
   ];
   const sideEditor = (side: "left" | "right" | "shiftLeft" | "shiftRight" | "middle", type: ActionType, value: string) => (
     <div className="click-action-side">
@@ -147,6 +147,19 @@ function ClickActionFields({
         <div className="inspector-tip">구매 가격과 통화는 상점 GUI의 슬롯 '고급' 설정에서 지정합니다. 구매할 아이템은 현재 슬롯의 Material과 수량을 사용합니다.</div>
       ) : type === "sell" ? (
         <div className="inspector-tip">판매 가격은 상점 GUI의 슬롯 '고급' 설정에서 지정합니다. 플레이어가 현재 슬롯과 같은 Material을 필요한 수량만큼 가지고 있어야 판매할 수 있습니다.</div>
+      ) : type === "next_page" || type === "previous_page" ? (
+        <>
+          <Field label={type === "next_page" ? "다음 페이지 GUI 이름" : "이전 페이지 GUI 이름"}>
+            <input
+              value={value}
+              onChange={(event) => onChange(side, { type, value: event.target.value })}
+              placeholder={type === "next_page" ? "예: shop_page_2" : "예: shop_page_1"}
+            />
+          </Field>
+          <div className="inspector-tip">각 페이지를 별도의 DeluxeMenus 메뉴로 만든 뒤 이동할 메뉴 이름을 입력합니다. YAML에는 DeluxeMenus의 [openguimenu] 명령으로 내보냅니다.</div>
+        </>
+      ) : type === "craft" || type === "claim_reward" || type === "upgrade" ? (
+        <div className="inspector-tip">제작·보상 수령·강화의 재료 확인, 조건 검사, 보상 지급은 DeluxeMenus 기본 기능이 아닙니다. 실제 기능을 제공하는 서버 플러그인의 명령어를 사용하려면 동작 종류를 '플레이어 명령어' 또는 '콘솔 명령어'로 바꾸고 해당 명령어를 입력하세요.</div>
       ) : type === "refresh_gui" ? (
         <div className="inspector-tip">현재 열려 있는 GUI를 새로고침합니다. 구매 후 잔액, 수량, PlaceholderAPI 값 등을 다시 표시할 때 사용하세요.</div>
       ) : type === "close_gui" ? (
