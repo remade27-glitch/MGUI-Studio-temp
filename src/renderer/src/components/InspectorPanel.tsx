@@ -118,6 +118,7 @@ function ClickActionFields({
     { value: "play_sound", label: "플레이어에게 효과음 재생" },
     { value: "give_item", label: "플레이어에게 아이템 지급" },
     { value: "give_potion_effect", label: "플레이어에게 포션 효과 적용" },
+    { value: "teleport_player", label: "플레이어 좌표 이동" },
     { value: "give_experience", label: "플레이어에게 경험치 지급" },
     { value: "next_page", label: "다음 페이지" },
     { value: "previous_page", label: "이전 페이지" },
@@ -182,6 +183,13 @@ function ClickActionFields({
             <input value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: speed 30 2" />
           </Field>
           <div className="inspector-tip">순서대로 입력합니다. 예: speed 30 2는 신속 II를 30초간 부여합니다. 레벨은 1~256입니다. 효과 ID는 speed, strength, regeneration 등 Minecraft 효과 ID를 사용하세요.</div>
+        </>
+      ) : type === "teleport_player" ? (
+        <>
+          <Field label="이동 좌표 또는 차원 + 좌표">
+            <input value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: 100 64 -20 또는 minecraft:the_nether 10 70 10" />
+          </Field>
+          <div className="inspector-tip">현재 월드 이동은 X Y Z를 입력하세요. 다른 차원은 minecraft:the_nether 10 70 10 또는 minecraft:the_end 0 80 0처럼 차원 ID를 앞에 입력합니다. 좌표는 절대 좌표를 사용하세요.</div>
         </>
       ) : type !== "none" ? (
         <Field label="명령어 / 대상 값">
