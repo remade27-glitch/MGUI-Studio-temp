@@ -708,6 +708,23 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       lines.push("    item_flags:");
       for (const flag of itemFlags) lines.push(`      - ${flag}`);
     }
+    const rawViewPermission = typeof slot.extra?.viewPermission === "string"
+      ? slot.extra.viewPermission.trim()
+      : "";
+    if (rawViewPermission) {
+      const hasWhitespace = [...rawViewPermission].some((character) =>
+        character === " " || character === "\t" || character === "\r" || character === "\n"
+      );
+      if (hasWhitespace || rawViewPermission.length > 128) {
+        warnings.push(`슬롯 ${slot.slotIndex}: 표시 권한은 공백 없이 128자 이내로 입력해야 합니다. 해당 권한 조건은 내보내지 않았습니다.`);
+      } else {
+        lines.push("    view_requirement:");
+        lines.push("      requirements:");
+        lines.push(`        mgui_view_permission_${slot.slotIndex}:`);
+        lines.push('          type: "has permission"');
+        lines.push(`          permission: ${quoteYaml(rawViewPermission)}`);
+      }
+    }
     lines.push(...leftClick.requirementLines);
     lines.push(...rightClick.requirementLines);
     if (leftCommands.length > 0) {
