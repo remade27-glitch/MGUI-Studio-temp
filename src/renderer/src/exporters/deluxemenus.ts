@@ -570,15 +570,19 @@ function applySingleConfiguredClickRequirement(
   const requirementName = `mgui_${side}_condition_${slot.slotIndex}_${requirementIndex + 1}`;
 
   switch (requirement.type) {
-    case "has_ephemeral_cooldown": {
+    case "has_ephemeral_cooldown":
+    case "does_not_have_ephemeral_cooldown": {
       const hasWhitespace = [...input].some((character) => character === " " || character === "\t" || character === "\r" || character === "\n");
       if (!input || hasWhitespace || !/^[a-zA-Z0-9_.:-]{1,64}$/.test(input)) {
         warnings.push(`슬롯 ${slot.slotIndex}: ${sideSettings.label} 쿨타임 ID는 공백 없이 64자 이내로 입력해 주세요.`);
         return result;
       }
+      const cooldownRequirementType = requirement.type === "has_ephemeral_cooldown"
+        ? "has ephemeral cooldown"
+        : "does not have ephemeral cooldown";
       requirementBlock = [
         `        ${requirementName}:`,
-        '          type: "has ephemeral cooldown"',
+        `          type: ${quoteYaml(cooldownRequirementType)}`,
         `          id: ${quoteYaml(input)}`
       ];
       break;
