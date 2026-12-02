@@ -107,9 +107,12 @@ export interface GuiSlot {
   itemFlags?: GuiItemFlag[];
   /** Optional DeluxeMenus permission required for this item to be visible. */
   viewPermission?: string;
-  /** Optional permissions required for left/right clicks on this item. */
+  /** Optional permissions required for each click type on this item. */
   leftClickPermission?: string;
   rightClickPermission?: string;
+  shiftLeftClickPermission?: string;
+  shiftRightClickPermission?: string;
+  middleClickPermission?: string;
   /** Independent DeluxeMenus-compatible click actions. Legacy actionType remains for older projects. */
   leftClickActionType?: ActionType;
   leftClickActionValue?: string;
