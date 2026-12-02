@@ -110,15 +110,18 @@ function ClickRequirementEditor({
   requirements,
   minimumRequirements,
   onChange,
-  onMinimumRequirementsChange
+  onMinimumRequirementsChange,
+  context = "click"
 }: {
   side: GuiClickRequirementSide;
   requirements: GuiClickRequirement[];
   minimumRequirements: number;
   onChange: (next: GuiClickRequirement[]) => void;
   onMinimumRequirementsChange: (value: number) => void;
+  context?: "click" | "view";
 }) {
   const sideLabel = side === "left" ? "좌클릭" : side === "right" ? "우클릭" : side === "shiftLeft" ? "쉬프트+좌클릭" : "쉬프트+우클릭";
+  const conditionLabel = context === "view" ? "아이템 표시" : sideLabel;
   const updateAt = (index: number, next: GuiClickRequirement | null) => {
     const updated = [...requirements];
     if (next) updated[index] = next;
@@ -127,7 +130,7 @@ function ClickRequirementEditor({
   };
   return (
     <div className="click-requirement-list">
-      <div className="inspector-tip">{sideLabel} 실행 조건입니다. 기본은 모든 조건 충족이며, 일부 조건만 통과해도 실행되도록 설정할 수 있습니다. 최대 10개까지 추가할 수 있습니다.</div>
+      <div className="inspector-tip">{context === "view" ? "플레이어가 슬롯 아이템을 볼 수 있는 조건입니다. 기본은 모든 조건 충족이며, 아래에서 지정한 개수만큼만 만족해도 표시되도록 설정할 수 있습니다." : `${sideLabel} 실행 조건입니다. 기본은 모든 조건 충족이며, 일부 조건만 통과해도 실행되도록 설정할 수 있습니다.`} 최대 10개까지 추가할 수 있습니다.</div>
       <Field label="조건 충족 방식">
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
           <button
@@ -155,7 +158,7 @@ function ClickRequirementEditor({
         <div className="inspector-tip">조건을 2개 이상 추가하면 '1개 이상 만족' 또는 '2개 이상 만족'처럼 필요한 통과 개수를 선택할 수 있습니다.</div>
       )}
       {requirements.map((requirement, index) => (
-        <ClickRequirementCard key={index} side={side} requirement={requirement} onChange={(next) => updateAt(index, next)} />
+        <ClickRequirementCard key={index} side={side} requirement={requirement} context={context} onChange={(next) => updateAt(index, next)} />
       ))}
       {requirements.length < 10 && (
         <button type="button" className="secondary-button" onClick={() => onChange([...requirements, {
@@ -169,11 +172,13 @@ function ClickRequirementEditor({
 function ClickRequirementCard({
   side,
   requirement,
-  onChange
+  onChange,
+  context = "click"
 }: {
   side: GuiClickRequirementSide;
   requirement: GuiClickRequirement;
   onChange: (next: GuiClickRequirement | null) => void;
+  context?: "click" | "view";
 }) {
   const requirementOptions: Array<{ value: GuiClickRequirementType; label: string }> = [
     { value: "does_not_have_ephemeral_cooldown", label: "쿨타임이 끝났는지 확인 (사용 가능)" },
@@ -196,10 +201,13 @@ function ClickRequirementCard({
     onChange({ ...requirement, ...patch });
   };
   const sideLabel = side === "left" ? "좌클릭" : side === "right" ? "우클릭" : side === "shiftLeft" ? "쉬프트+좌클릭" : "쉬프트+우클릭";
+  const availableRequirementOptions = context === "view"
+    ? requirementOptions.filter((option) => option.value !== "has_ephemeral_cooldown" && option.value !== "does_not_have_ephemeral_cooldown")
+    : requirementOptions;
 
   return (
     <div className="click-requirement-editor">
-      <Field label={sideLabel + " 추가 실행 조건 (선택)"}>
+      <Field label={context === "view" ? "표시 조건 종류" : sideLabel + " 추가 실행 조건 (선택)"}>
         <select
           value={requirement.type}
           onChange={(event) => {
@@ -215,7 +223,7 @@ function ClickRequirementCard({
           }}
         >
           <option value="none">조건 없음</option>
-          {requirementOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+          {availableRequirementOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
       </Field>
       {(requirement.type === "has_ephemeral_cooldown" || requirement.type === "does_not_have_ephemeral_cooldown") && (
@@ -296,13 +304,15 @@ function ClickRequirementCard({
           </div>
         </>
       )}
-      {(
+      {context === "click" ? (
         <>
           <Field label="조건 실패 안내 메시지 (선택)">
             <input value={requirement.denyMessage} onChange={(event) => update({ denyMessage: event.target.value })} placeholder="예: &c조건을 충족하지 못했습니다." />
           </Field>
-          <div className="inspector-tip">조건을 통과해야 {sideLabel} 동작이 실행됩니다. 권한 조건과 추가 조건, 상점의 기본 조건을 함께 설정하면 모두 충족해야 합니다. 클릭 조건에는 대응하는 클릭 동작도 필요합니다. 권한·금액 조건은 Vault가 필요하고, Placeholder 조건은 PlaceholderAPI와 해당 확장 플러그인이 필요합니다. 실패 안내 메시지는 해당 클릭의 조건 실패에 공통 적용됩니다.</div>
+          <div className="inspector-tip">조건을 통과해야 {sideLabel} 동작이 실행됩니다. 클릭 조건에는 대응하는 클릭 동작도 필요합니다. Vault 조건에는 Vault 호환 경제 플러그인이 필요하며, Placeholder 조건에는 PlaceholderAPI와 해당 확장 플러그인이 필요합니다.</div>
         </>
+      ) : (
+        <div className="inspector-tip">이 조건이 충족되는 플레이어에게 아이템이 표시됩니다. 금액 조건은 Vault 호환 경제 플러그인, 플레이스홀더 조건은 PlaceholderAPI와 해당 확장 플러그인이 필요합니다.</div>
       )}
     </div>
   );
@@ -1138,7 +1148,22 @@ function InspectorPanelComponent({
                     });
                   }}
                 />
-                <div className="inspector-tip">{(slot.viewPermissionMode ?? "has") === "not" ? "입력한 권한이 없는 플레이어에게만 이 슬롯의 아이템을 표시합니다." : "입력한 권한을 가진 플레이어에게만 이 슬롯의 아이템을 표시합니다."} 예: myserver.shop.vip 또는 myserver.rank.admin. 권한 노드를 비워 두면 표시 제한이 적용되지 않습니다. DeluxeMenus view_requirement로 내보냅니다.</div>
+                <div className="inspector-tip">{(slot.viewPermissionMode ?? "has") === "not" ? "입력한 권한이 없는 플레이어에게만 이 슬롯의 아이템을 표시합니다." : "입력한 권한을 가진 플레이어에게만 이 슬롯의 아이템을 표시합니다."} 예: myserver.shop.vip 또는 myserver.rank.admin. 권한 노드를 비워 두면 이 기본 권한 제한은 적용되지 않습니다. 아래 추가 표시 조건과 함께 사용할 경우 기본 권한 조건은 항상 충족해야 합니다.</div>
+                <ClickRequirementEditor
+                  side="left"
+                  context="view"
+                  requirements={slot.viewRequirements ?? []}
+                  minimumRequirements={slot.viewRequirementMinimums ?? (slot.viewRequirements?.length ?? 0)}
+                  onChange={(requirements) => {
+                    const previousMinimum = slot.viewRequirementMinimums ?? (slot.viewRequirements?.length ?? 0);
+                    const safeMinimum = requirements.length === 0
+                      ? undefined
+                      : Math.max(1, Math.min(previousMinimum || requirements.length, requirements.length));
+                    onSlotChange({ viewRequirements: requirements, viewRequirementMinimums: safeMinimum });
+                  }}
+                  onMinimumRequirementsChange={(minimum) => onSlotChange({ viewRequirementMinimums: minimum })}
+                />
+                <div className="inspector-tip">추가 표시 조건은 기본 권한 조건과 함께 검사됩니다. 추가 조건 여러 개는 모두 만족하거나, 지정한 개수 이상 만족하도록 설정할 수 있습니다. DeluxeMenus의 view_requirement로 내보냅니다.</div>
                 {specificFields(document.kind, slot.extra, updateExtra) ?? <p className="muted-copy">이 GUI 종류에는 별도 고급 속성이 없습니다.</p>}
               </div>
             )}
