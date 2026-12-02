@@ -160,6 +160,30 @@ function commandLines(type: ActionType, value: string): { commands: string[]; re
       }
       return { commands: [quoteYaml(`[broadcastsoundworld] ${sound} ${volume} ${pitch}`)] };
     }
+    case "clear_potion_effect": {
+      if (!trimmed) {
+        return { commands: [quoteCommand("[player]", "minecraft:effect clear @s")] };
+      }
+      const effectParts = trimmed.split(":");
+      if (effectParts.length > 2 || effectParts.some((part) => part.length === 0)) {
+        return { commands: [], reason: "효과 ID 형식이 올바르지 않습니다. 예: poison 또는 minecraft:poison" };
+      }
+      const isValidPart = (part: string, allowSlash: boolean) =>
+        [...part].every((char) =>
+          (char >= "a" && char <= "z") ||
+          (char >= "0" && char <= "9") ||
+          char === "_" || char === "-" || char === "." ||
+          (allowSlash && char === "/")
+        );
+      if (
+        (effectParts.length === 1 && !isValidPart(effectParts[0], true)) ||
+        (effectParts.length === 2 && (!isValidPart(effectParts[0], false) || !isValidPart(effectParts[1], true)))
+      ) {
+        return { commands: [], reason: "효과 ID는 소문자 영문, 숫자, _, -, ., / 및 선택적인 namespace: 형식으로 입력해 주세요." };
+      }
+      const effectId = effectParts.length === 1 ? "minecraft:" + trimmed : trimmed;
+      return { commands: [quoteCommand("[player]", "minecraft:effect clear @s " + effectId)] };
+    }
     case "give_item": {
       const match = trimmed.match(/^([a-zA-Z0-9_:-]+)(?:\s+(\d+))?$/);
       if (!match) {
