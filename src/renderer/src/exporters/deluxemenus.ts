@@ -20,6 +20,81 @@ function normalizeOpenCommand(value: string): string {
   return safe || "mgui_menu";
 }
 
+function toMinecraftTitleComponent(input: string): string {
+  const colorNames: Record<string, string> = {
+    "0": "black",
+    "1": "dark_blue",
+    "2": "dark_green",
+    "3": "dark_aqua",
+    "4": "dark_red",
+    "5": "dark_purple",
+    "6": "gold",
+    "7": "gray",
+    "8": "dark_gray",
+    "9": "blue",
+    a: "green",
+    b: "aqua",
+    c: "red",
+    d: "light_purple",
+    e: "yellow",
+    f: "white"
+  };
+  type TextStyle = {
+    color?: string;
+    bold?: boolean;
+    italic?: boolean;
+    underlined?: boolean;
+    strikethrough?: boolean;
+    obfuscated?: boolean;
+  };
+  const segments: Array<{ text: string } & TextStyle> = [];
+  let style: TextStyle = {};
+  let buffer = "";
+
+  const flush = () => {
+    if (!buffer) return;
+    segments.push({ text: buffer, ...style });
+    buffer = "";
+  };
+
+  for (let index = 0; index < input.length; index += 1) {
+    const current = input[index];
+    const next = input[index + 1];
+    if ((current === "&" || current === "§") && next) {
+      const code = next.toLowerCase();
+      const color = colorNames[code];
+      if (color) {
+        flush();
+        style = { color };
+        index += 1;
+        continue;
+      }
+      if (code === "k" || code === "l" || code === "m" || code === "n" || code === "o" || code === "r") {
+        flush();
+        if (code === "r") {
+          style = {};
+        } else if (code === "k") {
+          style = { ...style, obfuscated: true };
+        } else if (code === "l") {
+          style = { ...style, bold: true };
+        } else if (code === "m") {
+          style = { ...style, strikethrough: true };
+        } else if (code === "n") {
+          style = { ...style, underlined: true };
+        } else if (code === "o") {
+          style = { ...style, italic: true };
+        }
+        index += 1;
+        continue;
+      }
+    }
+    buffer += current;
+  }
+  flush();
+
+  return JSON.stringify({ text: "", extra: segments });
+}
+
 function commandLines(type: ActionType, value: string): { commands: string[]; reason?: string } {
   const trimmed = value.trim();
   const lines = trimmed.split(/\r?\n/).map((line) => line.trim()).filter(Boolean);
@@ -211,6 +286,38 @@ function commandLines(type: ActionType, value: string): { commands: string[]; re
       return trimmed
         ? { commands: [quoteYaml("[actionbar] " + trimmed)] }
         : { commands: [], reason: "액션바 메시지 내용이 비어 있습니다." };
+    case "show_title": {
+      const fields = value.split(/\\r?\\n/).map((line) => line.trim());
+      while (fields.length > 0 && fields[fields.length - 1] === "") fields.pop();
+      if (fields.length > 5) {
+        return { commands: [], reason: "타이틀 설정은 최대 5줄까지 입력할 수 있습니다." };
+      }
+      const title = fields[0] ?? "";
+      const subtitle = fields[1] ?? "";
+      if (!title) {
+        return { commands: [], reason: "첫 번째 줄에 타이틀 내용을 입력해 주세요." };
+      }
+      const parseTicks = (raw: string | undefined, fallback: number): number | null => {
+        if (raw === undefined || raw === "") return fallback;
+        if (![...raw].every((char) => char >= "0" && char <= "9")) return null;
+        const parsed = Number(raw);
+        return Number.isSafeInteger(parsed) && parsed <= 72000 ? parsed : null;
+      };
+      const fadeIn = parseTicks(fields[2], 10);
+      const stay = parseTicks(fields[3], 70);
+      const fadeOut = parseTicks(fields[4], 20);
+      if (fadeIn === null || stay === null || fadeOut === null) {
+        return { commands: [], reason: "표시 시간은 0~72000 사이의 정수 틱으로 입력해 주세요. 20틱은 1초입니다." };
+      }
+      const commands = [
+        quoteCommand("[player]", `minecraft:title @s times ${fadeIn} ${stay} ${fadeOut}`),
+        quoteCommand("[player]", `minecraft:title @s title ${toMinecraftTitleComponent(title)}`)
+      ];
+      if (subtitle) {
+        commands.push(quoteCommand("[player]", `minecraft:title @s subtitle ${toMinecraftTitleComponent(subtitle)}`));
+      }
+      return { commands };
+    }
     case "send_message":
       return trimmed
         ? { commands: [quoteYaml("[message] " + trimmed)] }
