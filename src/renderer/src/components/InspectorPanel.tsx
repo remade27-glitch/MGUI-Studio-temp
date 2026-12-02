@@ -94,6 +94,9 @@ function ClickActionFields({
   showClickPermission = false,
   leftPermission = "",
   rightPermission = "",
+  shiftLeftPermission = "",
+  shiftRightPermission = "",
+  middlePermission = "",
   onPermissionChange,
   onChange
 }: {
@@ -110,7 +113,10 @@ function ClickActionFields({
   showClickPermission?: boolean;
   leftPermission?: string;
   rightPermission?: string;
-  onPermissionChange?: (side: "left" | "right", value: string) => void;
+  shiftLeftPermission?: string;
+  shiftRightPermission?: string;
+  middlePermission?: string;
+  onPermissionChange?: (side: "left" | "right" | "shiftLeft" | "shiftRight" | "middle", value: string) => void;
   onChange: (side: "left" | "right" | "shiftLeft" | "shiftRight" | "middle", patch: { type: ActionType; value: string }) => void;
 }) {
   const actionOptions: Array<{ value: ActionType; label: string }> = [
@@ -273,17 +279,30 @@ function ClickActionFields({
           <textarea rows={3} value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: warp spawn" />
         </Field>
       ) : null}
-      {showClickPermission && (side === "left" || side === "right") && (
+      {showClickPermission && (
         <>
           <Field label="클릭 권한 (선택)">
             <input
-              value={side === "left" ? leftPermission : rightPermission}
+              value={
+                side === "left" ? leftPermission
+                  : side === "right" ? rightPermission
+                    : side === "shiftLeft" ? shiftLeftPermission
+                      : side === "shiftRight" ? shiftRightPermission
+                        : middlePermission
+              }
               onChange={(event) => onPermissionChange?.(side, event.target.value)}
-              placeholder={side === "left" ? "예: myserver.shop.use" : "예: myserver.shop.sell"}
+              placeholder={`예: myserver.shop.${side === "left" ? "use" : side === "right" ? "sell" : side === "shiftLeft" ? "shift_left" : side === "shiftRight" ? "shift_right" : "middle"}`}
               spellCheck={false}
             />
           </Field>
-          <div className="inspector-tip">이 권한이 있는 플레이어만 {side === "left" ? "좌클릭" : "우클릭"} 액션을 실행할 수 있습니다. 권한이 없으면 안내 메시지를 표시합니다. 비워 두면 권한 제한이 없습니다.</div>
+          <div className="inspector-tip">이 권한이 있는 플레이어만 {{
+            left: "좌클릭",
+            right: "우클릭",
+            shiftLeft: "쉬프트+좌클릭",
+            shiftRight: "쉬프트+우클릭",
+            middle: "가운데 클릭"
+          }[side]} 액션을 실행할 수 있습니다. 권한이 없으면 안내 메시지를 표시합니다. 비워 두면 권한 제한이 없습니다.</div>
+          {side === "middle" && <div className="inspector-tip">가운데 클릭 입력은 Minecraft 1.18 이상에서 게임 자체의 조작 방식 변경으로 동작하지 않을 수 있습니다.</div>}
         </>
       )}
     </div>
@@ -785,9 +804,20 @@ function InspectorPanelComponent({
                   showClickPermission
                   leftPermission={slot.leftClickPermission ?? ""}
                   rightPermission={slot.rightClickPermission ?? ""}
-                  onPermissionChange={(side, value) => onSlotChange(side === "left"
-                    ? { leftClickPermission: value }
-                    : { rightClickPermission: value })}
+                  shiftLeftPermission={slot.shiftLeftClickPermission ?? ""}
+                  shiftRightPermission={slot.shiftRightClickPermission ?? ""}
+                  middlePermission={slot.middleClickPermission ?? ""}
+                  onPermissionChange={(side, value) => onSlotChange(
+                    side === "left"
+                      ? { leftClickPermission: value }
+                      : side === "right"
+                        ? { rightClickPermission: value }
+                        : side === "shiftLeft"
+                          ? { shiftLeftClickPermission: value }
+                          : side === "shiftRight"
+                            ? { shiftRightClickPermission: value }
+                            : { middleClickPermission: value }
+                  )}
                   onChange={(side, patch) => onSlotChange(side === "left"
                     ? { leftClickActionType: patch.type, leftClickActionValue: patch.value }
                     : side === "right"
