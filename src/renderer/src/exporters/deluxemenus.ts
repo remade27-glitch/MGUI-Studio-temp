@@ -62,7 +62,7 @@ function commandLines(type: ActionType, value: string): { commands: string[]; re
         ? { commands: [quoteYaml(`[sound] ${trimmed} 1 1`)] }
         : { commands: [], reason: "재생할 사운드 키가 비어 있습니다." };
     case "broadcast_world_sound": {
-      const parts = trimmed.split(/\\s+/).filter(Boolean);
+      const parts = trimmed.split(/\s+/).filter(Boolean);
       if (parts.length < 1 || parts.length > 3) {
         return { commands: [], reason: "사운드는 'ENTITY_WITHER_SPAWN 1 1' 형식으로 입력해 주세요." };
       }
