@@ -822,6 +822,13 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     for (const command of closeEventCommands) lines.push("  - " + quoteYaml(command));
   }
 
+  const hasPlaceholderUpdates = validSlots.some((slot) => slot.updatePlaceholders === true);
+  if (hasPlaceholderUpdates) {
+    const rawInterval = Number(document.updateInterval ?? 10);
+    const updateInterval = Number.isFinite(rawInterval) ? Math.max(1, Math.min(3600, Math.round(rawInterval))) : 10;
+    lines.push(`update_interval: ${updateInterval}`);
+  }
+
   lines.push("items:");
 
   let exportedItemCount = 0;
@@ -882,6 +889,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     lines.push(`  ${quoteYaml("slot_" + slot.slotIndex)}:`);
     lines.push(`    material: ${quoteYaml(material.value)}`);
     lines.push(`    slot: ${slot.slotIndex}`);
+    if (slot.updatePlaceholders === true) lines.push("    update: true");
     if (slot.amount > 1) lines.push(`    amount: ${Math.max(1, Math.min(64, Math.round(slot.amount)))}`);
     if (displayName) lines.push(`    display_name: ${quoteYaml(displayName)}`);
     if (slot.lore.length > 0) {
