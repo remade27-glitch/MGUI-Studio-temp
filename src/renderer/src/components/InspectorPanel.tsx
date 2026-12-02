@@ -9,7 +9,7 @@ interface InspectorPanelProps {
   itemTextures: Record<string, string[]>;
   itemRenderNotes: Record<string, string>;
   itemLabels: Record<string, string>;
-  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows" | "openPermission" | "openCommandAliases" | "registerCommand" | "openCommands" | "closeCommands">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
+  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows" | "openPermission" | "openCommandAliases" | "registerCommand" | "updateInterval" | "openCommands" | "closeCommands">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
   onPlayerInventoryToggle: (enabled: boolean) => void;
   onSlotChange: (patch: Partial<GuiSlot>) => void;
   onSlotIndexChange: (nextIndex: number) => void;
@@ -737,6 +737,11 @@ function InspectorPanelComponent({
                     <textarea rows={5} value={slot.lore.join("\n")} onChange={(event) => onSlotChange({ lore: event.target.value.split("\n") })} placeholder="&7아이템 설명을 입력하세요." />
                   </Field>
                   <ItemTextStyleEditor displayName={slot.displayName} lore={slot.lore} onChange={onSlotChange} />
+                  <label className="inspector-checkbox">
+                    <input type="checkbox" checked={slot.updatePlaceholders === true} onChange={(event) => onSlotChange({ updatePlaceholders: event.target.checked })} />
+                    플레이스홀더 자동 갱신
+                  </label>
+                  <div className="inspector-tip">표시 이름과 Lore에 입력한 플레이스홀더 값을 메뉴 갱신 주기에 맞춰 다시 계산합니다. GUI 기본 정보에서 갱신 간격을 설정하세요. PlaceholderAPI 플레이스홀더를 사용한다면 PlaceholderAPI와 해당 확장 플러그인이 필요합니다.</div>
                   <div className="inspector-item-enchantments">
                     <h4>인챈트 설정</h4>
                     <Field label="인챈트 목록 (한 줄에 하나씩 · ENCHANTMENT;LEVEL)">
@@ -885,6 +890,17 @@ function InspectorPanelComponent({
               DeluxeMenus 명령어 자동 등록 (register_command)
             </label>
             <div className="inspector-tip">켜면 서버 시작 시 DeluxeMenus가 명령어 등록을 시도해 탭 자동완성을 지원합니다. 설정 적용 후 서버를 재시작하세요. 다른 플러그인과 명령어가 겹치지 않는지 확인하세요.</div>
+            <Field label="플레이스홀더 자동 갱신 간격 (초)">
+              <input
+                type="number"
+                min={1}
+                max={3600}
+                step={1}
+                value={document.updateInterval ?? 10}
+                onChange={(event) => onDocumentChange({ updateInterval: Math.max(1, Math.min(3600, Math.round(Number(event.target.value) || 1))) })}
+              />
+            </Field>
+            <div className="inspector-tip">플레이스홀더 자동 갱신을 켠 슬롯의 표시 이름과 Lore를 몇 초마다 다시 계산할지 설정합니다. 최소 1초, 최대 3600초입니다. 해당 기능을 켠 슬롯이 없으면 YAML에 출력하지 않습니다.</div>
             <Field label="GUI 열릴 때 실행 명령어 (선택)">
               <textarea
                 rows={3}
