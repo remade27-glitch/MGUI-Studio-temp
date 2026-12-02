@@ -132,6 +132,12 @@ export interface GuiSlotVariant {
   amount: number;
   displayName: string;
   lore: string[];
+  /** Enchantments applied to this alternate item (ENCHANTMENT;LEVEL). */
+  enchantments?: string[];
+  /** Force the glint without adding a visible enchantment (Minecraft 1.20.5+). */
+  enchantmentGlintOverride?: boolean;
+  /** Tooltip sections hidden for this alternate item. */
+  itemFlags?: GuiItemFlag[];
   /** Conditions that must pass for this alternate item to be shown. */
   viewRequirements: GuiClickRequirement[];
   /** Number of alternate view requirements that must pass; defaults to all. */
