@@ -1219,8 +1219,20 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     for (const command of closeEventCommands) lines.push("  - " + quoteYaml(command));
   }
 
+  const dynamicAmounts = new Map<string, string>();
+  for (const slot of validSlots) {
+    const rawDynamicAmount = typeof slot.dynamicAmount === "string" ? slot.dynamicAmount.trim() : "";
+    if (!rawDynamicAmount) continue;
+    if (rawDynamicAmount.length > 128 || /\\s/.test(rawDynamicAmount) || !/^%[^%]+%$/.test(rawDynamicAmount)) {
+      warnings.push(`슬롯 ${slot.slotIndex}: 동적 수량은 공백 없는 단일 Placeholder 형식(예: %player_level%)으로 입력해야 하므로 제외했습니다.`);
+      continue;
+    }
+    dynamicAmounts.set(slot.id, rawDynamicAmount);
+  }
   const isPlaceholderUpdateEnabled = (slot: GuiSlot) =>
-    slot.updatePlaceholders === true || slot.extra?.updatePlaceholders === true;
+    slot.updatePlaceholders === true ||
+    slot.extra?.updatePlaceholders === true ||
+    dynamicAmounts.has(slot.id);
   const hasPlaceholderUpdates = validSlots.some(isPlaceholderUpdateEnabled);
   if (hasPlaceholderUpdates) {
     const rawInterval = Number(document.updateInterval ?? 10);
@@ -1379,7 +1391,12 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     lines.push(`    slot: ${slot.slotIndex}`);
     if (alternateExports.length > 0) lines.push("    priority: 2147483647");
     if (isPlaceholderUpdateEnabled(slot)) lines.push("    update: true");
-    if (slot.amount > 1) lines.push(`    amount: ${Math.max(1, Math.min(64, Math.round(slot.amount)))}`);
+    const dynamicAmount = dynamicAmounts.get(slot.id);
+    if (dynamicAmount) {
+      lines.push(`    dynamic_amount: ${quoteYaml(dynamicAmount)}`);
+    } else if (slot.amount > 1) {
+      lines.push(`    amount: ${Math.max(1, Math.min(64, Math.round(slot.amount)))}`);
+    }
     if (displayName) lines.push(`    display_name: ${quoteYaml(displayName)}`);
     if (slot.lore.length > 0) {
       lines.push("    lore:");
