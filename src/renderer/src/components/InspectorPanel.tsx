@@ -1,5 +1,5 @@
 import { memo, useRef, useState, type ReactNode } from "react";
-import { GUI_ITEM_FLAGS, getCustomFontFamilyName, getGuiFontOptions, type ActionType, type GuiClickRequirement, type GuiClickRequirementComparator, type GuiClickRequirementSide, type GuiClickRequirementType, type GuiCustomFont, type GuiDocument, type GuiDesignObject, type GuiItemFlag, type GuiSlot, type GuiTextElement, type SlotExtra, type GuiFontFamily, type GuiVerticalAlign } from "../types/gui";
+import { createId, GUI_ITEM_FLAGS, getCustomFontFamilyName, getGuiFontOptions, type ActionType, type GuiClickRequirement, type GuiClickRequirementComparator, type GuiClickRequirementSide, type GuiClickRequirementType, type GuiCustomFont, type GuiDocument, type GuiDesignObject, type GuiItemFlag, type GuiSlot, type GuiSlotVariant, type GuiTextElement, type SlotExtra, type GuiFontFamily, type GuiVerticalAlign } from "../types/gui";
 
 interface InspectorPanelProps {
   document: GuiDocument;
@@ -325,6 +325,102 @@ function ClickRequirementCard({
       ) : (
         <div className="inspector-tip">이 조건이 충족되는 플레이어에게 아이템이 표시됩니다. 금액 조건은 Vault 호환 경제 플러그인, 플레이스홀더 조건은 PlaceholderAPI와 해당 확장 플러그인이 필요합니다.</div>
       )}
+    </div>
+  );
+}
+
+
+function AlternateItemEditor({
+  slot,
+  onChange
+}: {
+  slot: GuiSlot;
+  onChange: (items: GuiSlotVariant[]) => void;
+}) {
+  const variants = Array.isArray(slot.alternateItems) ? slot.alternateItems : [];
+  const updateVariant = (index: number, patch: Partial<GuiSlotVariant>) => {
+    onChange(variants.map((variant, variantIndex) => variantIndex === index ? { ...variant, ...patch } : variant));
+  };
+  const removeVariant = (index: number) => onChange(variants.filter((_, variantIndex) => variantIndex !== index));
+  const moveVariant = (index: number, direction: -1 | 1) => {
+    const target = index + direction;
+    if (target < 0 || target >= variants.length) return;
+    const next = [...variants];
+    [next[index], next[target]] = [next[target], next[index]];
+    onChange(next);
+  };
+  const addVariant = () => {
+    if (variants.length >= 10) return;
+    onChange([...variants, {
+      id: createId("alternate-item"),
+      material: "minecraft:diamond",
+      amount: 1,
+      displayName: "",
+      lore: [],
+      viewRequirements: [{
+        type: "has_permission",
+        input: "",
+        output: "",
+        amount: 1,
+        comparator: ">=",
+        denyMessage: ""
+      }],
+      viewRequirementMinimums: 1
+    }]);
+  };
+
+  return (
+    <div className="inspector-section">
+      <h3>조건부 대체 아이템</h3>
+      <div className="inspector-tip">
+        현재 슬롯 아이템은 기본 아이템으로 남고, 아래 대체 아이템은 표시 조건을 만족할 때 우선 표시됩니다.
+        목록 첫 번째가 가장 높은 우선순위(priority 0)이며, 조건을 만족하는 대체 아이템이 없으면 기본 아이템이 표시됩니다.
+        기본 아이템 자체에 설정한 표시 권한이나 표시 조건은 기본 아이템에도 계속 적용됩니다.
+        대체 아이템의 클릭 동작은 이 슬롯의 기본 클릭 동작을 함께 사용합니다. 캔버스 미리보기에는 기본 아이템이 표시됩니다.
+      </div>
+      {variants.map((variant, index) => {
+        const requirements = Array.isArray(variant.viewRequirements) ? variant.viewRequirements : [];
+        return (
+          <div className="click-requirement-editor" key={variant.id}>
+            <div className="inspector-inline-actions">
+              <strong>{index + 1}. 대체 아이템 · 우선순위 {index}</strong>
+              <button type="button" className="secondary-button" disabled={index === 0} onClick={() => moveVariant(index, -1)}>위로</button>
+              <button type="button" className="secondary-button" disabled={index === variants.length - 1} onClick={() => moveVariant(index, 1)}>아래로</button>
+              <button type="button" className="secondary-button" onClick={() => removeVariant(index)}>삭제</button>
+            </div>
+            <Field label="대체 아이템 Material">
+              <input value={variant.material} onChange={(event) => updateVariant(index, { material: event.target.value })} placeholder="예: DIAMOND" spellCheck={false} />
+            </Field>
+            <Field label="대체 아이템 수량">
+              <input type="number" min={1} max={64} step={1} value={variant.amount} onChange={(event) => updateVariant(index, { amount: Math.max(1, Math.min(64, Math.round(Number(event.target.value) || 1))) })} />
+            </Field>
+            <Field label="대체 아이템 표시 이름 (선택)">
+              <input value={variant.displayName} onChange={(event) => updateVariant(index, { displayName: event.target.value })} placeholder="예: &bVIP 전용 보상" />
+            </Field>
+            <Field label="대체 아이템 설명 Lore (한 줄에 하나, 선택)">
+              <textarea rows={3} value={variant.lore.join("\n")} onChange={(event) => updateVariant(index, { lore: event.target.value.split(/\r?\n/).slice(0, 20) })} placeholder="예: &7VIP 플레이어에게 표시됩니다." />
+            </Field>
+            <ClickRequirementEditor
+              side="left"
+              context="view"
+              requirements={requirements}
+              minimumRequirements={variant.viewRequirementMinimums ?? requirements.length}
+              onChange={(nextRequirements) => {
+                const previousCount = requirements.length;
+                const previousMinimum = variant.viewRequirementMinimums ?? previousCount;
+                const wasAllRequired = previousCount === 0 || previousMinimum >= previousCount;
+                const safeMinimum = nextRequirements.length === 0 ? undefined : wasAllRequired ? nextRequirements.length : Math.max(1, Math.min(previousMinimum, nextRequirements.length));
+                updateVariant(index, { viewRequirements: nextRequirements, viewRequirementMinimums: safeMinimum });
+              }}
+              onMinimumRequirementsChange={(minimum) => updateVariant(index, { viewRequirementMinimums: minimum })}
+            />
+            {requirements.length === 0 && <div className="inspector-tip">대체 아이템을 표시하려면 표시 조건을 하나 이상 추가해 주세요. 조건이 비어 있으면 내보내지 않습니다.</div>}
+          </div>
+        );
+      })}
+      {variants.length < 10
+        ? <button type="button" className="secondary-button" onClick={addVariant}>+ 대체 아이템 추가</button>
+        : <div className="inspector-tip">대체 아이템은 슬롯마다 최대 10개까지 추가할 수 있습니다.</div>}
     </div>
   );
 }
@@ -1179,6 +1275,10 @@ function InspectorPanelComponent({
                   onMinimumRequirementsChange={(minimum) => onSlotChange({ viewRequirementMinimums: minimum })}
                 />
                 <div className="inspector-tip">추가 표시 조건은 기본 권한 조건과 함께 검사됩니다. 추가 조건 여러 개는 모두 만족하거나, 지정한 개수 이상 만족하도록 설정할 수 있습니다. DeluxeMenus의 view_requirement로 내보냅니다.</div>
+                <AlternateItemEditor
+                  slot={slot}
+                  onChange={(alternateItems) => onSlotChange({ alternateItems })}
+                />
                 {specificFields(document.kind, slot.extra, updateExtra) ?? <p className="muted-copy">이 GUI 종류에는 별도 고급 속성이 없습니다.</p>}
               </div>
             )}
