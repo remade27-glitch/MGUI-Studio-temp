@@ -123,6 +123,7 @@ function ClickActionFields({
     { value: "actionbar_message", label: "화면 하단 액션바 메시지" },
     { value: "show_title", label: "화면 중앙 타이틀·서브타이틀 표시" },
     { value: "clear_title", label: "화면 중앙 타이틀 즉시 지우기" },
+    { value: "play_particle", label: "플레이어 주변 파티클 효과" },
     { value: "give_experience", label: "플레이어에게 경험치 지급" },
     { value: "next_page", label: "다음 페이지" },
     { value: "previous_page", label: "이전 페이지" },
@@ -211,6 +212,17 @@ function ClickActionFields({
         </>
       ) : type === "clear_title" ? (
         <div className="inspector-tip">플레이어 화면에 표시 중인 타이틀과 서브타이틀을 즉시 지웁니다. 입력값은 필요하지 않습니다.</div>
+      ) : type === "play_particle" ? (
+        <>
+          <Field label="파티클 ID · 개수 · 퍼짐 범위 · 속도">
+            <input
+              value={value}
+              onChange={(event) => onChange(side, { type, value: event.target.value })}
+              placeholder="예: minecraft:happy_villager 20 0.4 0.05"
+            />
+          </Field>
+          <div className="inspector-tip">입력 순서는 파티클 ID, 개수(1~200), 퍼짐 범위(0~10), 속도(0~10)입니다. 예: minecraft:happy_villager 20 0.4 0.05. 파티클은 클릭한 플레이어 주변에만 표시됩니다. PlaceholderAPI의 Player 확장(%player_name%)이 필요합니다.</div>
+        </>
       ) : type === "show_title" ? (
         <>
           <Field label="타이틀 / 서브타이틀 / 표시 시간">
