@@ -70,6 +70,8 @@ export type GuiClickRequirementType =
   | "has_money"
   | "has_item"
   | "does_not_have_item"
+  | "has_exp"
+  | "does_not_have_exp"
   | "string_equals"
   | "string_equals_ignorecase"
   | "string_contains"
@@ -86,6 +88,8 @@ export interface GuiClickRequirement {
   output: string;
   /** Required amount for money and item requirements. */
   amount: number;
+  /** When true, amount is a player level; otherwise it is total experience points. */
+  level?: boolean;
   /** Numeric comparator used when type is "compare". */
   comparator: GuiClickRequirementComparator;
   /** Message shown when this click's requirement list is not met. */
@@ -538,7 +542,7 @@ function normalizeGuiClickRequirements(value: unknown): GuiSlot["clickRequiremen
   if (!value || typeof value !== "object") return {};
   const raw = value as Record<string, unknown>;
   const sides: GuiClickRequirementSide[] = ["left", "right", "shiftLeft", "shiftRight"];
-  const types: GuiClickRequirementType[] = ["has_permission", "has_money", "has_item", "does_not_have_item", "string_equals", "string_equals_ignorecase", "string_contains", "compare", "has_ephemeral_cooldown", "does_not_have_ephemeral_cooldown"];
+  const types: GuiClickRequirementType[] = ["has_permission", "has_money", "has_item", "does_not_have_item", "has_exp", "does_not_have_exp", "string_equals", "string_equals_ignorecase", "string_contains", "compare", "has_ephemeral_cooldown", "does_not_have_ephemeral_cooldown"];
   const comparators: GuiClickRequirementComparator[] = ["==", "!=", ">", ">=", "<", "<="];
   const normalized: NonNullable<GuiSlot["clickRequirements"]> = {};
   for (const side of sides) {
@@ -557,6 +561,7 @@ function normalizeGuiClickRequirements(value: unknown): GuiSlot["clickRequiremen
         input: typeof requirement.input === "string" ? requirement.input.slice(0, 256) : "",
         output: typeof requirement.output === "string" ? requirement.output.slice(0, 256) : "",
         amount: Number.isFinite(amountValue) ? Math.max(0, Math.min(1_000_000_000, amountValue)) : 1,
+        level: requirement.level === true,
         comparator,
         denyMessage: typeof requirement.denyMessage === "string" ? requirement.denyMessage.slice(0, 256) : ""
       });
