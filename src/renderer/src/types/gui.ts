@@ -49,7 +49,8 @@ export type ActionType =
   | "broadcast_world_sound"
   | "show_title"
   | "clear_title"
-  | "play_particle";
+  | "play_particle"
+  | "clear_potion_effect";
 
 export const GUI_ITEM_FLAGS = [
   "HIDE_ATTRIBUTES",
