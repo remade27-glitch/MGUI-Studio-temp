@@ -61,6 +61,23 @@ function commandLines(type: ActionType, value: string): { commands: string[]; re
       return trimmed
         ? { commands: [quoteYaml(`[sound] ${trimmed} 1 1`)] }
         : { commands: [], reason: "재생할 사운드 키가 비어 있습니다." };
+    case "give_item": {
+      const match = trimmed.match(/^([a-zA-Z0-9_:-]+)(?:\\s+(\\d+))?$/);
+      if (!match) {
+        return { commands: [], reason: "아이템은 'DIAMOND 3' 형식으로 Material과 수량을 입력해 주세요." };
+      }
+      const material = match[1].toLowerCase().startsWith("minecraft:")
+        ? match[1].slice("minecraft:".length).toUpperCase()
+        : match[1].includes(":") ? match[1] : match[1].toUpperCase();
+      const amount = Number(match[2] ?? "1");
+      if (!/^[A-Z0-9_]+$/.test(material) && !/^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(match[1])) {
+        return { commands: [], reason: "Material 형식이 올바르지 않습니다." };
+      }
+      if (!Number.isInteger(amount) || amount < 1 || amount > 64) {
+        return { commands: [], reason: "아이템 수량은 1~64 사이의 정수로 입력해 주세요." };
+      }
+      return { commands: [quoteCommand("[console]", `minecraft:give %player_name% ${material} ${amount}`)] };
+    }
     case "send_message":
       return trimmed
         ? { commands: [quoteYaml("[message] " + trimmed)] }
