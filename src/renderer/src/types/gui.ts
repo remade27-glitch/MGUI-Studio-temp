@@ -270,6 +270,8 @@ export interface GuiDocument {
   name: string;
   kind: GuiKind;
   title: string;
+  /** Optional permission required to open this entire DeluxeMenus GUI. */
+  openPermission?: string;
   rows: number;
   canvas: {
     width: 256;
@@ -678,6 +680,7 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     ...data,
     schemaVersion: 4,
     customFonts,
+    openPermission: typeof data.openPermission === "string" ? data.openPermission.slice(0, 128) : "",
     canvas: { ...data.canvas, showPlayerInventory, titleFontFamily, titleBold, titleShadow, hiddenSlotIndices },
     slots: normalizedSlots,
     texts: [],
