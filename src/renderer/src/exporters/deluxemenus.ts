@@ -615,7 +615,8 @@ function applySingleConfiguredClickRequirement(
       if (requirement.level === true) requirementBlock.push("          level: true");
       break;
     }
-    case "has_money": {
+    case "has_money":
+    case "does_not_have_money": {
       const amount = Number(requirement.amount);
       if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000_000) {
         warnings.push(`슬롯 ${slot.slotIndex}: ${sideSettings.label} 조건의 최소 금액은 0보다 크고 1,000,000,000 이하로 입력해 주세요.`);
@@ -623,7 +624,7 @@ function applySingleConfiguredClickRequirement(
       }
       requirementBlock = [
         `        ${requirementName}:`,
-        '          type: "has money"',
+        `          type: ${quoteYaml(requirement.type === "has_money" ? "has money" : "!has money")}`,
         `          amount: ${Number(amount.toFixed(2))}`
       ];
       break;
