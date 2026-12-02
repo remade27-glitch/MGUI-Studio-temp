@@ -41,7 +41,8 @@ export type ActionType =
   | "give_money"
   | "take_money"
   | "play_sound"
-  | "give_item";
+  | "give_item"
+  | "give_experience";
 
 export const GUI_ITEM_FLAGS = [
   "HIDE_ATTRIBUTES",
