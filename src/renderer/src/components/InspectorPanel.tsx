@@ -777,6 +777,12 @@ function InspectorPanelComponent({
             {activeTab === "advanced" && (
               <div className="inspector-section">
                 <h3>{document.kind === "shop" ? "상점 속성" : `${document.kind} 추가 속성`}</h3>
+                <ExtraField
+                  label="아이템 표시 권한 (선택)"
+                  value={slot.extra.viewPermission}
+                  onChange={(value) => updateExtra({ ...slot.extra, viewPermission: String(value).trim() })}
+                />
+                <div className="inspector-tip">권한 노드를 가진 플레이어에게만 이 슬롯의 아이템을 표시합니다. 예: myserver.shop.vip 또는 myserver.rank.admin. 비워 두면 모든 플레이어에게 표시됩니다. 권한이 없는 플레이어에게는 해당 슬롯이 비어 보입니다.</div>
                 {specificFields(document.kind, slot.extra, updateExtra) ?? <p className="muted-copy">이 GUI 종류에는 별도 고급 속성이 없습니다.</p>}
               </div>
             )}
