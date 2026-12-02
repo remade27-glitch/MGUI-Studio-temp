@@ -9,7 +9,7 @@ interface InspectorPanelProps {
   itemTextures: Record<string, string[]>;
   itemRenderNotes: Record<string, string>;
   itemLabels: Record<string, string>;
-  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
+  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows" | "openPermission">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
   onPlayerInventoryToggle: (enabled: boolean) => void;
   onSlotChange: (patch: Partial<GuiSlot>) => void;
   onSlotIndexChange: (nextIndex: number) => void;
@@ -861,6 +861,16 @@ function InspectorPanelComponent({
             <Field label="게임 내 창 제목 (한글 지원)">
               <input value={document.title} onChange={(event) => onDocumentChange({ title: event.target.value })} />
             </Field>
+            <Field label="GUI 열기 권한 (선택)">
+              <input
+                value={document.openPermission ?? ""}
+                maxLength={128}
+                spellCheck={false}
+                placeholder="예: myserver.gui.open"
+                onChange={(event) => onDocumentChange({ openPermission: event.target.value })}
+              />
+            </Field>
+            <div className="inspector-tip">이 권한을 가진 플레이어만 이 GUI를 열 수 있습니다. 비워 두면 누구나 열 수 있습니다. 아이템 표시 권한 및 클릭 권한과는 별도로 적용되며 DeluxeMenus open_requirement로 내보냅니다.</div>
             <Field label="GUI 기본 글꼴">
               <select value={document.canvas.titleFontFamily} onChange={(event) => onDocumentChange({ canvas: { ...document.canvas, titleFontFamily: event.target.value as GuiFontFamily } })}>
                 {fontOptions.map((font) => <option key={font.value} value={font.value}>{font.label}</option>)}
