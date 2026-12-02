@@ -48,6 +48,15 @@ function commandLines(type: ActionType, value: string): { commands: string[]; re
       return trimmed
         ? { commands: [quoteYaml("[broadcast] " + trimmed)] }
         : { commands: [], reason: "전체 공지 내용이 비어 있습니다." };
+    case "give_money":
+    case "take_money": {
+      const amount = Number(trimmed);
+      if (!Number.isFinite(amount) || amount <= 0) {
+        return { commands: [], reason: "지급/차감 금액은 0보다 큰 숫자로 입력해 주세요." };
+      }
+      const subcommand = type === "give_money" ? "give" : "take";
+      return { commands: [quoteCommand("[console]", `eco ${subcommand} %player_name% ${amount}`)] };
+    }
     case "send_message":
       return trimmed
         ? { commands: [quoteYaml("[message] " + trimmed)] }
