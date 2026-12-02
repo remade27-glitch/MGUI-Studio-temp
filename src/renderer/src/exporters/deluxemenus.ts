@@ -708,9 +708,12 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       lines.push("    item_flags:");
       for (const flag of itemFlags) lines.push(`      - ${flag}`);
     }
-    const rawViewPermission = typeof slot.extra?.viewPermission === "string"
-      ? slot.extra.viewPermission.trim()
-      : "";
+    const configuredViewPermission = typeof slot.viewPermission === "string"
+      ? slot.viewPermission
+      : typeof slot.extra?.viewPermission === "string"
+        ? slot.extra.viewPermission
+        : "";
+    const rawViewPermission = configuredViewPermission.trim();
     if (rawViewPermission) {
       const hasWhitespace = [...rawViewPermission].some((character) =>
         character === " " || character === "\t" || character === "\r" || character === "\n"
