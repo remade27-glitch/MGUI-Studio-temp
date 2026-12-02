@@ -141,7 +141,7 @@ export interface GuiSlot {
   shiftRightClickPermission?: string;
   middleClickPermission?: string;
   /** Optional DeluxeMenus conditions for each supported click direction. */
-  clickRequirements?: Partial<Record<GuiClickRequirementSide, GuiClickRequirement>>;
+  clickRequirements?: Partial<Record<GuiClickRequirementSide, GuiClickRequirement[]>>;
   /** Independent DeluxeMenus-compatible click actions. Legacy actionType remains for older projects. */
   leftClickActionType?: ActionType;
   leftClickActionValue?: string;
@@ -518,37 +518,31 @@ function normalizeGuiClickRequirements(value: unknown): GuiSlot["clickRequiremen
   if (!value || typeof value !== "object") return {};
   const raw = value as Record<string, unknown>;
   const sides: GuiClickRequirementSide[] = ["left", "right", "shiftLeft", "shiftRight"];
-  const types: GuiClickRequirementType[] = [
-    "has_permission",
-    "has_money",
-    "has_item",
-    "string_equals",
-    "string_equals_ignorecase",
-    "string_contains",
-    "compare"
-  ];
+  const types: GuiClickRequirementType[] = ["has_permission", "has_money", "has_item", "string_equals", "string_equals_ignorecase", "string_contains", "compare"];
   const comparators: GuiClickRequirementComparator[] = ["==", "!=", ">", ">=", "<", "<="];
   const normalized: NonNullable<GuiSlot["clickRequirements"]> = {};
-
   for (const side of sides) {
     const candidate = raw[side];
-    if (!candidate || typeof candidate !== "object") continue;
-    const requirement = candidate as Record<string, unknown>;
-    if (!types.includes(requirement.type as GuiClickRequirementType)) continue;
-    const comparator = comparators.includes(requirement.comparator as GuiClickRequirementComparator)
-      ? requirement.comparator as GuiClickRequirementComparator
-      : ">=";
-    const amountValue = Number(requirement.amount);
-    normalized[side] = {
-      type: requirement.type as GuiClickRequirementType,
-      input: typeof requirement.input === "string" ? requirement.input.slice(0, 256) : "",
-      output: typeof requirement.output === "string" ? requirement.output.slice(0, 256) : "",
-      amount: Number.isFinite(amountValue) ? Math.max(0, Math.min(1_000_000_000, amountValue)) : 1,
-      comparator,
-      denyMessage: typeof requirement.denyMessage === "string" ? requirement.denyMessage.slice(0, 256) : ""
-    };
+    const entries = Array.isArray(candidate) ? candidate : candidate && typeof candidate === "object" ? [candidate] : [];
+    const sideRequirements: GuiClickRequirement[] = [];
+    for (const entry of entries.slice(0, 10)) {
+      if (!entry || typeof entry !== "object") continue;
+      const requirement = entry as Record<string, unknown>;
+      if (!types.includes(requirement.type as GuiClickRequirementType)) continue;
+      const comparator = comparators.includes(requirement.comparator as GuiClickRequirementComparator)
+        ? requirement.comparator as GuiClickRequirementComparator : ">=";
+      const amountValue = Number(requirement.amount);
+      sideRequirements.push({
+        type: requirement.type as GuiClickRequirementType,
+        input: typeof requirement.input === "string" ? requirement.input.slice(0, 256) : "",
+        output: typeof requirement.output === "string" ? requirement.output.slice(0, 256) : "",
+        amount: Number.isFinite(amountValue) ? Math.max(0, Math.min(1_000_000_000, amountValue)) : 1,
+        comparator,
+        denyMessage: typeof requirement.denyMessage === "string" ? requirement.denyMessage.slice(0, 256) : ""
+      });
+    }
+    if (sideRequirements.length > 0) normalized[side] = sideRequirements;
   }
-
   return normalized;
 }
 
