@@ -342,6 +342,23 @@ function AlternateItemEditor({
     onChange(variants.map((variant, variantIndex) => variantIndex === index ? { ...variant, ...patch } : variant));
   };
   const removeVariant = (index: number) => onChange(variants.filter((_, variantIndex) => variantIndex !== index));
+  const resetVariantActions = (index: number) => {
+    onChange(variants.map((variant, variantIndex) => {
+      if (variantIndex !== index) return variant;
+      const next = { ...variant };
+      delete next.leftClickActionType;
+      delete next.leftClickActionValue;
+      delete next.rightClickActionType;
+      delete next.rightClickActionValue;
+      delete next.shiftLeftClickActionType;
+      delete next.shiftLeftClickActionValue;
+      delete next.shiftRightClickActionType;
+      delete next.shiftRightClickActionValue;
+      delete next.middleClickActionType;
+      delete next.middleClickActionValue;
+      return next;
+    }));
+  };
   const moveVariant = (index: number, direction: -1 | 1) => {
     const target = index + direction;
     if (target < 0 || target >= variants.length) return;
@@ -421,13 +438,7 @@ function AlternateItemEditor({
               <button
                 type="button"
                 className="toolbar-button"
-                onClick={() => updateVariant(index, {
-                  leftClickActionType: undefined, leftClickActionValue: undefined,
-                  rightClickActionType: undefined, rightClickActionValue: undefined,
-                  shiftLeftClickActionType: undefined, shiftLeftClickActionValue: undefined,
-                  shiftRightClickActionType: undefined, shiftRightClickActionValue: undefined,
-                  middleClickActionType: undefined, middleClickActionValue: undefined
-                })}
+                onClick={() => resetVariantActions(index)}
               >기본 슬롯 클릭 동작 사용</button>
               <ClickActionFields
                 leftType={variant.leftClickActionType ?? slot.leftClickActionType ?? slot.actionType}
