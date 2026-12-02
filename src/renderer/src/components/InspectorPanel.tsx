@@ -356,23 +356,6 @@ function AlternateItemEditor({
       delete next.shiftRightClickActionValue;
       delete next.middleClickActionType;
       delete next.middleClickActionValue;
-      return next;
-    }));
-  };
-  const resetVariantActions = (index: number) => {
-    onChange(variants.map((variant, variantIndex) => {
-      if (variantIndex !== index) return variant;
-      const next = { ...variant };
-      delete next.leftClickActionType;
-      delete next.leftClickActionValue;
-      delete next.rightClickActionType;
-      delete next.rightClickActionValue;
-      delete next.shiftLeftClickActionType;
-      delete next.shiftLeftClickActionValue;
-      delete next.shiftRightClickActionType;
-      delete next.shiftRightClickActionValue;
-      delete next.middleClickActionType;
-      delete next.middleClickActionValue;
       delete next.leftClickPermission;
       delete next.rightClickPermission;
       delete next.shiftLeftClickPermission;
@@ -417,7 +400,7 @@ function AlternateItemEditor({
         현재 슬롯 아이템은 기본 아이템으로 남고, 아래 대체 아이템은 표시 조건을 만족할 때 우선 표시됩니다.
         목록 첫 번째가 가장 높은 우선순위(priority 0)이며, 조건을 만족하는 대체 아이템이 없으면 기본 아이템이 표시됩니다.
         기본 아이템 자체에 설정한 표시 권한이나 표시 조건은 기본 아이템에도 계속 적용됩니다.
-        대체 아이템의 클릭 동작은 이 슬롯의 기본 클릭 동작을 함께 사용합니다. 캔버스 미리보기에는 기본 아이템이 표시됩니다.
+        대체 아이템의 클릭 동작·권한·추가 조건은 기본 슬롯 설정을 상속하며, 카드에서 변경한 방향만 별도로 적용됩니다. 캔버스 미리보기에는 기본 아이템이 표시됩니다.
       </div>
       {variants.map((variant, index) => {
         const requirements = Array.isArray(variant.viewRequirements) ? variant.viewRequirements : [];
