@@ -1547,7 +1547,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
         if (requirementSide) {
           result = applyConfiguredClickRequirements(
             result,
-            side,
+            requirementSide,
             variantSlot,
             effectiveRequirements,
             warnings,
