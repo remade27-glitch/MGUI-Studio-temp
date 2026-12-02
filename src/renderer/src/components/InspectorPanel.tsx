@@ -1127,7 +1127,7 @@ function InspectorPanelComponent({
             {activeTab === "advanced" && (
               <div className="inspector-section">
                 <h3>{document.kind === "shop" ? "상점 속성" : `${document.kind} 추가 속성`}</h3>
-                <Field label="아이템 표시 조건">
+                <Field label="기본 권한 제한 방식">
                   <select
                     value={slot.viewPermissionMode ?? "has"}
                     onChange={(event) => onSlotChange({ viewPermissionMode: event.target.value === "not" ? "not" : "has" })}
@@ -1154,10 +1154,14 @@ function InspectorPanelComponent({
                   requirements={slot.viewRequirements ?? []}
                   minimumRequirements={slot.viewRequirementMinimums ?? (slot.viewRequirements?.length ?? 0)}
                   onChange={(requirements) => {
-                    const previousMinimum = slot.viewRequirementMinimums ?? (slot.viewRequirements?.length ?? 0);
+                    const previousCount = slot.viewRequirements?.length ?? 0;
+                    const previousMinimum = slot.viewRequirementMinimums ?? previousCount;
+                    const wasAllRequired = previousCount === 0 || previousMinimum >= previousCount;
                     const safeMinimum = requirements.length === 0
                       ? undefined
-                      : Math.max(1, Math.min(previousMinimum || requirements.length, requirements.length));
+                      : wasAllRequired
+                        ? requirements.length
+                        : Math.max(1, Math.min(previousMinimum, requirements.length));
                     onSlotChange({ viewRequirements: requirements, viewRequirementMinimums: safeMinimum });
                   }}
                   onMinimumRequirementsChange={(minimum) => onSlotChange({ viewRequirementMinimums: minimum })}
