@@ -99,6 +99,8 @@ export interface GuiSlot {
   amount: number;
   displayName: string;
   lore: string[];
+  /** Re-resolve placeholders in this item on the menu update interval. */
+  updatePlaceholders?: boolean;
   /** DeluxeMenus enchantments use Bukkit names with levels, e.g. SHARPNESS;5. */
   enchantments?: string[];
   /** Force the enchanted glint without adding a visible enchantment (1.20.5+). */
@@ -276,6 +278,8 @@ export interface GuiDocument {
   openCommandAliases?: string[];
   /** Whether DeluxeMenus should register these commands with the server. */
   registerCommand?: boolean;
+  /** Placeholder refresh interval in seconds for items marked update: true. */
+  updateInterval?: number;
   /** Commands run once when this menu opens (DeluxeMenus action lines). */
   openCommands?: string[];
   /** Commands run when this menu closes through a DeluxeMenus [close] action. */
@@ -563,6 +567,7 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     width: 18 as const,
     height: 18 as const,
     amount: Math.max(1, Math.min(64, Math.round(Number(slot.amount) || 1))),
+    updatePlaceholders: slot.updatePlaceholders === true,
     displayName: typeof slot.displayName === "string" ? slot.displayName : "",
     lore: Array.isArray(slot.lore) ? slot.lore.filter((line): line is string => typeof line === "string") : [],
     enchantments: Array.isArray(slot.enchantments)
@@ -691,6 +696,7 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     openPermission: typeof data.openPermission === "string" ? data.openPermission.slice(0, 128) : "",
     openCommandAliases: Array.isArray(data.openCommandAliases) ? data.openCommandAliases.filter((entry): entry is string => typeof entry === "string").slice(0, 31).map((entry) => entry.slice(0, 128)) : [],
     registerCommand: data.registerCommand === true,
+    updateInterval: Number.isFinite(Number(data.updateInterval)) ? Math.max(1, Math.min(3600, Math.round(Number(data.updateInterval)))) : 10,
     openCommands: Array.isArray(data.openCommands) ? data.openCommands.filter((entry): entry is string => typeof entry === "string").slice(0, 32).map((entry) => entry.slice(0, 512)) : [],
     closeCommands: Array.isArray(data.closeCommands) ? data.closeCommands.filter((entry): entry is string => typeof entry === "string").slice(0, 32).map((entry) => entry.slice(0, 512)) : [],
     canvas: { ...data.canvas, showPlayerInventory, titleFontFamily, titleBold, titleShadow, hiddenSlotIndices },
