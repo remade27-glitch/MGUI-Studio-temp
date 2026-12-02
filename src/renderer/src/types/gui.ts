@@ -77,6 +77,7 @@ export type GuiClickRequirementType =
   | "string_equals"
   | "string_equals_ignorecase"
   | "string_contains"
+  | "regex_matches"
   | "compare"
   | "has_ephemeral_cooldown"
   | "does_not_have_ephemeral_cooldown";
@@ -92,6 +93,8 @@ export interface GuiClickRequirement {
   amount: number;
   /** When true, amount is a player level; otherwise it is total experience points. */
   level?: boolean;
+  /** Regular expression used when type is "regex_matches". */
+  regex?: string;
   /** Numeric comparator used when type is "compare". */
   comparator: GuiClickRequirementComparator;
   /** Message shown when this click's requirement list is not met. */
