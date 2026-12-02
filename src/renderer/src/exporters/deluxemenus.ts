@@ -115,6 +115,13 @@ function commandLines(type: ActionType, value: string): { commands: string[]; re
       return trimmed
         ? { commands: [quoteCommand("[openguimenu]", trimmed)] }
         : { commands: [], reason: "열 GUI 이름이 비어 있습니다." };
+    case "next_page":
+    case "previous_page": {
+      const pageLabel = type === "next_page" ? "다음" : "이전";
+      return trimmed
+        ? { commands: [quoteCommand("[openguimenu]", trimmed)] }
+        : { commands: [], reason: `${pageLabel} 페이지로 이동할 DeluxeMenus 메뉴 이름을 입력해 주세요.` };
+    }
     case "close_gui":
       return { commands: [quoteYaml("[close]")] };
     case "refresh_gui":
@@ -384,11 +391,28 @@ function commandLines(type: ActionType, value: string): { commands: string[]; re
       return trimmed
         ? { commands: [quoteYaml("[message] " + trimmed)] }
         : { commands: [], reason: "메시지 내용이 비어 있습니다." };
-    default:
+    case "craft":
+    case "claim_reward":
+    case "upgrade": {
+      const actionLabel = type === "craft" ? "제작" : type === "claim_reward" ? "보상 수령" : "강화";
       return {
         commands: [],
-        reason: `'${type}' 액션은 DeluxeMenus 기본 클릭 명령어로 직접 변환할 수 없습니다. 서버 플러그인 명령어로 바꿔 주세요.`
+        reason: `${actionLabel} 로직은 DeluxeMenus 기본 클릭 명령어에 포함되어 있지 않습니다. 해당 기능 플러그인의 실제 명령어를 '플레이어 명령어' 또는 '콘솔 명령어' 액션으로 설정해 주세요.`
       };
+    }
+    case "buy":
+    case "sell":
+      return {
+        commands: [],
+        reason: "구매/판매는 상점 아이템 슬롯에서 가격·재화 조건과 함께 설정해야 합니다."
+      };
+    default: {
+      const unknownType: never = type;
+      return {
+        commands: [],
+        reason: `알 수 없는 액션 값('${String(unknownType)}')입니다. 액션 타입과 YAML 변환 코드를 함께 확인해 주세요.`
+      };
+    }
   }
 }
 
@@ -583,8 +607,9 @@ function getSlotClickExport(
   if (activeButtons.length === 1) {
     const { button, action } = activeButtons[0];
     if (action.legacy) warnings.push(`버튼 '${button.name}': 기존 단일 액션을 좌클릭으로 유지했습니다. 다른 클릭 종류는 비워 두었습니다.`);
-    if (action.type === "buy") {
-      warnings.push(`버튼 '${button.name}': 구매 액션은 가격과 지급 아이템이 설정된 상점 아이템 슬롯에 직접 지정해야 합니다.`);
+    if (action.type === "buy" || action.type === "sell") {
+      const actionLabel = action.type === "buy" ? "구매" : "판매";
+      warnings.push(`버튼 '${button.name}': ${actionLabel} 액션은 버튼 오브젝트가 아니라 가격이 설정된 상점 아이템 슬롯에 직접 지정해야 합니다.`);
       return emptyClickExport();
     }
     const mapped = commandLines(action.type, action.value);
