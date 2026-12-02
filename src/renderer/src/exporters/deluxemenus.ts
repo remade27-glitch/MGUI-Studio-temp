@@ -681,13 +681,34 @@ function applyConfiguredClickRequirements(
   side: GuiClickRequirementSide,
   slot: GuiSlot,
   requirements: GuiClickRequirement[] | undefined,
-  warnings: string[]
+  warnings: string[],
+  minimumRequirements?: number
 ): SlotClickExport {
   if (!requirements || requirements.length === 0) return result;
   let current = result;
-  requirements.slice(0, 10).forEach((requirement, index) => {
+  const configured = requirements.slice(0, 10);
+  configured.forEach((requirement, index) => {
     current = applySingleConfiguredClickRequirement(current, side, slot, requirement, warnings, index);
   });
+
+  const minimum = Number(minimumRequirements);
+  if (Number.isInteger(minimum) && minimum >= 1 && minimum < configured.length) {
+    const sideKey = side === "shiftLeft" ? "shift_left_click_requirement" : side === "shiftRight" ? "shift_right_click_requirement" : side + "_click_requirement";
+    const sectionIndex = current.requirementLines.findIndex((line) => line.trim() === sideKey + ":");
+    if (sectionIndex >= 0) {
+      const lines = [...current.requirementLines];
+      lines.splice(sectionIndex + 1, 0, `      minimum_requirements: ${minimum}`);
+      for (let requirementIndex = configured.length - 1; requirementIndex >= 0; requirementIndex -= 1) {
+        const key = `        mgui_${side}_condition_${slot.slotIndex}_${requirementIndex + 1}:`;
+        const start = lines.indexOf(key);
+        if (start < 0) continue;
+        let end = start + 1;
+        while (end < lines.length && lines[end].startsWith("          ")) end += 1;
+        lines.splice(end, 0, "          optional: true");
+      }
+      current = { ...current, requirementLines: lines };
+    }
+  }
   return current;
 }
 
@@ -1019,7 +1040,8 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       "left",
       slot,
       slot.clickRequirements?.left,
-      warnings
+      warnings,
+      slot.clickRequirementMinimums?.left
     );
     const rightClick = applyClickPermissionRequirement(
       getSlotClickExport(slot, linkedButtons, "right", warnings, document.kind === "shop"),
@@ -1033,7 +1055,8 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       "right",
       slot,
       slot.clickRequirements?.right,
-      warnings
+      warnings,
+      slot.clickRequirementMinimums?.right
     );
     const shiftLeftClick = applyClickPermissionRequirement(
       getSlotClickExport(slot, linkedButtons, "shiftLeft", warnings, document.kind === "shop"),
@@ -1047,7 +1070,8 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       "shiftLeft",
       slot,
       slot.clickRequirements?.shiftLeft,
-      warnings
+      warnings,
+      slot.clickRequirementMinimums?.shiftLeft
     );
     const shiftRightClick = applyClickPermissionRequirement(
       getSlotClickExport(slot, linkedButtons, "shiftRight", warnings, document.kind === "shop"),
@@ -1061,7 +1085,8 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       "shiftRight",
       slot,
       slot.clickRequirements?.shiftRight,
-      warnings
+      warnings,
+      slot.clickRequirementMinimums?.shiftRight
     );
     const middleClick = applyClickPermissionRequirement(
       getSlotClickExport(slot, linkedButtons, "middle", warnings, document.kind === "shop"),
