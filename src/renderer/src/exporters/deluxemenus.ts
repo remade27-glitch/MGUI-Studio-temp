@@ -288,6 +288,42 @@ function commandLines(type: ActionType, value: string): { commands: string[]; re
         : { commands: [], reason: "액션바 메시지 내용이 비어 있습니다." };
     case "clear_title":
       return { commands: [quoteCommand("[player]", "minecraft:title @s clear")] };
+    case "play_particle": {
+      const parts = trimmed.split(" ").filter(Boolean);
+      if (parts.length < 1 || parts.length > 4) {
+        return { commands: [], reason: "파티클은 'minecraft:happy_villager 20 0.4 0.05' 형식으로 입력해 주세요." };
+      }
+      const particle = parts[0];
+      const isValidParticle = [...particle].every((char) =>
+        (char >= "a" && char <= "z") ||
+        (char >= "A" && char <= "Z") ||
+        (char >= "0" && char <= "9") ||
+        char === "_" || char === ":" || char === "." || char === "/" || char === "-"
+      );
+      if (!isValidParticle) {
+        return { commands: [], reason: "파티클 ID 형식이 올바르지 않습니다." };
+      }
+      const countText = parts[1] ?? "20";
+      const spreadText = parts[2] ?? "0.4";
+      const speedText = parts[3] ?? "0.05";
+      const isNumber = (value: string) =>
+        value.length > 0 && [...value].every((char) =>
+          (char >= "0" && char <= "9") || char === "." || char === "-"
+        ) && Number.isFinite(Number(value));
+      if (!isNumber(countText) || !Number.isInteger(Number(countText)) || Number(countText) < 1 || Number(countText) > 200) {
+        return { commands: [], reason: "파티클 개수는 1~200 사이의 정수로 입력해 주세요." };
+      }
+      if (!isNumber(spreadText) || Number(spreadText) < 0 || Number(spreadText) > 10) {
+        return { commands: [], reason: "퍼짐 범위는 0~10 사이의 숫자로 입력해 주세요." };
+      }
+      if (!isNumber(speedText) || Number(speedText) < 0 || Number(speedText) > 10) {
+        return { commands: [], reason: "파티클 속도는 0~10 사이의 숫자로 입력해 주세요." };
+      }
+      const spread = String(Number(spreadText));
+      const speed = String(Number(speedText));
+      const command = `minecraft:execute at %player_name% run minecraft:particle ${particle} ~ ~1 ~ ${spread} ${spread} ${spread} ${speed} ${Number(countText)} normal %player_name%`;
+      return { commands: [quoteCommand("[console]", command)] };
+    }
     case "show_title": {
       const fields = value.split(/\r?\n/).map((line) => line.trim());
       while (fields.length > 0 && fields[fields.length - 1] === "") fields.pop();
