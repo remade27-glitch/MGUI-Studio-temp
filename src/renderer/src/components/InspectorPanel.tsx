@@ -182,6 +182,8 @@ function ClickRequirementCard({
     { value: "has_permission", label: "권한 보유" },
     { value: "has_item", label: "아이템 보유" },
     { value: "does_not_have_item", label: "아이템 미보유" },
+    { value: "has_exp", label: "경험치 보유" },
+    { value: "does_not_have_exp", label: "경험치 부족" },
     { value: "string_equals", label: "플레이스홀더 값과 일치" },
     { value: "string_equals_ignorecase", label: "플레이스홀더 값과 일치 (대소문자 무시)" },
     { value: "string_contains", label: "플레이스홀더에 특정 문자열 포함" },
@@ -220,6 +222,18 @@ function ClickRequirementCard({
             <input value={requirement.input} onChange={(event) => update({ input: event.target.value })} placeholder="예: daily_reward" spellCheck={false} />
           </Field>
           <div className="inspector-tip">같은 ID로 시작한 임시 쿨타임을 확인합니다. "쿨타임 진행 중인지 확인"은 쿨타임이 돌고 있을 때 통과하고, "쿨타임이 끝났는지 확인"은 쿨타임이 없거나 끝났을 때 통과합니다. 서버 재시작 시 임시 쿨타임은 초기화됩니다.</div>
+        </>
+      )}
+      {(requirement.type === "has_exp" || requirement.type === "does_not_have_exp") && (
+        <>
+          <Field label={requirement.level ? "필요한 최소 레벨" : "필요한 총 경험치 포인트"}>
+            <input type="number" min={1} max={1000000000} step={1} value={requirement.amount} onChange={(event) => update({ amount: Number(event.target.value) })} placeholder={requirement.level ? "예: 30" : "예: 500"} />
+          </Field>
+          <label className="inspector-checkbox">
+            <input type="checkbox" checked={requirement.level === true} onChange={(event) => update({ level: event.target.checked })} />
+            포인트 대신 플레이어 레벨로 확인
+          </label>
+          <div className="inspector-tip">{requirement.type === "has_exp" ? "설정한 경험치 포인트 또는 레벨 이상 보유해야 조건을 통과합니다." : "설정한 경험치 포인트 또는 레벨보다 적게 보유해야 조건을 통과합니다."} 포인트 기준은 경험치 바의 진행량이 아니라 누적 총 경험치를 확인합니다.</div>
         </>
       )}
       {requirement.type === "has_money" && (
