@@ -359,6 +359,30 @@ function AlternateItemEditor({
       return next;
     }));
   };
+  const resetVariantActions = (index: number) => {
+    onChange(variants.map((variant, variantIndex) => {
+      if (variantIndex !== index) return variant;
+      const next = { ...variant };
+      delete next.leftClickActionType;
+      delete next.leftClickActionValue;
+      delete next.rightClickActionType;
+      delete next.rightClickActionValue;
+      delete next.shiftLeftClickActionType;
+      delete next.shiftLeftClickActionValue;
+      delete next.shiftRightClickActionType;
+      delete next.shiftRightClickActionValue;
+      delete next.middleClickActionType;
+      delete next.middleClickActionValue;
+      delete next.leftClickPermission;
+      delete next.rightClickPermission;
+      delete next.shiftLeftClickPermission;
+      delete next.shiftRightClickPermission;
+      delete next.middleClickPermission;
+      delete next.clickRequirements;
+      delete next.clickRequirementMinimums;
+      return next;
+    }));
+  };
   const moveVariant = (index: number, direction: -1 | 1) => {
     const target = index + direction;
     if (target < 0 || target >= variants.length) return;
@@ -434,12 +458,12 @@ function AlternateItemEditor({
             {requirements.length === 0 && <div className="inspector-tip">대체 아이템을 표시하려면 표시 조건을 하나 이상 추가해 주세요. 조건이 비어 있으면 내보내지 않습니다.</div>}
             <div className="alternate-item-action-editor">
               <h4>대체 아이템 전용 클릭 동작</h4>
-              <div className="inspector-tip">각 클릭 동작은 기본 슬롯 동작을 상속합니다. 아래에서 동작을 변경하면 이 대체 아이템에만 적용됩니다. 클릭 권한과 추가 클릭 조건은 기본 슬롯 설정을 함께 사용합니다.</div>
+              <div className="inspector-tip">각 방향의 클릭 동작·권한·추가 조건은 기본 슬롯 설정을 상속합니다. 여기서 변경하면 해당 방향만 대체 아이템 전용 설정으로 바뀝니다. '기본 슬롯 설정 상속'을 누르면 전부 되돌립니다.</div>
               <button
                 type="button"
                 className="toolbar-button"
                 onClick={() => resetVariantActions(index)}
-              >기본 슬롯 클릭 동작 사용</button>
+              >기본 슬롯 설정 상속</button>
               <ClickActionFields
                 leftType={variant.leftClickActionType ?? slot.leftClickActionType ?? slot.actionType}
                 leftValue={variant.leftClickActionValue ?? slot.leftClickActionValue ?? slot.actionValue}
@@ -451,6 +475,27 @@ function AlternateItemEditor({
                 shiftRightValue={variant.shiftRightClickActionValue ?? slot.shiftRightClickActionValue ?? ""}
                 middleType={variant.middleClickActionType ?? slot.middleClickActionType ?? "none"}
                 middleValue={variant.middleClickActionValue ?? slot.middleClickActionValue ?? ""}
+                showClickPermission
+                leftPermission={variant.leftClickPermission ?? slot.leftClickPermission ?? ""}
+                rightPermission={variant.rightClickPermission ?? slot.rightClickPermission ?? ""}
+                shiftLeftPermission={variant.shiftLeftClickPermission ?? slot.shiftLeftClickPermission ?? ""}
+                shiftRightPermission={variant.shiftRightClickPermission ?? slot.shiftRightClickPermission ?? ""}
+                middlePermission={variant.middleClickPermission ?? slot.middleClickPermission ?? ""}
+                clickRequirements={{ ...(slot.clickRequirements ?? {}), ...(variant.clickRequirements ?? {}) }}
+                clickRequirementMinimums={{ ...(slot.clickRequirementMinimums ?? {}), ...(variant.clickRequirementMinimums ?? {}) }}
+                onPermissionChange={(side, value) => updateVariant(index,
+                  side === "left" ? { leftClickPermission: value }
+                    : side === "right" ? { rightClickPermission: value }
+                    : side === "shiftLeft" ? { shiftLeftClickPermission: value }
+                    : side === "shiftRight" ? { shiftRightClickPermission: value }
+                    : { middleClickPermission: value }
+                )}
+                onRequirementChange={(side, requirements) => updateVariant(index, {
+                  clickRequirements: { ...(variant.clickRequirements ?? {}), [side]: requirements }
+                })}
+                onRequirementMinimumChange={(side, minimum) => updateVariant(index, {
+                  clickRequirementMinimums: { ...(variant.clickRequirementMinimums ?? {}), [side]: minimum }
+                })}
                 onChange={(side, patch) => updateVariant(index,
                   side === "left"
                     ? { leftClickActionType: patch.type, leftClickActionValue: patch.value }
