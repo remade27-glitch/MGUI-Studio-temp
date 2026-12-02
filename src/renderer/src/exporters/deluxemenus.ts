@@ -613,7 +613,8 @@ function applySingleConfiguredClickRequirement(
       ];
       break;
     }
-    case "has_item": {
+    case "has_item":
+    case "does_not_have_item": {
       const material = materialForDeluxeMenus(input);
       const amount = Number(requirement.amount);
       if (!material.value || !/^[a-zA-Z0-9_:-]+$/.test(material.value)) {
@@ -626,7 +627,7 @@ function applySingleConfiguredClickRequirement(
       }
       requirementBlock = [
         `        ${requirementName}:`,
-        '          type: "has item"',
+        `          type: ${quoteYaml(requirement.type === "has_item" ? "has item" : "does not have item")}`,
         `          material: ${quoteYaml(material.value)}`,
         `          amount: ${amount}`
       ];
