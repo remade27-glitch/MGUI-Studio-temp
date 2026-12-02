@@ -1486,6 +1486,24 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
         lines.push("    lore:");
         for (const loreLine of alternateLore) lines.push(`      - ${quoteYaml(String(loreLine))}`);
       }
+      const alternateEnchantments = [...new Set(
+        (variant.enchantments ?? [])
+          .filter((entry) => /^[A-Z0-9_]+;[1-9][0-9]{0,2}$/.test(entry.trim()))
+          .map((entry) => entry.trim().toUpperCase())
+      )];
+      if (alternateEnchantments.length > 0) {
+        lines.push("    enchantments:");
+        for (const enchantment of alternateEnchantments) lines.push(`      - ${quoteYaml(enchantment)}`);
+      }
+      if (variant.enchantmentGlintOverride === true) {
+        lines.push("    enchantment_glint_override: true");
+      }
+      const alternateItemFlags = [...new Set(variant.itemFlags ?? [])]
+        .filter((flag) => ["HIDE_ATTRIBUTES", "HIDE_ENCHANTS", "HIDE_UNBREAKABLE", "HIDE_DESTROYS", "HIDE_PLACED_ON", "HIDE_POTION_EFFECTS"].includes(flag));
+      if (alternateItemFlags.length > 0) {
+        lines.push("    item_flags:");
+        for (const flag of alternateItemFlags) lines.push(`      - ${flag}`);
+      }
       lines.push("    view_requirement:");
       if (alternate.useOptionalViewRequirements) {
         lines.push(`      minimum_requirements: ${alternate.effectiveViewMinimum}`);
