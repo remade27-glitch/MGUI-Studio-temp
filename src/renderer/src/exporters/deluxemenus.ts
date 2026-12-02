@@ -286,6 +286,8 @@ function commandLines(type: ActionType, value: string): { commands: string[]; re
       return trimmed
         ? { commands: [quoteYaml("[actionbar] " + trimmed)] }
         : { commands: [], reason: "액션바 메시지 내용이 비어 있습니다." };
+    case "clear_title":
+      return { commands: [quoteCommand("[player]", "minecraft:title @s clear")] };
     case "show_title": {
       const fields = value.split(/\r?\n/).map((line) => line.trim());
       while (fields.length > 0 && fields[fields.length - 1] === "") fields.pop();
