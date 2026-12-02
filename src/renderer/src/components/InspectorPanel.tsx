@@ -775,7 +775,7 @@ function InspectorPanelComponent({
                   </Field>
                   <ItemTextStyleEditor displayName={slot.displayName} lore={slot.lore} onChange={onSlotChange} />
                   <label className="inspector-checkbox">
-                    <input type="checkbox" checked={slot.updatePlaceholders === true} onChange={(event) => onSlotChange({ updatePlaceholders: event.target.checked })} />
+                    <input type="checkbox" checked={slot.updatePlaceholders === true} onChange={(event) => onSlotChange({ updatePlaceholders: event.target.checked, extra: { ...slot.extra, updatePlaceholders: event.target.checked } })} />
                     플레이스홀더 자동 갱신
                   </label>
                   <div className="inspector-tip">표시 이름과 Lore에 입력한 플레이스홀더 값을 메뉴 갱신 주기에 맞춰 다시 계산합니다. GUI 기본 정보에서 갱신 간격을 설정하세요. PlaceholderAPI 플레이스홀더를 사용한다면 PlaceholderAPI와 해당 확장 플러그인이 필요합니다.</div>
