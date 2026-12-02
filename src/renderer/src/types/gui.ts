@@ -723,6 +723,7 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     width: 18 as const,
     height: 18 as const,
     amount: Math.max(1, Math.min(64, Math.round(Number(slot.amount) || 1))),
+    dynamicAmount: typeof slot.dynamicAmount === "string" ? slot.dynamicAmount.slice(0, 256) : undefined,
     updatePlaceholders: slot.updatePlaceholders === true,
     clickRequirements: normalizeGuiClickRequirements(slot.clickRequirements),
     clickRequirementMinimums: normalizeGuiClickRequirementMinimums(slot.clickRequirementMinimums),
