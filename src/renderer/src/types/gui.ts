@@ -47,7 +47,8 @@ export type ActionType =
   | "teleport_player"
   | "actionbar_message"
   | "broadcast_world_sound"
-  | "show_title";
+  | "show_title"
+  | "clear_title";
 
 export const GUI_ITEM_FLAGS = [
   "HIDE_ATTRIBUTES",
