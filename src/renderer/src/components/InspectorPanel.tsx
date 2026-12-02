@@ -9,7 +9,7 @@ interface InspectorPanelProps {
   itemTextures: Record<string, string[]>;
   itemRenderNotes: Record<string, string>;
   itemLabels: Record<string, string>;
-  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows" | "openPermission" | "openCommands" | "closeCommands">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
+  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows" | "openPermission" | "openCommandAliases" | "registerCommand" | "openCommands" | "closeCommands">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
   onPlayerInventoryToggle: (enabled: boolean) => void;
   onSlotChange: (patch: Partial<GuiSlot>) => void;
   onSlotIndexChange: (nextIndex: number) => void;
@@ -871,6 +871,20 @@ function InspectorPanelComponent({
               />
             </Field>
             <div className="inspector-tip">이 권한을 가진 플레이어만 이 GUI를 열 수 있습니다. 비워 두면 누구나 열 수 있습니다. 아이템 표시 권한 및 클릭 권한과는 별도로 적용되며 DeluxeMenus open_requirement로 내보냅니다.</div>
+            <Field label="추가 GUI 열기 명령어 별칭 (선택)">
+              <textarea
+                rows={3}
+                value={(document.openCommandAliases ?? []).join("\n")}
+                onChange={(event) => onDocumentChange({ openCommandAliases: event.target.value.split("\n") })}
+                placeholder={"store\n상점\nshopmenu"}
+              />
+            </Field>
+            <div className="inspector-tip">기본 열기 명령어 외에 같은 GUI를 여는 명령어를 한 줄에 하나씩 입력합니다. 앞의 /는 생략하세요. 기본 명령어와 별칭은 서버에서 서로 겹치지 않게 설정해야 합니다.</div>
+            <label className="inspector-checkbox">
+              <input type="checkbox" checked={document.registerCommand === true} onChange={(event) => onDocumentChange({ registerCommand: event.target.checked })} />
+              DeluxeMenus 명령어 자동 등록 (register_command)
+            </label>
+            <div className="inspector-tip">켜면 서버 시작 시 DeluxeMenus가 명령어 등록을 시도해 탭 자동완성을 지원합니다. 설정 적용 후 서버를 재시작하세요. 다른 플러그인과 명령어가 겹치지 않는지 확인하세요.</div>
             <Field label="GUI 열릴 때 실행 명령어 (선택)">
               <textarea
                 rows={3}
