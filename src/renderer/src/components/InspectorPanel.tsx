@@ -116,6 +116,7 @@ function ClickActionFields({
     { value: "give_money", label: "돈 지급 (EssentialsX)" },
     { value: "take_money", label: "돈 차감 (EssentialsX)" },
     { value: "play_sound", label: "플레이어에게 효과음 재생" },
+    { value: "broadcast_world_sound", label: "현재 월드 전체에 효과음 재생" },
     { value: "give_item", label: "플레이어에게 아이템 지급" },
     { value: "give_potion_effect", label: "플레이어에게 포션 효과 적용" },
     { value: "teleport_player", label: "플레이어 좌표 이동" },
@@ -163,6 +164,13 @@ function ClickActionFields({
             <input value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: ENTITY_PLAYER_LEVELUP" />
           </Field>
           <div className="inspector-tip">클릭한 플레이어에게만 효과음을 재생합니다. 기본 음량 1, 음높이 1로 내보냅니다. 사운드 키는 서버 Minecraft 버전에 맞춰 입력하세요.</div>
+        </>
+      ) : type === "broadcast_world_sound" ? (
+        <>
+          <Field label="사운드 키 · 음량 · 음높이">
+            <input value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: ENTITY_WITHER_SPAWN 1 1" />
+          </Field>
+          <div className="inspector-tip">클릭한 플레이어가 있는 월드의 모든 플레이어에게 효과음을 재생합니다. 입력 순서는 사운드 키, 음량, 음높이입니다. 예: ENTITY_WITHER_SPAWN 1 1. 음량과 음높이를 생략하면 각각 1로 설정됩니다.</div>
         </>
       ) : type === "give_item" ? (
         <>
