@@ -122,6 +122,7 @@ function ClickActionFields({
     { value: "teleport_player", label: "플레이어 좌표 이동" },
     { value: "actionbar_message", label: "화면 하단 액션바 메시지" },
     { value: "show_title", label: "화면 중앙 타이틀·서브타이틀 표시" },
+    { value: "clear_title", label: "화면 중앙 타이틀 즉시 지우기" },
     { value: "give_experience", label: "플레이어에게 경험치 지급" },
     { value: "next_page", label: "다음 페이지" },
     { value: "previous_page", label: "이전 페이지" },
@@ -208,6 +209,8 @@ function ClickActionFields({
           </Field>
           <div className="inspector-tip">채팅창이 아닌 화면 하단 액션바에 메시지를 표시합니다. 색상 코드는 &a, &c처럼 입력할 수 있습니다.</div>
         </>
+      ) : type === "clear_title" ? (
+        <div className="inspector-tip">플레이어 화면에 표시 중인 타이틀과 서브타이틀을 즉시 지웁니다. 입력값은 필요하지 않습니다.</div>
       ) : type === "show_title" ? (
         <>
           <Field label="타이틀 / 서브타이틀 / 표시 시간">
