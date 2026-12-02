@@ -643,9 +643,15 @@ function applySingleConfiguredClickRequirement(
       return result;
   }
 
-  const customDenyMessage = requirement.denyMessage.trim();
+  const customDenyMessage = typeof requirement.denyMessage === "string" ? requirement.denyMessage.trim() : "";
+  if (customDenyMessage) {
+    requirementBlock.push(
+      "          deny_commands:",
+      `            - ${quoteYaml("[message] " + customDenyMessage)}`
+    );
+  }
+
   if (result.requirementLines.length === 0) {
-    const denyMessage = customDenyMessage || "&c클릭 조건을 충족하지 못했습니다.";
     return {
       ...result,
       requirementLines: [
@@ -653,7 +659,7 @@ function applySingleConfiguredClickRequirement(
         "      requirements:",
         ...requirementBlock,
         "      deny_commands:",
-        `        - ${quoteYaml("[message] " + denyMessage)}`
+        `        - ${quoteYaml("[message] &c클릭 조건을 충족하지 못했습니다.")}`
       ]
     };
   }
@@ -664,14 +670,12 @@ function applySingleConfiguredClickRequirement(
     warnings.push(`슬롯 ${slot.slotIndex}: ${sideSettings.label}의 기존 조건과 추가 조건을 안전하게 합치지 못해 추가 조건을 내보내지 않았습니다.`);
     return result;
   }
-  const denyMessage = customDenyMessage || "&c클릭 조건 또는 권한을 충족하지 못했습니다.";
   return {
     ...result,
     requirementLines: [
       ...result.requirementLines.slice(0, denyIndex),
       ...requirementBlock,
-      "      deny_commands:",
-      `        - ${quoteYaml("[message] " + denyMessage)}`
+      ...result.requirementLines.slice(denyIndex)
     ]
   };
 }
