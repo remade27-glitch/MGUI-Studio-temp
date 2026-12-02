@@ -146,6 +146,10 @@ export interface GuiSlot {
   viewPermission?: string;
   /** "has" shows the item to players with the permission; "not" shows it to players without it. */
   viewPermissionMode?: "has" | "not";
+  /** Additional DeluxeMenus conditions that control whether this item is visible. */
+  viewRequirements?: GuiClickRequirement[];
+  /** Number of additional view requirements that must pass; defaults to all. */
+  viewRequirementMinimums?: number;
   /** Optional permissions required for each click type on this item. */
   leftClickPermission?: string;
   rightClickPermission?: string;
@@ -542,6 +546,16 @@ function normalizeGuiClickRequirementMinimums(value: unknown): GuiSlot["clickReq
   return normalized;
 }
 
+function normalizeGuiViewRequirements(value: unknown): GuiClickRequirement[] {
+  const normalized = normalizeGuiClickRequirements({ left: value })?.left ?? [];
+  return normalized
+    .filter((requirement) =>
+      requirement.type !== "has_ephemeral_cooldown" &&
+      requirement.type !== "does_not_have_ephemeral_cooldown"
+    )
+    .slice(0, 10);
+}
+
 function normalizeGuiClickRequirements(value: unknown): GuiSlot["clickRequirements"] {
   if (!value || typeof value !== "object") return {};
   const raw = value as Record<string, unknown>;
@@ -645,6 +659,13 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     : [];
   const normalizedSlots = data.slots.map((slot) => {
     const currentDefault = defaultSlotPosition(slot.slotIndex, rows, showPlayerInventory);
+    const viewRequirements = normalizeGuiViewRequirements(slot.viewRequirements);
+    const rawViewMinimum = Number(slot.viewRequirementMinimums);
+    const viewRequirementMinimums = viewRequirements.length > 0
+      ? Number.isInteger(rawViewMinimum) && rawViewMinimum >= 1 && rawViewMinimum <= viewRequirements.length
+        ? rawViewMinimum
+        : viewRequirements.length
+      : undefined;
     return {
     ...slot,
     // Inventory slot coordinates are determined by the actual Minecraft
@@ -671,6 +692,8 @@ export function validateGuiDocument(value: unknown): GuiDocument {
       ? slot.viewPermission.slice(0, 128)
       : undefined,
     viewPermissionMode: slot.viewPermissionMode === "not" ? "not" : "has",
+    viewRequirements,
+    viewRequirementMinimums,
     leftClickPermission: typeof slot.leftClickPermission === "string"
       ? slot.leftClickPermission.slice(0, 128)
       : undefined,
