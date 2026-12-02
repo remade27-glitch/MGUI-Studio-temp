@@ -1,4 +1,4 @@
-import type { ActionType, GuiButtonObject, GuiDocument, GuiSlot } from "../types/gui";
+import type { ActionType, GuiButtonObject, GuiClickRequirement, GuiClickRequirementSide, GuiDocument, GuiSlot } from "../types/gui";
 
 export interface DeluxeMenusExportResult {
   yaml: string;
@@ -530,6 +530,151 @@ function applyClickPermissionRequirement(
   };
 }
 
+function applyConfiguredClickRequirement(
+  result: SlotClickExport,
+  side: GuiClickRequirementSide,
+  slot: GuiSlot,
+  requirement: GuiClickRequirement | undefined,
+  warnings: string[]
+): SlotClickExport {
+  if (!requirement) return result;
+  const sideSettings = {
+    left: { yamlKey: "left_click_requirement", label: "좌클릭" },
+    right: { yamlKey: "right_click_requirement", label: "우클릭" },
+    shiftLeft: { yamlKey: "shift_left_click_requirement", label: "쉬프트+좌클릭" },
+    shiftRight: { yamlKey: "shift_right_click_requirement", label: "쉬프트+우클릭" }
+  }[side];
+
+  if (result.commands.length === 0) {
+    warnings.push(`슬롯 ${slot.slotIndex}: ${sideSettings.label} 조건을 설정했지만 실행할 클릭 동작이 없어 조건을 내보내지 않았습니다. 먼저 클릭 동작을 지정해 주세요.`);
+    return result;
+  }
+
+  const input = typeof requirement.input === "string" ? requirement.input.trim() : "";
+  const output = typeof requirement.output === "string" ? requirement.output.trim() : "";
+  let requirementBlock: string[] = [];
+  const requirementName = `mgui_${side}_condition_${slot.slotIndex}`;
+
+  switch (requirement.type) {
+    case "has_permission": {
+      const hasWhitespace = [...input].some((character) => character === " " || character === "\t" || character === "\r" || character === "\n");
+      if (!input || hasWhitespace || input.length > 128) {
+        warnings.push(`슬롯 ${slot.slotIndex}: ${sideSettings.label} 조건의 권한 노드는 공백 없이 128자 이내로 입력해 주세요.`);
+        return result;
+      }
+      requirementBlock = [
+        `        ${requirementName}:`,
+        '          type: "has permission"',
+        `          permission: ${quoteYaml(input)}`
+      ];
+      break;
+    }
+    case "has_money": {
+      const amount = Number(requirement.amount);
+      if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000_000) {
+        warnings.push(`슬롯 ${slot.slotIndex}: ${sideSettings.label} 조건의 최소 금액은 0보다 크고 1,000,000,000 이하로 입력해 주세요.`);
+        return result;
+      }
+      requirementBlock = [
+        `        ${requirementName}:`,
+        '          type: "has money"',
+        `          amount: ${Number(amount.toFixed(2))}`
+      ];
+      break;
+    }
+    case "has_item": {
+      const material = materialForDeluxeMenus(input);
+      const amount = Number(requirement.amount);
+      if (!material.value || !/^[a-zA-Z0-9_:-]+$/.test(material.value)) {
+        warnings.push(`슬롯 ${slot.slotIndex}: ${sideSettings.label} 조건의 아이템 Material 형식이 올바르지 않습니다.`);
+        return result;
+      }
+      if (!Number.isInteger(amount) || amount < 1 || amount > 2304) {
+        warnings.push(`슬롯 ${slot.slotIndex}: ${sideSettings.label} 조건의 아이템 수량은 1~2304 사이의 정수여야 합니다.`);
+        return result;
+      }
+      requirementBlock = [
+        `        ${requirementName}:`,
+        '          type: "has item"',
+        `          material: ${quoteYaml(material.value)}`,
+        `          amount: ${amount}`
+      ];
+      break;
+    }
+    case "string_equals":
+    case "string_equals_ignorecase":
+    case "string_contains": {
+      if (!input || input.length > 256 || output.length > 256) {
+        warnings.push(`슬롯 ${slot.slotIndex}: ${sideSettings.label} 플레이스홀더와 비교 문자열을 각각 256자 이내로 입력해 주세요.`);
+        return result;
+      }
+      const typeName = requirement.type === "string_equals"
+        ? "string equals"
+        : requirement.type === "string_equals_ignorecase"
+          ? "string equals ignorecase"
+          : "string contains";
+      requirementBlock = [
+        `        ${requirementName}:`,
+        `          type: ${quoteYaml(typeName)}`,
+        `          input: ${quoteYaml(input)}`,
+        `          output: ${quoteYaml(output)}`
+      ];
+      break;
+    }
+    case "compare": {
+      const comparator = requirement.comparator;
+      const validComparators = ["==", "!=", ">", ">=", "<", "<="];
+      const expectedNumber = Number(output);
+      if (!input || input.length > 256 || !validComparators.includes(comparator) || output.length === 0 || !Number.isFinite(expectedNumber)) {
+        warnings.push(`슬롯 ${slot.slotIndex}: ${sideSettings.label} 숫자 비교는 Placeholder, 비교 방식, 기준 숫자를 올바르게 입력해 주세요.`);
+        return result;
+      }
+      requirementBlock = [
+        `        ${requirementName}:`,
+        `          type: ${quoteYaml(comparator)}`,
+        `          input: ${quoteYaml(input)}`,
+        `          output: ${expectedNumber}`
+      ];
+      break;
+    }
+    default:
+      warnings.push(`슬롯 ${slot.slotIndex}: ${sideSettings.label} 조건 종류를 인식하지 못해 내보내지 않았습니다.`);
+      return result;
+  }
+
+  const customDenyMessage = requirement.denyMessage.trim();
+  if (result.requirementLines.length === 0) {
+    const denyMessage = customDenyMessage || "&c클릭 조건을 충족하지 못했습니다.";
+    return {
+      ...result,
+      requirementLines: [
+        `    ${sideSettings.yamlKey}:`,
+        "      requirements:",
+        ...requirementBlock,
+        "      deny_commands:",
+        `        - ${quoteYaml("[message] " + denyMessage)}`
+      ]
+    };
+  }
+
+  const requirementsIndex = result.requirementLines.findIndex((line) => line.trim() === "requirements:");
+  const denyIndex = result.requirementLines.findIndex((line) => line.trim() === "deny_commands:");
+  if (requirementsIndex < 0 || denyIndex <= requirementsIndex) {
+    warnings.push(`슬롯 ${slot.slotIndex}: ${sideSettings.label}의 기존 조건과 추가 조건을 안전하게 합치지 못해 추가 조건을 내보내지 않았습니다.`);
+    return result;
+  }
+  const denyMessage = customDenyMessage || "&c클릭 조건 또는 권한을 충족하지 못했습니다.";
+  return {
+    ...result,
+    requirementLines: [
+      ...result.requirementLines.slice(0, denyIndex),
+      ...requirementBlock,
+      "      deny_commands:",
+      `        - ${quoteYaml("[message] " + denyMessage)}`
+    ]
+  };
+}
+
 function purchaseClickExport(
   slot: GuiSlot,
   side: ClickSide,
@@ -852,11 +997,25 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       slot.leftClickPermission,
       warnings
     );
+    const leftClickWithCondition = applyConfiguredClickRequirement(
+      leftClick,
+      "left",
+      slot,
+      slot.clickRequirements?.left,
+      warnings
+    );
     const rightClick = applyClickPermissionRequirement(
       getSlotClickExport(slot, linkedButtons, "right", warnings, document.kind === "shop"),
       "right",
       slot,
       slot.rightClickPermission,
+      warnings
+    );
+    const rightClickWithCondition = applyConfiguredClickRequirement(
+      rightClick,
+      "right",
+      slot,
+      slot.clickRequirements?.right,
       warnings
     );
     const shiftLeftClick = applyClickPermissionRequirement(
@@ -866,11 +1025,25 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       slot.shiftLeftClickPermission,
       warnings
     );
+    const shiftLeftClickWithCondition = applyConfiguredClickRequirement(
+      shiftLeftClick,
+      "shiftLeft",
+      slot,
+      slot.clickRequirements?.shiftLeft,
+      warnings
+    );
     const shiftRightClick = applyClickPermissionRequirement(
       getSlotClickExport(slot, linkedButtons, "shiftRight", warnings, document.kind === "shop"),
       "shiftRight",
       slot,
       slot.shiftRightClickPermission,
+      warnings
+    );
+    const shiftRightClickWithCondition = applyConfiguredClickRequirement(
+      shiftRightClick,
+      "shiftRight",
+      slot,
+      slot.clickRequirements?.shiftRight,
       warnings
     );
     const middleClick = applyClickPermissionRequirement(
@@ -880,10 +1053,10 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       slot.middleClickPermission,
       warnings
     );
-    const leftCommands = leftClick.commands;
-    const rightCommands = rightClick.commands;
-    const shiftLeftCommands = shiftLeftClick.commands;
-    const shiftRightCommands = shiftRightClick.commands;
+    const leftCommands = leftClickWithCondition.commands;
+    const rightCommands = rightClickWithCondition.commands;
+    const shiftLeftCommands = shiftLeftClickWithCondition.commands;
+    const shiftRightCommands = shiftRightClickWithCondition.commands;
     const middleCommands = middleClick.commands;
     const linkedButton = linkedButtons.length === 1 ? linkedButtons[0] : null;
     const displayName = slot.displayName.trim() || (linkedButton?.actionType !== "none" ? linkedButton?.label : "") || "";
@@ -929,10 +1102,10 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
         lines.push(`          permission: ${quoteYaml(rawViewPermission)}`);
       }
     }
-    lines.push(...leftClick.requirementLines);
-    lines.push(...rightClick.requirementLines);
-    lines.push(...shiftLeftClick.requirementLines);
-    lines.push(...shiftRightClick.requirementLines);
+    lines.push(...leftClickWithCondition.requirementLines);
+    lines.push(...rightClickWithCondition.requirementLines);
+    lines.push(...shiftLeftClickWithCondition.requirementLines);
+    lines.push(...shiftRightClickWithCondition.requirementLines);
     lines.push(...middleClick.requirementLines);
     if (leftCommands.length > 0) {
       lines.push("    left_click_commands:");
