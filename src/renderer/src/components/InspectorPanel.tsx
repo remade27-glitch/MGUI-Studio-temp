@@ -1,5 +1,5 @@
 import { memo, useRef, useState, type ReactNode } from "react";
-import { GUI_ITEM_FLAGS, getCustomFontFamilyName, getGuiFontOptions, type ActionType, type GuiCustomFont, type GuiDocument, type GuiDesignObject, type GuiItemFlag, type GuiSlot, type GuiTextElement, type SlotExtra, type GuiFontFamily, type GuiVerticalAlign } from "../types/gui";
+import { GUI_ITEM_FLAGS, getCustomFontFamilyName, getGuiFontOptions, type ActionType, type GuiClickRequirement, type GuiClickRequirementComparator, type GuiClickRequirementSide, type GuiClickRequirementType, type GuiCustomFont, type GuiDocument, type GuiDesignObject, type GuiItemFlag, type GuiSlot, type GuiTextElement, type SlotExtra, type GuiFontFamily, type GuiVerticalAlign } from "../types/gui";
 
 interface InspectorPanelProps {
   document: GuiDocument;
@@ -105,6 +105,115 @@ function ExtraField({
 }
 
 
+function ClickRequirementEditor({
+  side,
+  requirement,
+  onChange
+}: {
+  side: GuiClickRequirementSide;
+  requirement: GuiClickRequirement | undefined;
+  onChange: (next: GuiClickRequirement | null) => void;
+}) {
+  const requirementOptions: Array<{ value: GuiClickRequirementType; label: string }> = [
+    { value: "has_money", label: "최소 금액 보유" },
+    { value: "has_permission", label: "권한 보유" },
+    { value: "has_item", label: "아이템 보유" },
+    { value: "string_equals", label: "플레이스홀더 값과 일치" },
+    { value: "string_equals_ignorecase", label: "플레이스홀더 값과 일치 (대소문자 무시)" },
+    { value: "string_contains", label: "플레이스홀더에 특정 문자열 포함" },
+    { value: "compare", label: "플레이스홀더 숫자 비교" }
+  ];
+  const update = (patch: Partial<GuiClickRequirement>) => {
+    if (!requirement) return;
+    onChange({ ...requirement, ...patch });
+  };
+  const sideLabel = side === "left" ? "좌클릭" : side === "right" ? "우클릭" : side === "shiftLeft" ? "쉬프트+좌클릭" : "쉬프트+우클릭";
+
+  return (
+    <div className="click-requirement-editor">
+      <Field label={sideLabel + " 추가 실행 조건 (선택)"}>
+        <select
+          value={requirement?.type ?? "none"}
+          onChange={(event) => {
+            const selected = event.target.value;
+            if (selected === "none") {
+              onChange(null);
+              return;
+            }
+            const type = selected as GuiClickRequirementType;
+            onChange(requirement
+              ? { ...requirement, type }
+              : { type, input: "", output: "", amount: 1, comparator: ">=", denyMessage: "" });
+          }}
+        >
+          <option value="none">조건 없음</option>
+          {requirementOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+      </Field>
+      {requirement?.type === "has_money" && (
+        <Field label="필요한 최소 금액">
+          <input type="number" min={0.01} step={0.01} value={requirement.amount} onChange={(event) => update({ amount: Number(event.target.value) })} placeholder="예: 500" />
+        </Field>
+      )}
+      {requirement?.type === "has_permission" && (
+        <Field label="필요한 권한 노드">
+          <input value={requirement.input} onChange={(event) => update({ input: event.target.value })} placeholder="예: myserver.shop.vip" spellCheck={false} />
+        </Field>
+      )}
+      {requirement?.type === "has_item" && (
+        <>
+          <Field label="필요 아이템 Material">
+            <input value={requirement.input} onChange={(event) => update({ input: event.target.value })} placeholder="예: minecraft:diamond" spellCheck={false} />
+          </Field>
+          <Field label="필요 아이템 수량">
+            <input type="number" min={1} max={2304} step={1} value={requirement.amount} onChange={(event) => update({ amount: Number(event.target.value) })} />
+          </Field>
+        </>
+      )}
+      {(requirement?.type === "string_equals" || requirement?.type === "string_equals_ignorecase" || requirement?.type === "string_contains") && (
+        <>
+          <Field label="플레이스홀더">
+            <input value={requirement.input} onChange={(event) => update({ input: event.target.value })} placeholder="예: %vault_rank%" spellCheck={false} />
+          </Field>
+          <Field label="비교할 문자열">
+            <input value={requirement.output} onChange={(event) => update({ output: event.target.value })} placeholder="예: vip" />
+          </Field>
+        </>
+      )}
+      {requirement?.type === "compare" && (
+        <>
+          <Field label="숫자 플레이스홀더">
+            <input value={requirement.input} onChange={(event) => update({ input: event.target.value })} placeholder="예: %vault_eco_balance%" spellCheck={false} />
+          </Field>
+          <div className="field-grid two-columns">
+            <Field label="비교 방식">
+              <select value={requirement.comparator} onChange={(event) => update({ comparator: event.target.value as GuiClickRequirementComparator })}>
+                <option value=">=">이상 (≥)</option>
+                <option value=">">초과 (＞)</option>
+                <option value="<=">이하 (≤)</option>
+                <option value="<">미만 (＜)</option>
+                <option value="==">같음 (=)</option>
+                <option value="!=">다름 (≠)</option>
+              </select>
+            </Field>
+            <Field label="기준 숫자">
+              <input type="number" step="any" value={requirement.output} onChange={(event) => update({ output: event.target.value })} placeholder="예: 1000" />
+            </Field>
+          </div>
+        </>
+      )}
+      {requirement && (
+        <>
+          <Field label="조건 실패 안내 메시지 (선택)">
+            <input value={requirement.denyMessage} onChange={(event) => update({ denyMessage: event.target.value })} placeholder="예: &c조건을 충족하지 못했습니다." />
+          </Field>
+          <div className="inspector-tip">조건을 통과해야 {sideLabel} 동작이 실행됩니다. 권한 조건과 추가 조건을 함께 설정하면 모두 충족해야 합니다. Placeholder 조건은 PlaceholderAPI와 해당 확장 플러그인이 필요합니다.</div>
+        </>
+      )}
+    </div>
+  );
+}
+
 function ClickActionFields({
   leftType,
   leftValue,
@@ -122,6 +231,8 @@ function ClickActionFields({
   shiftLeftPermission = "",
   shiftRightPermission = "",
   middlePermission = "",
+  clickRequirements = {},
+  onRequirementChange,
   onPermissionChange,
   onChange
 }: {
@@ -141,6 +252,8 @@ function ClickActionFields({
   shiftLeftPermission?: string;
   shiftRightPermission?: string;
   middlePermission?: string;
+  clickRequirements?: Partial<Record<GuiClickRequirementSide, GuiClickRequirement>>;
+  onRequirementChange?: (side: GuiClickRequirementSide, requirement: GuiClickRequirement | null) => void;
   onPermissionChange?: (side: "left" | "right" | "shiftLeft" | "shiftRight" | "middle", value: string) => void;
   onChange: (side: "left" | "right" | "shiftLeft" | "shiftRight" | "middle", patch: { type: ActionType; value: string }) => void;
 }) {
@@ -329,6 +442,13 @@ function ClickActionFields({
           }[side]} 액션을 실행할 수 있습니다. 권한이 없으면 안내 메시지를 표시합니다. 비워 두면 권한 제한이 없습니다.</div>
           {side === "middle" && <div className="inspector-tip">가운데 클릭 입력은 Minecraft 1.18 이상에서 게임 자체의 조작 방식 변경으로 동작하지 않을 수 있습니다.</div>}
         </>
+      )}
+      {showClickPermission && side !== "middle" && (
+        <ClickRequirementEditor
+          side={side}
+          requirement={clickRequirements[side]}
+          onChange={(requirement) => onRequirementChange?.(side, requirement)}
+        />
       )}
     </div>
   );
@@ -849,6 +969,13 @@ function InspectorPanelComponent({
                   shiftLeftPermission={slot.shiftLeftClickPermission ?? ""}
                   shiftRightPermission={slot.shiftRightClickPermission ?? ""}
                   middlePermission={slot.middleClickPermission ?? ""}
+                  clickRequirements={slot.clickRequirements ?? {}}
+                  onRequirementChange={(side, requirement) => {
+                    const next = { ...(slot.clickRequirements ?? {}) };
+                    if (requirement) next[side] = requirement;
+                    else delete next[side];
+                    onSlotChange({ clickRequirements: next });
+                  }}
                   onPermissionChange={(side, value) => onSlotChange(
                     side === "left"
                       ? { leftClickPermission: value }
