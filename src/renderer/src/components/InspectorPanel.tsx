@@ -179,6 +179,7 @@ function ClickRequirementCard({
     { value: "does_not_have_ephemeral_cooldown", label: "쿨타임이 끝났는지 확인 (사용 가능)" },
     { value: "has_ephemeral_cooldown", label: "쿨타임 진행 중인지 확인" },
     { value: "has_money", label: "최소 금액 보유" },
+    { value: "does_not_have_money", label: "금액 부족 (최소 금액 미보유)" },
     { value: "has_permission", label: "권한 보유" },
     { value: "has_item", label: "아이템 보유" },
     { value: "does_not_have_item", label: "아이템 미보유" },
@@ -236,10 +237,13 @@ function ClickRequirementCard({
           <div className="inspector-tip">{requirement.type === "has_exp" ? "설정한 경험치 포인트 또는 레벨 이상 보유해야 조건을 통과합니다." : "설정한 경험치 포인트 또는 레벨보다 적게 보유해야 조건을 통과합니다."} 포인트 기준은 경험치 바의 진행량이 아니라 누적 총 경험치를 확인합니다.</div>
         </>
       )}
-      {requirement.type === "has_money" && (
-        <Field label="필요한 최소 금액">
-          <input type="number" min={0.01} step={0.01} value={requirement.amount} onChange={(event) => update({ amount: Number(event.target.value) })} placeholder="예: 500" />
-        </Field>
+      {(requirement.type === "has_money" || requirement.type === "does_not_have_money") && (
+        <>
+          <Field label={requirement.type === "does_not_have_money" ? "잔액 부족 기준 금액" : "필요한 최소 금액"}>
+            <input type="number" min={0.01} step={0.01} value={requirement.amount} onChange={(event) => update({ amount: Number(event.target.value) })} placeholder="예: 500" />
+          </Field>
+          <div className="inspector-tip">{requirement.type === "has_money" ? "플레이어 잔액이 설정한 금액 이상이어야 조건을 통과합니다." : "플레이어 잔액이 설정한 금액보다 적을 때 조건을 통과합니다."} Vault와 Vault 호환 경제 플러그인이 필요합니다.</div>
+        </>
       )}
       {requirement.type === "has_permission" && (
         <Field label="필요한 권한 노드">
