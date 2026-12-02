@@ -181,6 +181,7 @@ function ClickRequirementCard({
     { value: "has_money", label: "최소 금액 보유" },
     { value: "does_not_have_money", label: "금액 부족 (최소 금액 미보유)" },
     { value: "has_permission", label: "권한 보유" },
+    { value: "does_not_have_permission", label: "권한 미보유" },
     { value: "has_item", label: "아이템 보유" },
     { value: "does_not_have_item", label: "아이템 미보유" },
     { value: "has_exp", label: "경험치 보유" },
@@ -245,10 +246,13 @@ function ClickRequirementCard({
           <div className="inspector-tip">{requirement.type === "has_money" ? "플레이어 잔액이 설정한 금액 이상이어야 조건을 통과합니다." : "플레이어 잔액이 설정한 금액보다 적을 때 조건을 통과합니다."} Vault와 Vault 호환 경제 플러그인이 필요합니다.</div>
         </>
       )}
-      {requirement.type === "has_permission" && (
-        <Field label="필요한 권한 노드">
-          <input value={requirement.input} onChange={(event) => update({ input: event.target.value })} placeholder="예: myserver.shop.vip" spellCheck={false} />
-        </Field>
+      {(requirement.type === "has_permission" || requirement.type === "does_not_have_permission") && (
+        <>
+          <Field label={requirement.type === "does_not_have_permission" ? "확인할 권한 노드 (미보유)" : "필요한 권한 노드"}>
+            <input value={requirement.input} onChange={(event) => update({ input: event.target.value })} placeholder="예: myserver.shop.vip" spellCheck={false} />
+          </Field>
+          <div className="inspector-tip">{requirement.type === "has_permission" ? "플레이어가 이 권한을 가지고 있어야 조건을 통과합니다." : "플레이어가 이 권한을 가지고 있지 않을 때 조건을 통과합니다."}</div>
+        </>
       )}
       {(requirement.type === "has_item" || requirement.type === "does_not_have_item") && (
         <>
