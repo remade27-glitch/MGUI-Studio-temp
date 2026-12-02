@@ -167,6 +167,19 @@ function commandLines(type: ActionType, value: string): { commands: string[]; re
       }
       return { commands: [quoteYaml(`[broadcastsoundworld] ${sound} ${volume} ${pitch}`)] };
     }
+    case "set_ephemeral_cooldown": {
+      const parts = trimmed.split(/\s+/).filter(Boolean);
+      if (parts.length !== 2) {
+        return { commands: [], reason: "쿨타임은 'daily_reward 24h' 형식으로 ID와 지속시간을 입력해 주세요." };
+      }
+      const [cooldownId, duration] = parts;
+      const validId = /^[a-zA-Z0-9_.:-]{1,64}$/.test(cooldownId);
+      const validDuration = /^\d+(?:s|m|h)?$/i.test(duration);
+      if (!validId || !validDuration || Number.parseInt(duration, 10) <= 0) {
+        return { commands: [], reason: "쿨타임 ID는 영문·숫자·_ . : - 조합, 지속시간은 1s / 10m / 24h 형식으로 입력해 주세요." };
+      }
+      return { commands: [quoteYaml(`[ephemeralcooldown] ${cooldownId} ${duration}`)] };
+    }
     case "clear_potion_effect": {
       if (!trimmed) {
         return { commands: [quoteCommand("[player]", "minecraft:effect clear @s")] };
@@ -557,6 +570,19 @@ function applySingleConfiguredClickRequirement(
   const requirementName = `mgui_${side}_condition_${slot.slotIndex}_${requirementIndex + 1}`;
 
   switch (requirement.type) {
+    case "has_ephemeral_cooldown": {
+      const hasWhitespace = [...input].some((character) => character === " " || character === "\t" || character === "\r" || character === "\n");
+      if (!input || hasWhitespace || !/^[a-zA-Z0-9_.:-]{1,64}$/.test(input)) {
+        warnings.push(`슬롯 ${slot.slotIndex}: ${sideSettings.label} 쿨타임 ID는 공백 없이 64자 이내로 입력해 주세요.`);
+        return result;
+      }
+      requirementBlock = [
+        `        ${requirementName}:`,
+        '          type: "has ephemeral cooldown"',
+        `          id: ${quoteYaml(input)}`
+      ];
+      break;
+    }
     case "has_permission": {
       const hasWhitespace = [...input].some((character) => character === " " || character === "\t" || character === "\r" || character === "\n");
       if (!input || hasWhitespace || input.length > 128) {
