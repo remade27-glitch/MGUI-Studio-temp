@@ -90,6 +90,23 @@ function commandLines(type: ActionType, value: string): { commands: string[]; re
       }
       return { commands: [quoteCommand("[console]", `minecraft:experience add %player_name% ${amount} ${unit}`)] };
     }
+    case "give_potion_effect": {
+      const match = trimmed.match(/^([a-z0-9_.-]+(?::[a-z0-9_.-]+)?)\s+(\d+)\s+(\d+)$/i);
+      if (!match) {
+        return { commands: [], reason: "포션 효과는 'speed 30 2' 형식으로 효과 ID, 지속시간(초), 레벨을 입력해 주세요." };
+      }
+      const effectId = match[1].includes(":") ? match[1].toLowerCase() : "minecraft:" + match[1].toLowerCase();
+      const duration = Number(match[2]);
+      const level = Number(match[3]);
+      if (!Number.isSafeInteger(duration) || duration < 1 || duration > 1000000) {
+        return { commands: [], reason: "지속시간은 1~1,000,000초 사이의 정수로 입력해 주세요." };
+      }
+      if (!Number.isSafeInteger(level) || level < 1 || level > 256) {
+        return { commands: [], reason: "효과 레벨은 1~256 사이의 정수로 입력해 주세요." };
+      }
+      const amplifier = level - 1;
+      return { commands: [quoteCommand("[console]", "minecraft:effect give %player_name% " + effectId + " " + duration + " " + amplifier)] };
+    }
     case "send_message":
       return trimmed
         ? { commands: [quoteYaml("[message] " + trimmed)] }
