@@ -78,6 +78,18 @@ function commandLines(type: ActionType, value: string): { commands: string[]; re
       }
       return { commands: [quoteCommand("[console]", `minecraft:give %player_name% ${material} ${amount}`)] };
     }
+    case "give_experience": {
+      const match = trimmed.match(/^(\\d+)\\s+(points|levels)$/i);
+      if (!match) {
+        return { commands: [], reason: "경험치는 '100 points' 또는 '5 levels' 형식으로 입력해 주세요." };
+      }
+      const amount = Number(match[1]);
+      const unit = match[2].toLowerCase();
+      if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1000000) {
+        return { commands: [], reason: "경험치 양은 1~1,000,000 사이의 정수로 입력해 주세요." };
+      }
+      return { commands: [quoteCommand("[console]", `minecraft:experience add %player_name% ${amount} ${unit}`)] };
+    }
     case "send_message":
       return trimmed
         ? { commands: [quoteYaml("[message] " + trimmed)] }
