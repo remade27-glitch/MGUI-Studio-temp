@@ -40,7 +40,8 @@ export type ActionType =
   | "broadcast_message"
   | "give_money"
   | "take_money"
-  | "play_sound";
+  | "play_sound"
+  | "give_item";
 
 export const GUI_ITEM_FLAGS = [
   "HIDE_ATTRIBUTES",
