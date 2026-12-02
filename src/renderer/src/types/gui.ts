@@ -73,7 +73,8 @@ export type GuiClickRequirementType =
   | "string_equals_ignorecase"
   | "string_contains"
   | "compare"
-  | "has_ephemeral_cooldown";
+  | "has_ephemeral_cooldown"
+  | "does_not_have_ephemeral_cooldown";
 export type GuiClickRequirementComparator = "==" | "!=" | ">" | ">=" | "<" | "<=";
 
 export interface GuiClickRequirement {
@@ -536,7 +537,7 @@ function normalizeGuiClickRequirements(value: unknown): GuiSlot["clickRequiremen
   if (!value || typeof value !== "object") return {};
   const raw = value as Record<string, unknown>;
   const sides: GuiClickRequirementSide[] = ["left", "right", "shiftLeft", "shiftRight"];
-  const types: GuiClickRequirementType[] = ["has_permission", "has_money", "has_item", "string_equals", "string_equals_ignorecase", "string_contains", "compare", "has_ephemeral_cooldown"];
+  const types: GuiClickRequirementType[] = ["has_permission", "has_money", "has_item", "string_equals", "string_equals_ignorecase", "string_contains", "compare", "has_ephemeral_cooldown", "does_not_have_ephemeral_cooldown"];
   const comparators: GuiClickRequirementComparator[] = ["==", "!=", ">", ">=", "<", "<="];
   const normalized: NonNullable<GuiSlot["clickRequirements"]> = {};
   for (const side of sides) {
