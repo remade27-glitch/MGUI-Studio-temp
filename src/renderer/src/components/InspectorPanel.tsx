@@ -129,14 +129,27 @@ function ClickRequirementEditor({
     <div className="click-requirement-list">
       <div className="inspector-tip">{sideLabel} 실행 조건입니다. 기본은 모든 조건 충족이며, 일부 조건만 통과해도 실행되도록 설정할 수 있습니다. 최대 10개까지 추가할 수 있습니다.</div>
       <Field label="조건 충족 방식">
-        <select
-          value={requirements.length <= 1 || minimumRequirements >= requirements.length ? "all" : String(minimumRequirements)}
-          disabled={requirements.length < 2}
-          onChange={(event) => onMinimumRequirementsChange(event.target.value === "all" ? requirements.length : Number(event.target.value))}
-        >
-          <option value="all">모든 조건 만족</option>
-          {requirements.map((_, index) => index + 1).filter((count) => count < requirements.length).map((count) => <option key={count} value={count}>{count}개 이상 만족</option>)}
-        </select>
+        <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+          <button
+            type="button"
+            className={requirements.length <= 1 || minimumRequirements >= requirements.length ? "toolbar-button toggle-on" : "toolbar-button"}
+            onClick={() => onMinimumRequirementsChange(requirements.length)}
+          >
+            모든 조건 만족
+          </button>
+          {requirements.length > 1 && requirements.map((_, index) => index + 1)
+            .filter((count) => count < requirements.length)
+            .map((count) => (
+              <button
+                key={count}
+                type="button"
+                className={minimumRequirements === count ? "toolbar-button toggle-on" : "toolbar-button"}
+                onClick={() => onMinimumRequirementsChange(count)}
+              >
+                {count}개 이상 만족
+              </button>
+            ))}
+        </div>
       </Field>
       {requirements.length < 2 && (
         <div className="inspector-tip">조건을 2개 이상 추가하면 '1개 이상 만족' 또는 '2개 이상 만족'처럼 필요한 통과 개수를 선택할 수 있습니다.</div>
