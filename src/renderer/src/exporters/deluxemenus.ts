@@ -727,7 +727,7 @@ function applyConfiguredClickRequirements(
     // persisted for any reason.
     const clickAction = getActionForSide(slot, side);
     if (clickAction.type === "set_ephemeral_cooldown") {
-      const cooldownId = clickAction.value.trim().split(/\\s+/)[0] ?? "";
+      const cooldownId = clickAction.value.trim().split(/\s+/)[0] ?? "";
       if (/^[a-zA-Z0-9_.:-]{1,64}$/.test(cooldownId)) {
         const automaticCooldownRequirement: GuiClickRequirement = {
           type: "does_not_have_ephemeral_cooldown",
