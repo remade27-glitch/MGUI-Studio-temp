@@ -119,6 +119,7 @@ function ClickActionFields({
     { value: "broadcast_world_sound", label: "현재 월드 전체에 효과음 재생" },
     { value: "give_item", label: "플레이어에게 아이템 지급" },
     { value: "give_potion_effect", label: "플레이어에게 포션 효과 적용" },
+    { value: "clear_potion_effect", label: "플레이어 포션 효과 제거" },
     { value: "teleport_player", label: "플레이어 좌표 이동" },
     { value: "actionbar_message", label: "화면 하단 액션바 메시지" },
     { value: "show_title", label: "화면 중앙 타이틀·서브타이틀 표시" },
@@ -188,6 +189,17 @@ function ClickActionFields({
             <input value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: 100 points 또는 5 levels" />
           </Field>
           <div className="inspector-tip">points는 경험치 포인트, levels는 경험치 레벨을 지급합니다. 예: 100 points 또는 5 levels.</div>
+        </>
+      ) : type === "clear_potion_effect" ? (
+        <>
+          <Field label="제거할 포션 효과 ID (선택)">
+            <input
+              value={value}
+              onChange={(event) => onChange(side, { type, value: event.target.value })}
+              placeholder="예: minecraft:poison"
+            />
+          </Field>
+          <div className="inspector-tip">효과 ID를 입력하면 해당 효과만 제거합니다. 비워 두면 클릭한 플레이어의 모든 포션 효과를 제거합니다. 예: poison 또는 minecraft:poison. Minecraft 기본 명령어를 사용하며 별도 플러그인은 필요하지 않습니다.</div>
         </>
       ) : type === "give_potion_effect" ? (
         <>
