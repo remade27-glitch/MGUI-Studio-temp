@@ -176,15 +176,15 @@ function ClickRequirementCard({
   onChange: (next: GuiClickRequirement | null) => void;
 }) {
   const requirementOptions: Array<{ value: GuiClickRequirementType; label: string }> = [
+    { value: "does_not_have_ephemeral_cooldown", label: "쿨타임이 끝났는지 확인 (사용 가능)" },
+    { value: "has_ephemeral_cooldown", label: "쿨타임 진행 중인지 확인" },
     { value: "has_money", label: "최소 금액 보유" },
     { value: "has_permission", label: "권한 보유" },
     { value: "has_item", label: "아이템 보유" },
     { value: "string_equals", label: "플레이스홀더 값과 일치" },
     { value: "string_equals_ignorecase", label: "플레이스홀더 값과 일치 (대소문자 무시)" },
     { value: "string_contains", label: "플레이스홀더에 특정 문자열 포함" },
-    { value: "compare", label: "플레이스홀더 숫자 비교" },
-    { value: "has_ephemeral_cooldown", label: "쿨타임 진행 중인지 확인" },
-    { value: "does_not_have_ephemeral_cooldown", label: "쿨타임이 끝났는지 확인 (사용 가능)" }
+    { value: "compare", label: "플레이스홀더 숫자 비교" }
   ];
   const update = (patch: Partial<GuiClickRequirement>) => {
     if (!requirement) return;
