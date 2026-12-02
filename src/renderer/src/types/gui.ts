@@ -147,6 +147,15 @@ export interface GuiSlotVariant {
   shiftRightClickActionValue?: string;
   middleClickActionType?: ActionType;
   middleClickActionValue?: string;
+  /** Per-alternate-item click permission overrides; unset values inherit the base slot. */
+  leftClickPermission?: string;
+  rightClickPermission?: string;
+  shiftLeftClickPermission?: string;
+  shiftRightClickPermission?: string;
+  middleClickPermission?: string;
+  /** Per-alternate-item click requirements; an explicitly empty list disables inherited requirements for that direction. */
+  clickRequirements?: Partial<Record<GuiClickRequirementSide, GuiClickRequirement[]>>;
+  clickRequirementMinimums?: Partial<Record<GuiClickRequirementSide, number>>;
 }
 
 export interface GuiSlot {
