@@ -121,6 +121,7 @@ function ClickActionFields({
     { value: "give_potion_effect", label: "플레이어에게 포션 효과 적용" },
     { value: "teleport_player", label: "플레이어 좌표 이동" },
     { value: "actionbar_message", label: "화면 하단 액션바 메시지" },
+    { value: "show_title", label: "화면 중앙 타이틀·서브타이틀 표시" },
     { value: "give_experience", label: "플레이어에게 경험치 지급" },
     { value: "next_page", label: "다음 페이지" },
     { value: "previous_page", label: "이전 페이지" },
@@ -206,6 +207,18 @@ function ClickActionFields({
             <input value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: &a퀘스트 보상을 획득했습니다!" />
           </Field>
           <div className="inspector-tip">채팅창이 아닌 화면 하단 액션바에 메시지를 표시합니다. 색상 코드는 &a, &c처럼 입력할 수 있습니다.</div>
+        </>
+      ) : type === "show_title" ? (
+        <>
+          <Field label="타이틀 / 서브타이틀 / 표시 시간">
+            <textarea
+              rows={5}
+              value={value}
+              onChange={(event) => onChange(side, { type, value: event.target.value })}
+              placeholder={"퀘스트 완료!\n보상을 획득했습니다.\n10\n70\n20"}
+            />
+          </Field>
+          <div className="inspector-tip">한 줄씩 입력합니다: 1줄 타이틀(필수), 2줄 서브타이틀(선택), 3줄 페이드 인, 4줄 표시 시간, 5줄 페이드 아웃. 시간 단위는 틱이며 20틱은 1초입니다. 시간은 생략하면 10 / 70 / 20이 적용됩니다. &a, &c 같은 색상 코드도 지원합니다.</div>
         </>
       ) : type !== "none" ? (
         <Field label="명령어 / 대상 값">
