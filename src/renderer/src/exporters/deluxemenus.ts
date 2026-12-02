@@ -720,9 +720,36 @@ function applyConfiguredClickRequirements(
   warnings: string[],
   minimumRequirements?: number
 ): SlotClickExport {
-  if (!requirements || requirements.length === 0) return result;
+  const configured = Array.isArray(requirements) ? requirements.slice(0, 10) : [];
+  if (configured.length === 0) {
+    // A cooldown-start action must never be exported without its matching gate.
+    // This fallback also protects projects where the inspector condition was not
+    // persisted for any reason.
+    const clickAction = getActionForSide(slot, side);
+    if (clickAction.type === "set_ephemeral_cooldown") {
+      const cooldownId = clickAction.value.trim().split(/\\s+/)[0] ?? "";
+      if (/^[a-zA-Z0-9_.:-]{1,64}$/.test(cooldownId)) {
+        const automaticCooldownRequirement: GuiClickRequirement = {
+          type: "does_not_have_ephemeral_cooldown",
+          input: cooldownId,
+          output: "",
+          amount: 1,
+          comparator: ">=",
+          denyMessage: ""
+        };
+        return applySingleConfiguredClickRequirement(
+          result,
+          side,
+          slot,
+          automaticCooldownRequirement,
+          warnings,
+          0
+        );
+      }
+    }
+    return result;
+  }
   let current = result;
-  const configured = requirements.slice(0, 10);
   configured.forEach((requirement, index) => {
     current = applySingleConfiguredClickRequirement(current, side, slot, requirement, warnings, index);
   });
