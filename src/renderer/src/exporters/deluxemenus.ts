@@ -1223,7 +1223,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
   for (const slot of validSlots) {
     const rawDynamicAmount = typeof slot.dynamicAmount === "string" ? slot.dynamicAmount.trim() : "";
     if (!rawDynamicAmount) continue;
-    if (rawDynamicAmount.length > 128 || /\\s/.test(rawDynamicAmount) || !/^%[^%]+%$/.test(rawDynamicAmount)) {
+    if (rawDynamicAmount.length > 128 || /\s/.test(rawDynamicAmount) || !/^%[^%]+%$/.test(rawDynamicAmount)) {
       warnings.push(`슬롯 ${slot.slotIndex}: 동적 수량은 공백 없는 단일 Placeholder 형식(예: %player_level%)으로 입력해야 하므로 제외했습니다.`);
       continue;
     }
