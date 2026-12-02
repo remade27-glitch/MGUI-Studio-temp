@@ -117,6 +117,7 @@ function ClickActionFields({
     { value: "take_money", label: "돈 차감 (EssentialsX)" },
     { value: "play_sound", label: "플레이어에게 효과음 재생" },
     { value: "give_item", label: "플레이어에게 아이템 지급" },
+    { value: "give_experience", label: "플레이어에게 경험치 지급" },
     { value: "next_page", label: "다음 페이지" },
     { value: "previous_page", label: "이전 페이지" },
     { value: "send_message", label: "메시지" },
@@ -166,6 +167,13 @@ function ClickActionFields({
             <input value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: DIAMOND 3" />
           </Field>
           <div className="inspector-tip">아이템 Material과 수량을 공백으로 구분해 입력합니다. 예: DIAMOND 3 또는 minecraft:gold_ingot 16. 기본 아이템 지급은 서버 콘솔에서 실행됩니다.</div>
+        </>
+      ) : type === "give_experience" ? (
+        <>
+          <Field label="경험치 양과 단위">
+            <input value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: 100 points 또는 5 levels" />
+          </Field>
+          <div className="inspector-tip">points는 경험치 포인트, levels는 경험치 레벨을 지급합니다. 예: 100 points 또는 5 levels.</div>
         </>
       ) : type !== "none" ? (
         <Field label="명령어 / 대상 값">
