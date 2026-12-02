@@ -107,11 +107,42 @@ function ExtraField({
 
 function ClickRequirementEditor({
   side,
+  requirements,
+  onChange
+}: {
+  side: GuiClickRequirementSide;
+  requirements: GuiClickRequirement[];
+  onChange: (next: GuiClickRequirement[]) => void;
+}) {
+  const sideLabel = side === "left" ? "좌클릭" : side === "right" ? "우클릭" : side === "shiftLeft" ? "쉬프트+좌클릭" : "쉬프트+우클릭";
+  const updateAt = (index: number, next: GuiClickRequirement | null) => {
+    const updated = [...requirements];
+    if (next) updated[index] = next;
+    else updated.splice(index, 1);
+    onChange(updated);
+  };
+  return (
+    <div className="click-requirement-list">
+      <div className="inspector-tip">{sideLabel}은 아래 조건을 모두 만족해야 실행됩니다. 최대 10개까지 추가할 수 있습니다.</div>
+      {requirements.map((requirement, index) => (
+        <ClickRequirementCard key={index} side={side} requirement={requirement} onChange={(next) => updateAt(index, next)} />
+      ))}
+      {requirements.length < 10 && (
+        <button type="button" className="secondary-button" onClick={() => onChange([...requirements, {
+          type: "has_money", input: "", output: "", amount: 1, comparator: ">=", denyMessage: ""
+        }])}>+ 조건 추가</button>
+      )}
+    </div>
+  );
+}
+
+function ClickRequirementCard({
+  side,
   requirement,
   onChange
 }: {
   side: GuiClickRequirementSide;
-  requirement: GuiClickRequirement | undefined;
+  requirement: GuiClickRequirement;
   onChange: (next: GuiClickRequirement | null) => void;
 }) {
   const requirementOptions: Array<{ value: GuiClickRequirementType; label: string }> = [
@@ -133,7 +164,7 @@ function ClickRequirementEditor({
     <div className="click-requirement-editor">
       <Field label={sideLabel + " 추가 실행 조건 (선택)"}>
         <select
-          value={requirement?.type ?? "none"}
+          value={requirement.type}
           onChange={(event) => {
             const selected = event.target.value;
             if (selected === "none") {
@@ -150,17 +181,17 @@ function ClickRequirementEditor({
           {requirementOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
       </Field>
-      {requirement?.type === "has_money" && (
+      {requirement.type === "has_money" && (
         <Field label="필요한 최소 금액">
           <input type="number" min={0.01} step={0.01} value={requirement.amount} onChange={(event) => update({ amount: Number(event.target.value) })} placeholder="예: 500" />
         </Field>
       )}
-      {requirement?.type === "has_permission" && (
+      {requirement.type === "has_permission" && (
         <Field label="필요한 권한 노드">
           <input value={requirement.input} onChange={(event) => update({ input: event.target.value })} placeholder="예: myserver.shop.vip" spellCheck={false} />
         </Field>
       )}
-      {requirement?.type === "has_item" && (
+      {requirement.type === "has_item" && (
         <>
           <Field label="필요 아이템 Material">
             <input value={requirement.input} onChange={(event) => update({ input: event.target.value })} placeholder="예: minecraft:diamond" spellCheck={false} />
@@ -170,7 +201,7 @@ function ClickRequirementEditor({
           </Field>
         </>
       )}
-      {(requirement?.type === "string_equals" || requirement?.type === "string_equals_ignorecase" || requirement?.type === "string_contains") && (
+      {(requirement.type === "string_equals" || requirement.type === "string_equals_ignorecase" || requirement.type === "string_contains") && (
         <>
           <Field label="플레이스홀더">
             <input value={requirement.input} onChange={(event) => update({ input: event.target.value })} placeholder="예: %vault_rank%" spellCheck={false} />
@@ -180,7 +211,7 @@ function ClickRequirementEditor({
           </Field>
         </>
       )}
-      {requirement?.type === "compare" && (
+      {requirement.type === "compare" && (
         <>
           <Field label="숫자 플레이스홀더">
             <input value={requirement.input} onChange={(event) => update({ input: event.target.value })} placeholder="예: %vault_eco_balance%" spellCheck={false} />
@@ -202,7 +233,7 @@ function ClickRequirementEditor({
           </div>
         </>
       )}
-      {requirement && (
+      {(
         <>
           <Field label="조건 실패 안내 메시지 (선택)">
             <input value={requirement.denyMessage} onChange={(event) => update({ denyMessage: event.target.value })} placeholder="예: &c조건을 충족하지 못했습니다." />
@@ -252,8 +283,8 @@ function ClickActionFields({
   shiftLeftPermission?: string;
   shiftRightPermission?: string;
   middlePermission?: string;
-  clickRequirements?: Partial<Record<GuiClickRequirementSide, GuiClickRequirement>>;
-  onRequirementChange?: (side: GuiClickRequirementSide, requirement: GuiClickRequirement | null) => void;
+  clickRequirements?: Partial<Record<GuiClickRequirementSide, GuiClickRequirement[]>>;
+  onRequirementChange?: (side: GuiClickRequirementSide, requirements: GuiClickRequirement[]) => void;
   onPermissionChange?: (side: "left" | "right" | "shiftLeft" | "shiftRight" | "middle", value: string) => void;
   onChange: (side: "left" | "right" | "shiftLeft" | "shiftRight" | "middle", patch: { type: ActionType; value: string }) => void;
 }) {
@@ -446,8 +477,8 @@ function ClickActionFields({
       {showClickPermission && side !== "middle" && (
         <ClickRequirementEditor
           side={side}
-          requirement={clickRequirements[side]}
-          onChange={(requirement) => onRequirementChange?.(side, requirement)}
+          requirements={clickRequirements[side] ?? []}
+          onChange={(requirements) => onRequirementChange?.(side, requirements)}
         />
       )}
     </div>
@@ -970,9 +1001,9 @@ function InspectorPanelComponent({
                   shiftRightPermission={slot.shiftRightClickPermission ?? ""}
                   middlePermission={slot.middleClickPermission ?? ""}
                   clickRequirements={slot.clickRequirements ?? {}}
-                  onRequirementChange={(side, requirement) => {
+                  onRequirementChange={(side, requirements) => {
                     const next = { ...(slot.clickRequirements ?? {}) };
-                    if (requirement) next[side] = requirement;
+                    if (requirements.length > 0) next[side] = requirements;
                     else delete next[side];
                     onSlotChange({ clickRequirements: next });
                   }}
