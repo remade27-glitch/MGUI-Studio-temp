@@ -424,6 +424,61 @@ function AlternateItemEditor({
             <Field label="대체 아이템 설명 Lore (한 줄에 하나, 선택)">
               <textarea rows={3} value={variant.lore.join("\n")} onChange={(event) => updateVariant(index, { lore: event.target.value.split(/\r?\n/).slice(0, 20) })} placeholder="예: &7VIP 플레이어에게 표시됩니다." />
             </Field>
+            <div className="inspector-item-enchantments">
+              <h4>대체 아이템 인챈트 설정</h4>
+              <Field label="인챈트 목록 (한 줄에 하나씩 · ENCHANTMENT;LEVEL)">
+                <textarea
+                  rows={3}
+                  value={(variant.enchantments ?? []).join("\n")}
+                  onChange={(event) => updateVariant(index, {
+                    enchantments: event.target.value.split("\n")
+                      .map((line) => line.trim().toUpperCase())
+                      .filter((line) => /^[A-Z0-9_]+;[1-9][0-9]{0,2}$/.test(line))
+                      .slice(0, 16)
+                  })}
+                  placeholder={"SHARPNESS;5\nUNBREAKING;3"}
+                />
+              </Field>
+              <label className="inspector-checkbox">
+                <input
+                  type="checkbox"
+                  checked={variant.enchantmentGlintOverride === true}
+                  onChange={(event) => updateVariant(index, { enchantmentGlintOverride: event.target.checked })}
+                />
+                인챈트가 없어도 반짝임 표시
+              </label>
+              <div className="inspector-tip">실제 인챈트와 반짝임을 이 대체 아이템에만 적용합니다. 반짝임 강제 옵션은 Minecraft 1.20.5+ 환경에서 지원됩니다.</div>
+            </div>
+            <div className="inspector-item-enchantments alternate-item-flags">
+              <h4>대체 아이템 툴팁 정보 숨기기</h4>
+              {GUI_ITEM_FLAGS.map((flag: GuiItemFlag) => {
+                const selected = (variant.itemFlags ?? []).includes(flag);
+                return (
+                  <label key={flag} className="inspector-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={selected}
+                      onChange={(event) => {
+                        const current = variant.itemFlags ?? [];
+                        const next = event.target.checked
+                          ? [...current, flag]
+                          : current.filter((entry) => entry !== flag);
+                        updateVariant(index, { itemFlags: [...new Set(next)] });
+                      }}
+                    />
+                    {{
+                      HIDE_ATTRIBUTES: "공격력·방어력 등 속성 정보",
+                      HIDE_ENCHANTS: "마법 부여 목록",
+                      HIDE_UNBREAKABLE: "파괴 불가 정보",
+                      HIDE_DESTROYS: "파괴 가능한 블록 정보",
+                      HIDE_PLACED_ON: "설치 가능한 블록 정보",
+                      HIDE_POTION_EFFECTS: "물약 효과 정보"
+                    }[flag]}
+                  </label>
+                );
+              })}
+              <div className="inspector-tip">선택한 툴팁 정보만 이 대체 아이템에서 숨깁니다. 직접 작성한 Lore 문구는 숨겨지지 않습니다.</div>
+            </div>
             <ClickRequirementEditor
               side="left"
               context="view"
