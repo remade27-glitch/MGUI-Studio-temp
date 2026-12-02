@@ -57,6 +57,10 @@ function commandLines(type: ActionType, value: string): { commands: string[]; re
       const subcommand = type === "give_money" ? "give" : "take";
       return { commands: [quoteCommand("[console]", `eco ${subcommand} %player_name% ${amount}`)] };
     }
+    case "play_sound":
+      return trimmed
+        ? { commands: [quoteYaml(`[sound] ${trimmed} 1 1`)] }
+        : { commands: [], reason: "재생할 사운드 키가 비어 있습니다." };
     case "send_message":
       return trimmed
         ? { commands: [quoteYaml("[message] " + trimmed)] }
