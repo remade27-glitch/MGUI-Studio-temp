@@ -530,12 +530,13 @@ function applyClickPermissionRequirement(
   };
 }
 
-function applyConfiguredClickRequirement(
+function applySingleConfiguredClickRequirement(
   result: SlotClickExport,
   side: GuiClickRequirementSide,
   slot: GuiSlot,
   requirement: GuiClickRequirement | undefined,
-  warnings: string[]
+  warnings: string[],
+  requirementIndex = 0
 ): SlotClickExport {
   if (!requirement) return result;
   const sideSettings = {
@@ -553,7 +554,7 @@ function applyConfiguredClickRequirement(
   const input = typeof requirement.input === "string" ? requirement.input.trim() : "";
   const output = typeof requirement.output === "string" ? requirement.output.trim() : "";
   let requirementBlock: string[] = [];
-  const requirementName = `mgui_${side}_condition_${slot.slotIndex}`;
+  const requirementName = `mgui_${side}_condition_${slot.slotIndex}_${requirementIndex + 1}`;
 
   switch (requirement.type) {
     case "has_permission": {
@@ -674,6 +675,22 @@ function applyConfiguredClickRequirement(
     ]
   };
 }
+
+function applyConfiguredClickRequirements(
+  result: SlotClickExport,
+  side: GuiClickRequirementSide,
+  slot: GuiSlot,
+  requirements: GuiClickRequirement[] | undefined,
+  warnings: string[]
+): SlotClickExport {
+  if (!requirements || requirements.length === 0) return result;
+  let current = result;
+  requirements.slice(0, 10).forEach((requirement, index) => {
+    current = applySingleConfiguredClickRequirement(current, side, slot, requirement, warnings, index);
+  });
+  return current;
+}
+
 
 function purchaseClickExport(
   slot: GuiSlot,
@@ -997,7 +1014,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       slot.leftClickPermission,
       warnings
     );
-    const leftClickWithCondition = applyConfiguredClickRequirement(
+    const leftClickWithCondition = applyConfiguredClickRequirements(
       leftClick,
       "left",
       slot,
@@ -1011,7 +1028,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       slot.rightClickPermission,
       warnings
     );
-    const rightClickWithCondition = applyConfiguredClickRequirement(
+    const rightClickWithCondition = applyConfiguredClickRequirements(
       rightClick,
       "right",
       slot,
@@ -1025,7 +1042,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       slot.shiftLeftClickPermission,
       warnings
     );
-    const shiftLeftClickWithCondition = applyConfiguredClickRequirement(
+    const shiftLeftClickWithCondition = applyConfiguredClickRequirements(
       shiftLeftClick,
       "shiftLeft",
       slot,
@@ -1039,7 +1056,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       slot.shiftRightClickPermission,
       warnings
     );
-    const shiftRightClickWithCondition = applyConfiguredClickRequirement(
+    const shiftRightClickWithCondition = applyConfiguredClickRequirements(
       shiftRightClick,
       "shiftRight",
       slot,
