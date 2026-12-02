@@ -415,6 +415,16 @@ function AlternateItemEditor({
             <Field label="대체 아이템 Material">
               <input value={variant.material} onChange={(event) => updateVariant(index, { material: event.target.value })} placeholder="예: DIAMOND" spellCheck={false} />
             </Field>
+            <Field label="대체 아이템 모델 키 (1.21.2+, 선택)">
+              <input
+                value={variant.itemModel ?? ""}
+                maxLength={128}
+                spellCheck={false}
+                onChange={(event) => updateVariant(index, { itemModel: event.target.value })}
+                placeholder="예: mypack:diamond_icon"
+              />
+            </Field>
+            <div className="inspector-tip">리소스팩에 정의된 아이템 모델의 네임스페이스 키를 지정합니다. Minecraft 1.21.2 이상과 이를 지원하는 DeluxeMenus 버전에서 사용할 수 있습니다.</div>
             <Field label="대체 아이템 수량">
               <input type="number" min={1} max={64} step={1} value={variant.amount} onChange={(event) => updateVariant(index, { amount: Math.max(1, Math.min(64, Math.round(Number(event.target.value) || 1))) })} />
             </Field>
@@ -1244,6 +1254,16 @@ function InspectorPanelComponent({
                   <Field label="아이템 Material">
                     <input value={slot.material} placeholder="minecraft:diamond" onChange={(event) => onSlotChange({ material: event.target.value })} />
                   </Field>
+                  <Field label="아이템 모델 키 (1.21.2+, 선택)">
+                    <input
+                      value={slot.itemModel ?? ""}
+                      maxLength={128}
+                      spellCheck={false}
+                      onChange={(event) => onSlotChange({ itemModel: event.target.value })}
+                      placeholder="예: mypack:diamond_icon"
+                    />
+                  </Field>
+                  <div className="inspector-tip">리소스팩에 정의된 아이템 모델의 네임스페이스 키를 지정합니다. Minecraft 1.21.2 이상과 이를 지원하는 DeluxeMenus 버전에서 사용할 수 있습니다.</div>
                   <Field label="표시 이름">
                     <input value={slot.displayName} placeholder="&b다이아몬드" onChange={(event) => onSlotChange({ displayName: event.target.value })} />
                   </Field>
