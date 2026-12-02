@@ -1250,6 +1250,16 @@ function InspectorPanelComponent({
                   <Field label="설명 Lore (한 줄에 하나씩)">
                     <textarea rows={5} value={slot.lore.join("\n")} onChange={(event) => onSlotChange({ lore: event.target.value.split("\n") })} placeholder="&7아이템 설명을 입력하세요." />
                   </Field>
+                  <Field label="동적 아이템 수량 Placeholder (선택)">
+                    <input
+                      value={slot.dynamicAmount ?? ""}
+                      maxLength={256}
+                      spellCheck={false}
+                      onChange={(event) => onSlotChange({ dynamicAmount: event.target.value })}
+                      placeholder="%player_level%"
+                    />
+                  </Field>
+                  <div className="inspector-tip">PlaceholderAPI 플레이스홀더가 숫자로 반환될 때 아이템 개수를 동적으로 설정합니다. 예: %player_level%. 동적 수량을 입력하면 자동 갱신 옵션(update: true)과 GUI 갱신 간격이 YAML에 자동 반영됩니다. PlaceholderAPI와 해당 확장 플러그인이 필요합니다.</div>
                   <ItemTextStyleEditor displayName={slot.displayName} lore={slot.lore} onChange={onSlotChange} />
                   <label className="inspector-checkbox">
                     <input type="checkbox" checked={slot.updatePlaceholders === true} onChange={(event) => onSlotChange({ updatePlaceholders: event.target.checked, extra: { ...slot.extra, updatePlaceholders: event.target.checked } })} />
