@@ -48,7 +48,8 @@ export type ActionType =
   | "actionbar_message"
   | "broadcast_world_sound"
   | "show_title"
-  | "clear_title";
+  | "clear_title"
+  | "play_particle";
 
 export const GUI_ITEM_FLAGS = [
   "HIDE_ATTRIBUTES",
