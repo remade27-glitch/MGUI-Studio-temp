@@ -462,13 +462,20 @@ function emptyClickExport(): SlotClickExport {
 
 function applyClickPermissionRequirement(
   result: SlotClickExport,
-  side: "left" | "right",
+  side: ClickSide,
   slot: GuiSlot,
   rawPermission: string | undefined,
   warnings: string[]
 ): SlotClickExport {
   const permission = typeof rawPermission === "string" ? rawPermission.trim() : "";
   if (!permission) return result;
+  const sideSettings = {
+    left: { yamlKey: "left_click_requirement", permissionKey: "left_click", label: "좌클릭" },
+    right: { yamlKey: "right_click_requirement", permissionKey: "right_click", label: "우클릭" },
+    shiftLeft: { yamlKey: "shift_left_click_requirement", permissionKey: "shift_left_click", label: "쉬프트+좌클릭" },
+    shiftRight: { yamlKey: "shift_right_click_requirement", permissionKey: "shift_right_click", label: "쉬프트+우클릭" },
+    middle: { yamlKey: "middle_click_requirement", permissionKey: "middle_click", label: "가운데 클릭" }
+  }[side];
 
   const hasWhitespace = [...permission].some((character) =>
     character === " " ||
@@ -477,15 +484,15 @@ function applyClickPermissionRequirement(
     character.charCodeAt(0) === 13
   );
   if (hasWhitespace || permission.length > 128) {
-    warnings.push(`슬롯 ${slot.slotIndex}: ${side === "left" ? "좌클릭" : "우클릭"} 권한은 공백 없이 128자 이내로 입력해 주세요.`);
+    warnings.push(`슬롯 ${slot.slotIndex}: ${sideSettings.label} 권한은 공백 없이 128자 이내로 입력해 주세요.`);
     return result;
   }
   if (result.commands.length === 0) {
-    warnings.push(`슬롯 ${slot.slotIndex}: ${side === "left" ? "좌클릭" : "우클릭"} 권한이 입력됐지만 변환할 클릭 명령이 없어 권한 조건을 내보내지 않았습니다.`);
+    warnings.push(`슬롯 ${slot.slotIndex}: ${sideSettings.label} 권한이 입력됐지만 변환할 클릭 명령이 없어 권한 조건을 내보내지 않았습니다.`);
     return result;
   }
 
-  const requirementName = `mgui_${side}_click_permission_${slot.slotIndex}`;
+  const requirementName = `mgui_${sideSettings.permissionKey}_permission_${slot.slotIndex}`;
   const permissionLines = [
     `        ${requirementName}:`,
     '          type: "has permission"',
@@ -496,7 +503,7 @@ function applyClickPermissionRequirement(
     return {
       ...result,
       requirementLines: [
-        `    ${side}_click_requirement:`,
+        `    ${sideSettings.yamlKey}:`,
         "      requirements:",
         ...permissionLines,
         "      deny_commands:",
@@ -752,9 +759,27 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       slot.rightClickPermission,
       warnings
     );
-    const shiftLeftClick = getSlotClickExport(slot, linkedButtons, "shiftLeft", warnings, document.kind === "shop");
-    const shiftRightClick = getSlotClickExport(slot, linkedButtons, "shiftRight", warnings, document.kind === "shop");
-    const middleClick = getSlotClickExport(slot, linkedButtons, "middle", warnings, document.kind === "shop");
+    const shiftLeftClick = applyClickPermissionRequirement(
+      getSlotClickExport(slot, linkedButtons, "shiftLeft", warnings, document.kind === "shop"),
+      "shiftLeft",
+      slot,
+      slot.shiftLeftClickPermission,
+      warnings
+    );
+    const shiftRightClick = applyClickPermissionRequirement(
+      getSlotClickExport(slot, linkedButtons, "shiftRight", warnings, document.kind === "shop"),
+      "shiftRight",
+      slot,
+      slot.shiftRightClickPermission,
+      warnings
+    );
+    const middleClick = applyClickPermissionRequirement(
+      getSlotClickExport(slot, linkedButtons, "middle", warnings, document.kind === "shop"),
+      "middle",
+      slot,
+      slot.middleClickPermission,
+      warnings
+    );
     const leftCommands = leftClick.commands;
     const rightCommands = rightClick.commands;
     const shiftLeftCommands = shiftLeftClick.commands;
@@ -805,6 +830,9 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     }
     lines.push(...leftClick.requirementLines);
     lines.push(...rightClick.requirementLines);
+    lines.push(...shiftLeftClick.requirementLines);
+    lines.push(...shiftRightClick.requirementLines);
+    lines.push(...middleClick.requirementLines);
     if (leftCommands.length > 0) {
       lines.push("    left_click_commands:");
       for (const command of leftCommands) lines.push(`      - ${command}`);
