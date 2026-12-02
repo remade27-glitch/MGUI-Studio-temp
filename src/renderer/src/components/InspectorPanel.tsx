@@ -108,11 +108,15 @@ function ExtraField({
 function ClickRequirementEditor({
   side,
   requirements,
-  onChange
+  minimumRequirements,
+  onChange,
+  onMinimumRequirementsChange
 }: {
   side: GuiClickRequirementSide;
   requirements: GuiClickRequirement[];
+  minimumRequirements: number;
   onChange: (next: GuiClickRequirement[]) => void;
+  onMinimumRequirementsChange: (value: number) => void;
 }) {
   const sideLabel = side === "left" ? "좌클릭" : side === "right" ? "우클릭" : side === "shiftLeft" ? "쉬프트+좌클릭" : "쉬프트+우클릭";
   const updateAt = (index: number, next: GuiClickRequirement | null) => {
@@ -123,7 +127,15 @@ function ClickRequirementEditor({
   };
   return (
     <div className="click-requirement-list">
-      <div className="inspector-tip">{sideLabel}은 아래 조건을 모두 만족해야 실행됩니다. 최대 10개까지 추가할 수 있습니다.</div>
+      <div className="inspector-tip">{sideLabel} 실행 조건입니다. 기본은 모든 조건 충족이며, 일부 조건만 통과해도 실행되도록 설정할 수 있습니다. 최대 10개까지 추가할 수 있습니다.</div>
+      {requirements.length > 1 && (
+        <Field label="조건 충족 방식">
+          <select value={minimumRequirements >= requirements.length ? "all" : String(minimumRequirements)} onChange={(event) => onMinimumRequirementsChange(event.target.value === "all" ? requirements.length : Number(event.target.value))}>
+            <option value="all">모든 조건 만족</option>
+            {requirements.map((_, index) => index + 1).filter((count) => count < requirements.length).map((count) => <option key={count} value={count}>{count}개 이상 만족</option>)}
+          </select>
+        </Field>
+      )}
       {requirements.map((requirement, index) => (
         <ClickRequirementCard key={index} side={side} requirement={requirement} onChange={(next) => updateAt(index, next)} />
       ))}
@@ -263,7 +275,9 @@ function ClickActionFields({
   shiftRightPermission = "",
   middlePermission = "",
   clickRequirements = {},
+  clickRequirementMinimums = {},
   onRequirementChange,
+  onRequirementMinimumChange,
   onPermissionChange,
   onChange
 }: {
@@ -284,7 +298,9 @@ function ClickActionFields({
   shiftRightPermission?: string;
   middlePermission?: string;
   clickRequirements?: Partial<Record<GuiClickRequirementSide, GuiClickRequirement[]>>;
+  clickRequirementMinimums?: Partial<Record<GuiClickRequirementSide, number>>;
   onRequirementChange?: (side: GuiClickRequirementSide, requirements: GuiClickRequirement[]) => void;
+  onRequirementMinimumChange?: (side: GuiClickRequirementSide, minimum: number) => void;
   onPermissionChange?: (side: "left" | "right" | "shiftLeft" | "shiftRight" | "middle", value: string) => void;
   onChange: (side: "left" | "right" | "shiftLeft" | "shiftRight" | "middle", patch: { type: ActionType; value: string }) => void;
 }) {
@@ -478,7 +494,9 @@ function ClickActionFields({
         <ClickRequirementEditor
           side={side}
           requirements={clickRequirements[side] ?? []}
+          minimumRequirements={clickRequirementMinimums[side] ?? (clickRequirements[side]?.length ?? 0)}
           onChange={(requirements) => onRequirementChange?.(side, requirements)}
+          onMinimumRequirementsChange={(minimum) => onRequirementMinimumChange?.(side, minimum)}
         />
       )}
     </div>
@@ -1001,11 +1019,18 @@ function InspectorPanelComponent({
                   shiftRightPermission={slot.shiftRightClickPermission ?? ""}
                   middlePermission={slot.middleClickPermission ?? ""}
                   clickRequirements={slot.clickRequirements ?? {}}
+                  clickRequirementMinimums={slot.clickRequirementMinimums ?? {}}
                   onRequirementChange={(side, requirements) => {
                     const next = { ...(slot.clickRequirements ?? {}) };
                     if (requirements.length > 0) next[side] = requirements;
                     else delete next[side];
                     onSlotChange({ clickRequirements: next });
+                  }}
+                  onRequirementMinimumChange={(side, minimum) => {
+                    const next = { ...(slot.clickRequirementMinimums ?? {}) };
+                    if (minimum > 0) next[side] = minimum;
+                    else delete next[side];
+                    onSlotChange({ clickRequirementMinimums: next });
                   }}
                   onPermissionChange={(side, value) => onSlotChange(
                     side === "left"
