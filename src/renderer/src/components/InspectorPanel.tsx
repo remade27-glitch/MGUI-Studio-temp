@@ -189,7 +189,7 @@ function ClickActionFields({
           <Field label="이동 좌표 또는 차원 + 좌표">
             <input value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: 100 64 -20 또는 minecraft:the_nether 10 70 10" />
           </Field>
-          <div className="inspector-tip">현재 월드 이동은 X Y Z를 입력하세요. 다른 차원은 minecraft:the_nether 10 70 10 또는 minecraft:the_end 0 80 0처럼 차원 ID를 앞에 입력합니다. 좌표는 절대 좌표를 사용하세요.</div>
+          <div className="inspector-tip">클릭한 플레이어가 직접 이동 명령어를 실행하므로 PlaceholderAPI가 필요하지 않습니다. 현재 월드는 X Y Z를 입력하세요. 다른 차원은 minecraft:the_nether 10 70 10 또는 minecraft:the_end 0 80 0을 입력합니다. nether, end처럼 짧은 차원 이름도 지원합니다.</div>
         </>
       ) : type !== "none" ? (
         <Field label="명령어 / 대상 값">
