@@ -193,6 +193,7 @@ function ClickRequirementCard({
     { value: "string_equals", label: "플레이스홀더 값과 일치" },
     { value: "string_equals_ignorecase", label: "플레이스홀더 값과 일치 (대소문자 무시)" },
     { value: "string_contains", label: "플레이스홀더에 특정 문자열 포함" },
+    { value: "regex_matches", label: "플레이스홀더 정규식 패턴 일치" },
     { value: "compare", label: "플레이스홀더 숫자 비교" }
   ];
   const update = (patch: Partial<GuiClickRequirement>) => {
@@ -279,6 +280,17 @@ function ClickRequirementCard({
           <Field label="비교할 문자열">
             <input value={requirement.output} onChange={(event) => update({ output: event.target.value })} placeholder="예: vip" />
           </Field>
+        </>
+      )}
+      {requirement.type === "regex_matches" && (
+        <>
+          <Field label="플레이스홀더">
+            <input value={requirement.input} onChange={(event) => update({ input: event.target.value })} placeholder="예: %vault_rank%" spellCheck={false} />
+          </Field>
+          <Field label="정규식 패턴">
+            <input value={requirement.regex ?? ""} onChange={(event) => update({ regex: event.target.value })} placeholder="예: ^(VIP|MVP)$" spellCheck={false} />
+          </Field>
+          <div className="inspector-tip">플레이스홀더 값이 정규식 패턴과 일치하는지 검사합니다. ^와 $를 사용하면 전체 문자열을 검사할 수 있습니다.</div>
         </>
       )}
       {requirement.type === "compare" && (
