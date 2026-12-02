@@ -207,7 +207,7 @@ function ClickRequirementEditor({
           <Field label="조건 실패 안내 메시지 (선택)">
             <input value={requirement.denyMessage} onChange={(event) => update({ denyMessage: event.target.value })} placeholder="예: &c조건을 충족하지 못했습니다." />
           </Field>
-          <div className="inspector-tip">조건을 통과해야 {sideLabel} 동작이 실행됩니다. 권한 조건과 추가 조건을 함께 설정하면 모두 충족해야 합니다. Placeholder 조건은 PlaceholderAPI와 해당 확장 플러그인이 필요합니다.</div>
+          <div className="inspector-tip">조건을 통과해야 {sideLabel} 동작이 실행됩니다. 권한 조건과 추가 조건, 상점의 기본 조건을 함께 설정하면 모두 충족해야 합니다. 클릭 조건에는 대응하는 클릭 동작도 필요합니다. 권한·금액 조건은 Vault가 필요하고, Placeholder 조건은 PlaceholderAPI와 해당 확장 플러그인이 필요합니다. 실패 안내 메시지는 해당 클릭의 조건 실패에 공통 적용됩니다.</div>
         </>
       )}
     </div>
