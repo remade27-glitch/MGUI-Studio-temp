@@ -46,7 +46,8 @@ export type ActionType =
   | "give_potion_effect"
   | "teleport_player"
   | "actionbar_message"
-  | "broadcast_world_sound";
+  | "broadcast_world_sound"
+  | "show_title";
 
 export const GUI_ITEM_FLAGS = [
   "HIDE_ATTRIBUTES",
