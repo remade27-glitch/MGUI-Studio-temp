@@ -136,6 +136,17 @@ export interface GuiSlotVariant {
   viewRequirements: GuiClickRequirement[];
   /** Number of alternate view requirements that must pass; defaults to all. */
   viewRequirementMinimums?: number;
+  /** Optional per-variant click action overrides. Unset values inherit the parent slot action. */
+  leftClickActionType?: ActionType;
+  leftClickActionValue?: string;
+  rightClickActionType?: ActionType;
+  rightClickActionValue?: string;
+  shiftLeftClickActionType?: ActionType;
+  shiftLeftClickActionValue?: string;
+  shiftRightClickActionType?: ActionType;
+  shiftRightClickActionValue?: string;
+  middleClickActionType?: ActionType;
+  middleClickActionValue?: string;
 }
 
 export interface GuiSlot {
