@@ -79,7 +79,7 @@ function commandLines(type: ActionType, value: string): { commands: string[]; re
       return { commands: [quoteCommand("[console]", `minecraft:give %player_name% ${material} ${amount}`)] };
     }
     case "give_experience": {
-      const match = trimmed.match(/^(\\d+)\\s+(points|levels)$/i);
+      const match = trimmed.match(/^(\d+)\s+(points|levels)$/i);
       if (!match) {
         return { commands: [], reason: "경험치는 '100 points' 또는 '5 levels' 형식으로 입력해 주세요." };
       }
