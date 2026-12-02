@@ -105,6 +105,8 @@ export interface GuiSlot {
   enchantmentGlintOverride?: boolean;
   /** DeluxeMenus item flags hide selected vanilla tooltip sections. */
   itemFlags?: GuiItemFlag[];
+  /** Optional DeluxeMenus permission required for this item to be visible. */
+  viewPermission?: string;
   /** Independent DeluxeMenus-compatible click actions. Legacy actionType remains for older projects. */
   leftClickActionType?: ActionType;
   leftClickActionValue?: string;
@@ -554,6 +556,9 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     itemFlags: Array.isArray(slot.itemFlags)
       ? [...new Set(slot.itemFlags.filter((flag): flag is GuiItemFlag => GUI_ITEM_FLAGS.includes(flag)))]
       : [],
+    viewPermission: typeof slot.viewPermission === "string"
+      ? slot.viewPermission.slice(0, 128)
+      : undefined,
     actionType: slot.actionType ?? "none",
     actionValue: typeof slot.actionValue === "string" ? slot.actionValue : "",
     extra: slot.extra && typeof slot.extra === "object" ? slot.extra : {}
