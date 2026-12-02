@@ -599,6 +599,22 @@ function applySingleConfiguredClickRequirement(
       ];
       break;
     }
+    case "has_exp":
+    case "does_not_have_exp": {
+      const amount = Number(requirement.amount);
+      if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1_000_000_000) {
+        warnings.push(`슬롯 ${slot.slotIndex}: ${sideSettings.label} 경험치 양은 1~1,000,000,000 사이의 정수로 입력해 주세요.`);
+        return result;
+      }
+      const expType = requirement.type === "has_exp" ? "has exp" : "!has exp";
+      requirementBlock = [
+        `        ${requirementName}:`,
+        `          type: ${quoteYaml(expType)}`,
+        `          amount: ${amount}`
+      ];
+      if (requirement.level === true) requirementBlock.push("          level: true");
+      break;
+    }
     case "has_money": {
       const amount = Number(requirement.amount);
       if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000_000) {
