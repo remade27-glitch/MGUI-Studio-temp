@@ -287,7 +287,7 @@ function commandLines(type: ActionType, value: string): { commands: string[]; re
         ? { commands: [quoteYaml("[actionbar] " + trimmed)] }
         : { commands: [], reason: "액션바 메시지 내용이 비어 있습니다." };
     case "show_title": {
-      const fields = value.split(/\\r?\\n/).map((line) => line.trim());
+      const fields = value.split(/\r?\n/).map((line) => line.trim());
       while (fields.length > 0 && fields[fields.length - 1] === "") fields.pop();
       if (fields.length > 5) {
         return { commands: [], reason: "타이틀 설정은 최대 5줄까지 입력할 수 있습니다." };
