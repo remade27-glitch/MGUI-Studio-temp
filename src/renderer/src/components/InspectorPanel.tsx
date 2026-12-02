@@ -113,6 +113,8 @@ function ClickActionFields({
     { value: "close_gui", label: "GUI 닫기" },
     { value: "refresh_gui", label: "현재 GUI 새로고침" },
     { value: "broadcast_message", label: "전체 채팅 공지" },
+    { value: "give_money", label: "돈 지급 (EssentialsX)" },
+    { value: "take_money", label: "돈 차감 (EssentialsX)" },
     { value: "next_page", label: "다음 페이지" },
     { value: "previous_page", label: "이전 페이지" },
     { value: "send_message", label: "메시지" },
@@ -142,6 +144,13 @@ function ClickActionFields({
         <Field label="전체 공지 내용">
           <textarea rows={3} value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: &a상점이 업데이트되었습니다!" />
         </Field>
+      ) : type === "give_money" || type === "take_money" ? (
+        <>
+          <Field label="금액">
+            <input type="number" min="0.01" step="0.01" value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: 100" />
+          </Field>
+          <div className="inspector-tip">EssentialsX 경제 명령어(eco give / eco take)를 콘솔에서 실행합니다. Vault 호환 경제 플러그인과 EssentialsX가 필요하며, 플레이어 이름 변수에는 PlaceholderAPI와 Player 확장이 필요합니다.</div>
+        </>
       ) : type !== "none" ? (
         <Field label="명령어 / 대상 값">
           <textarea rows={3} value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: warp spawn" />
