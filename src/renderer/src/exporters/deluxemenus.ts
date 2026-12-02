@@ -183,6 +183,10 @@ function commandLines(type: ActionType, value: string): { commands: string[]; re
         : "minecraft:tp @s " + coordinateText;
       return { commands: [quoteCommand("[player]", command)] };
     }
+    case "actionbar_message":
+      return trimmed
+        ? { commands: [quoteYaml("[actionbar] " + trimmed)] }
+        : { commands: [], reason: "액션바 메시지 내용이 비어 있습니다." };
     case "send_message":
       return trimmed
         ? { commands: [quoteYaml("[message] " + trimmed)] }
