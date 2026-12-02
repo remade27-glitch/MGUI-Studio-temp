@@ -43,7 +43,8 @@ export type ActionType =
   | "play_sound"
   | "give_item"
   | "give_experience"
-  | "give_potion_effect";
+  | "give_potion_effect"
+  | "teleport_player";
 
 export const GUI_ITEM_FLAGS = [
   "HIDE_ATTRIBUTES",
