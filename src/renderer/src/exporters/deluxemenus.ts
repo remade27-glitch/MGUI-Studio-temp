@@ -981,11 +981,12 @@ function buildViewRequirementBlock(
   slot: GuiSlot,
   requirement: GuiClickRequirement,
   requirementIndex: number,
-  warnings: string[]
+  warnings: string[],
+  nameSuffix = ""
 ): string[] | null {
   const input = typeof requirement.input === "string" ? requirement.input.trim() : "";
   const output = typeof requirement.output === "string" ? requirement.output.trim() : "";
-  const requirementName = `mgui_view_condition_${slot.slotIndex}_${requirementIndex + 1}`;
+  const requirementName = `mgui_view_condition_${slot.slotIndex}${nameSuffix}_${requirementIndex + 1}`;
   const block = [`        ${requirementName}:`];
   const invalid = (message: string) => {
     warnings.push(`슬롯 ${slot.slotIndex}: 아이템 표시 조건 ${requirementIndex + 1}번 ${message}`);
@@ -1316,9 +1317,67 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     const linkedButton = linkedButtons.length === 1 ? linkedButtons[0] : null;
     const displayName = slot.displayName.trim() || (linkedButton?.actionType !== "none" ? linkedButton?.label : "") || "";
 
+    const alternateExports: Array<{
+      variant: NonNullable<GuiSlot["alternateItems"]>[number];
+      index: number;
+      material: string;
+      viewRequirementBlocks: Array<{ lines: string[]; optional: boolean }>;
+      useOptionalViewRequirements: boolean;
+      effectiveViewMinimum: number;
+    }> = [];
+    const configuredAlternates = Array.isArray(slot.alternateItems) ? slot.alternateItems.slice(0, 10) : [];
+    if ((slot.alternateItems?.length ?? 0) > 10) {
+      warnings.push(`슬롯 ${slot.slotIndex}: 대체 아이템은 최대 10개까지만 내보냅니다.`);
+    }
+    configuredAlternates.forEach((variant, variantIndex) => {
+      const alternateMaterial = materialForDeluxeMenus(variant.material);
+      if (!alternateMaterial.value || !/^[a-zA-Z0-9_:-]+$/.test(alternateMaterial.value)) {
+        warnings.push(`슬롯 ${slot.slotIndex}: ${variantIndex + 1}번 대체 아이템 Material 형식이 올바르지 않아 제외했습니다.`);
+        return;
+      }
+      if (alternateMaterial.customNamespace) {
+        warnings.push(`슬롯 ${slot.slotIndex}: 대체 아이템 사용자 네임스페이스 Material '${alternateMaterial.value}'은 서버 플러그인 형식과 일치하는지 확인해야 합니다.`);
+      }
+      const alternateAmount = Number(variant.amount);
+      if (!Number.isInteger(alternateAmount) || alternateAmount < 1 || alternateAmount > 64) {
+        warnings.push(`슬롯 ${slot.slotIndex}: ${variantIndex + 1}번 대체 아이템 수량은 1~64 사이의 정수여야 합니다.`);
+        return;
+      }
+      const alternateRequirements = Array.isArray(variant.viewRequirements) ? variant.viewRequirements.slice(0, 10) : [];
+      const alternateViewRequirementBlocks: Array<{ lines: string[]; optional: boolean }> = [];
+      alternateRequirements.forEach((requirement, requirementIndex) => {
+        const requirementLines = buildViewRequirementBlock(
+          slot,
+          requirement,
+          requirementIndex,
+          warnings,
+          `_alt_${variantIndex + 1}`
+        );
+        if (requirementLines) alternateViewRequirementBlocks.push({ lines: requirementLines, optional: true });
+      });
+      if (alternateViewRequirementBlocks.length === 0) {
+        warnings.push(`슬롯 ${slot.slotIndex}: ${variantIndex + 1}번 대체 아이템은 유효한 표시 조건이 없어 내보내지 않았습니다.`);
+        return;
+      }
+      const optionalCount = alternateViewRequirementBlocks.filter((entry) => entry.optional).length;
+      const requestedMinimum = Number(variant.viewRequirementMinimums);
+      const effectiveMinimum = Number.isInteger(requestedMinimum) && requestedMinimum >= 1 && requestedMinimum <= optionalCount
+        ? requestedMinimum
+        : optionalCount;
+      alternateExports.push({
+        variant,
+        index: variantIndex,
+        material: alternateMaterial.value,
+        viewRequirementBlocks: alternateViewRequirementBlocks,
+        useOptionalViewRequirements: optionalCount > 1 && effectiveMinimum < optionalCount,
+        effectiveViewMinimum: effectiveMinimum
+      });
+    });
+
     lines.push(`  ${quoteYaml("slot_" + slot.slotIndex)}:`);
     lines.push(`    material: ${quoteYaml(material.value)}`);
     lines.push(`    slot: ${slot.slotIndex}`);
+    if (alternateExports.length > 0) lines.push("    priority: 2147483647");
     if (isPlaceholderUpdateEnabled(slot)) lines.push("    update: true");
     if (slot.amount > 1) lines.push(`    amount: ${Math.max(1, Math.min(64, Math.round(slot.amount)))}`);
     if (displayName) lines.push(`    display_name: ${quoteYaml(displayName)}`);
@@ -1410,6 +1469,60 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     if (middleCommands.length > 0) {
       lines.push("    middle_click_commands:");
       for (const command of middleCommands) lines.push(`      - ${command}`);
+    }
+    for (const alternate of alternateExports) {
+      const variant = alternate.variant;
+      const variantKey = `slot_${slot.slotIndex}_variant_${alternate.index + 1}`;
+      lines.push(`  ${quoteYaml(variantKey)}:`);
+      lines.push(`    material: ${quoteYaml(alternate.material)}`);
+      lines.push(`    slot: ${slot.slotIndex}`);
+      lines.push(`    priority: ${alternate.index}`);
+      if (isPlaceholderUpdateEnabled(slot)) lines.push("    update: true");
+      if (variant.amount > 1) lines.push(`    amount: ${Math.max(1, Math.min(64, Math.round(variant.amount)))}`);
+      const alternateDisplayName = typeof variant.displayName === "string" ? variant.displayName.trim() : "";
+      if (alternateDisplayName) lines.push(`    display_name: ${quoteYaml(alternateDisplayName)}`);
+      const alternateLore = Array.isArray(variant.lore) ? variant.lore.slice(0, 20) : [];
+      if (alternateLore.length > 0) {
+        lines.push("    lore:");
+        for (const loreLine of alternateLore) lines.push(`      - ${quoteYaml(String(loreLine))}`);
+      }
+      lines.push("    view_requirement:");
+      if (alternate.useOptionalViewRequirements) {
+        lines.push(`      minimum_requirements: ${alternate.effectiveViewMinimum}`);
+        lines.push("      stop_at_success: true");
+      }
+      lines.push("      requirements:");
+      for (const entry of alternate.viewRequirementBlocks) {
+        lines.push(...entry.lines);
+        if (alternate.useOptionalViewRequirements && entry.optional) lines.push("          optional: true");
+      }
+      // Alternate display items share the parent slot's click requirements and actions.
+      lines.push(...leftClickWithCondition.requirementLines);
+      lines.push(...rightClickWithCondition.requirementLines);
+      lines.push(...shiftLeftClickWithCondition.requirementLines);
+      lines.push(...shiftRightClickWithCondition.requirementLines);
+      lines.push(...middleClick.requirementLines);
+      if (leftCommands.length > 0) {
+        lines.push("    left_click_commands:");
+        for (const command of leftCommands) lines.push(`      - ${command}`);
+      }
+      if (rightCommands.length > 0) {
+        lines.push("    right_click_commands:");
+        for (const command of rightCommands) lines.push(`      - ${command}`);
+      }
+      if (shiftLeftCommands.length > 0) {
+        lines.push("    shift_left_click_commands:");
+        for (const command of shiftLeftCommands) lines.push(`      - ${command}`);
+      }
+      if (shiftRightCommands.length > 0) {
+        lines.push("    shift_right_click_commands:");
+        for (const command of shiftRightCommands) lines.push(`      - ${command}`);
+      }
+      if (middleCommands.length > 0) {
+        lines.push("    middle_click_commands:");
+        for (const command of middleCommands) lines.push(`      - ${command}`);
+      }
+      exportedItemCount += 1;
     }
     exportedItemCount += 1;
   }
