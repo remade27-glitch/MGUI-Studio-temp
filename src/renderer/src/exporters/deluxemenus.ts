@@ -957,6 +957,102 @@ function getSlotClickExport(
   return emptyClickExport();
 }
 
+function buildViewRequirementBlock(
+  slot: GuiSlot,
+  requirement: GuiClickRequirement,
+  requirementIndex: number,
+  warnings: string[]
+): string[] | null {
+  const input = typeof requirement.input === "string" ? requirement.input.trim() : "";
+  const output = typeof requirement.output === "string" ? requirement.output.trim() : "";
+  const requirementName = `mgui_view_condition_${slot.slotIndex}_${requirementIndex + 1}`;
+  const block = [`        ${requirementName}:`];
+  const invalid = (message: string) => {
+    warnings.push(`슬롯 ${slot.slotIndex}: 아이템 표시 조건 ${requirementIndex + 1}번 ${message}`);
+    return null;
+  };
+
+  switch (requirement.type) {
+    case "has_permission":
+    case "does_not_have_permission": {
+      const hasWhitespace = [...input].some((character) => character === " " || character === "\\t" || character === "\\r" || character === "\\n");
+      if (!input || hasWhitespace || input.length > 128) return invalid("권한 노드는 공백 없이 128자 이내로 입력해 주세요.");
+      block.push(
+        `          type: ${quoteYaml(requirement.type === "has_permission" ? "has permission" : "!has permission")}`,
+        `          permission: ${quoteYaml(input)}`
+      );
+      break;
+    }
+    case "has_money":
+    case "does_not_have_money": {
+      const amount = Number(requirement.amount);
+      if (!Number.isFinite(amount) || amount <= 0 || amount > 1_000_000_000) return invalid("금액은 0보다 크고 1,000,000,000 이하로 입력해 주세요.");
+      block.push(
+        `          type: ${quoteYaml(requirement.type === "has_money" ? "has money" : "!has money")}`,
+        `          amount: ${Number(amount.toFixed(2))}`
+      );
+      break;
+    }
+    case "has_item":
+    case "does_not_have_item": {
+      const material = materialForDeluxeMenus(input);
+      const amount = Number(requirement.amount);
+      if (!material.value || !/^[a-zA-Z0-9_:-]+$/.test(material.value)) return invalid("아이템 Material 형식이 올바르지 않습니다.");
+      if (!Number.isInteger(amount) || amount < 1 || amount > 2304) return invalid("아이템 수량은 1~2304 사이의 정수여야 합니다.");
+      block.push(
+        `          type: ${quoteYaml(requirement.type === "has_item" ? "has item" : "!has item")}`,
+        `          material: ${quoteYaml(material.value)}`,
+        `          amount: ${amount}`
+      );
+      break;
+    }
+    case "has_exp":
+    case "does_not_have_exp": {
+      const amount = Number(requirement.amount);
+      if (!Number.isSafeInteger(amount) || amount < 1 || amount > 1_000_000_000) return invalid("경험치 양은 1~1,000,000,000 사이의 정수로 입력해 주세요.");
+      block.push(
+        `          type: ${quoteYaml(requirement.type === "has_exp" ? "has exp" : "!has exp")}`,
+        `          amount: ${amount}`
+      );
+      if (requirement.level === true) block.push("          level: true");
+      break;
+    }
+    case "string_equals":
+    case "string_equals_ignorecase":
+    case "string_contains": {
+      if (!input || input.length > 256 || output.length > 256) return invalid("플레이스홀더와 비교 문자열을 각각 256자 이내로 입력해 주세요.");
+      const typeName = requirement.type === "string_equals"
+        ? "string equals"
+        : requirement.type === "string_equals_ignorecase"
+          ? "string equals ignorecase"
+          : "string contains";
+      block.push(
+        `          type: ${quoteYaml(typeName)}`,
+        `          input: ${quoteYaml(input)}`,
+        `          output: ${quoteYaml(output)}`
+      );
+      break;
+    }
+    case "compare": {
+      const comparator = requirement.comparator;
+      const validComparators = ["==", "!=", ">", ">=", "<", "<="];
+      const expectedNumber = Number(output);
+      if (!input || input.length > 256 || !validComparators.includes(comparator) || output.length === 0 || !Number.isFinite(expectedNumber)) {
+        return invalid("숫자 비교는 플레이스홀더, 비교 방식, 기준 숫자를 올바르게 입력해 주세요.");
+      }
+      block.push(
+        `          type: ${quoteYaml(comparator)}`,
+        `          input: ${quoteYaml(input)}`,
+        `          output: ${expectedNumber}`
+      );
+      break;
+    }
+    default:
+      return invalid("지원하지 않는 조건 종류이므로 내보내지 않았습니다.");
+  }
+  return block;
+}
+
 export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenCommand: string): DeluxeMenusExportResult {
   const warnings: string[] = [];
   const errors: string[] = [];
@@ -1212,18 +1308,47 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
         ? slot.extra.viewPermission
         : "";
     const rawViewPermission = configuredViewPermission.trim();
+    const viewRequirementBlocks: Array<{ lines: string[]; optional: boolean }> = [];
     if (rawViewPermission) {
       const hasWhitespace = [...rawViewPermission].some((character) =>
-        character === " " || character === "\t" || character === "\r" || character === "\n"
+        character === " " || character === "\\t" || character === "\\r" || character === "\\n"
       );
       if (hasWhitespace || rawViewPermission.length > 128) {
-        warnings.push(`슬롯 ${slot.slotIndex}: 표시 권한은 공백 없이 128자 이내로 입력해야 합니다. 해당 권한 조건은 내보내지 않았습니다.`);
+        warnings.push(`슬롯 ${slot.slotIndex}: 표시 권한은 공백 없이 128자 이내로 입력해야 합니다. 기본 권한 조건은 내보내지 않았습니다.`);
       } else {
-        lines.push("    view_requirement:");
-        lines.push("      requirements:");
-        lines.push(`        mgui_view_permission_${slot.slotIndex}:`);
-        lines.push(`          type: ${quoteYaml(slot.viewPermissionMode === "not" ? "!has permission" : "has permission")}`);
-        lines.push(`          permission: ${quoteYaml(rawViewPermission)}`);
+        viewRequirementBlocks.push({
+          optional: false,
+          lines: [
+            `        mgui_view_permission_${slot.slotIndex}:`,
+            `          type: ${quoteYaml(slot.viewPermissionMode === "not" ? "!has permission" : "has permission")}`,
+            `          permission: ${quoteYaml(rawViewPermission)}`
+          ]
+        });
+      }
+    }
+
+    const configuredViewRequirements = Array.isArray(slot.viewRequirements) ? slot.viewRequirements.slice(0, 10) : [];
+    configuredViewRequirements.forEach((requirement, index) => {
+      const requirementLines = buildViewRequirementBlock(slot, requirement, index, warnings);
+      if (requirementLines) viewRequirementBlocks.push({ lines: requirementLines, optional: true });
+    });
+
+    const optionalViewCount = viewRequirementBlocks.filter((entry) => entry.optional).length;
+    const requestedViewMinimum = Number(slot.viewRequirementMinimums);
+    const effectiveViewMinimum = Number.isInteger(requestedViewMinimum) && requestedViewMinimum >= 1 && requestedViewMinimum <= optionalViewCount
+      ? requestedViewMinimum
+      : optionalViewCount;
+    const useOptionalViewRequirements = optionalViewCount > 1 && effectiveViewMinimum < optionalViewCount;
+    if (viewRequirementBlocks.length > 0) {
+      lines.push("    view_requirement:");
+      if (useOptionalViewRequirements) {
+        lines.push(`      minimum_requirements: ${effectiveViewMinimum}`);
+        lines.push("      stop_at_success: true");
+      }
+      lines.push("      requirements:");
+      for (const entry of viewRequirementBlocks) {
+        lines.push(...entry.lines);
+        if (useOptionalViewRequirements && entry.optional) lines.push("          optional: true");
       }
     }
     lines.push(...leftClickWithCondition.requirementLines);
