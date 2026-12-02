@@ -30,6 +30,31 @@ function Field({ label, children, className = "" }: { label: string; children: R
   );
 }
 
+function PlaceholderUpdateIntervalSettings({
+  value,
+  onChange
+}: {
+  value: number;
+  onChange: (value: number) => void;
+}) {
+  return (
+    <div className="inspector-section">
+      <h3>플레이스홀더 갱신</h3>
+      <Field label="플레이스홀더 자동 갱신 간격 (초)">
+        <input
+          type="number"
+          min={1}
+          max={3600}
+          step={1}
+          value={value}
+          onChange={(event) => onChange(Math.max(1, Math.min(3600, Math.round(Number(event.target.value) || 1)))}
+        />
+      </Field>
+      <div className="inspector-tip">이 GUI에서 자동 갱신을 켠 아이템 슬롯의 표시 이름과 Lore를 갱신하는 간격입니다. 1~3600초 설정이며 기본값은 10초입니다.</div>
+    </div>
+  );
+}
+
 
 function fontStackForPreview(family: GuiFontFamily, customFonts: GuiCustomFont[] = []): string {
   if (family.startsWith("custom:")) {
@@ -468,23 +493,12 @@ function InspectorPanelComponent({
         </div>
       </details>
 
-      <div className="inspector-section">
-        <h3>플레이스홀더 갱신</h3>
-        <Field label="플레이스홀더 자동 갱신 간격 (초)">
-          <input
-            type="number"
-            min={1}
-            max={3600}
-            step={1}
-            value={document.updateInterval ?? 10}
-            onChange={(event) => onDocumentChange({ updateInterval: Math.max(1, Math.min(3600, Math.round(Number(event.target.value) || 1))) })}
-          />
-        </Field>
-        <div className="inspector-tip">선택한 아이템 슬롯의 '플레이스홀더 자동 갱신'을 켜면 이 간격으로 표시 이름과 Lore를 갱신합니다. 1~3600초 설정이며 기본값은 10초입니다.</div>
-      </div>
-
       {designObject && !slot && !textElement ? (
         <div className="inspector-scroll">
+<PlaceholderUpdateIntervalSettings
+            value={document.updateInterval ?? 10}
+            onChange={(value) => onDocumentChange({ updateInterval: value })}
+          />
           <div className="inspector-object-heading">
             <div className="inspector-object-icon">{designObject.kind === "header" ? "H" : designObject.kind === "merged-field" ? "MF" : designObject.kind === "button" ? "B" : "IMG"}</div>
             <div className="inspector-object-copy"><strong>{designObject.name}</strong><span>{designObject.kind} · {Math.round(designObject.width)} × {Math.round(designObject.height)}px</span></div>
@@ -624,6 +638,10 @@ function InspectorPanelComponent({
         </div>
       ) : textElement && !slot ? (
         <div className="inspector-scroll">
+<PlaceholderUpdateIntervalSettings
+            value={document.updateInterval ?? 10}
+            onChange={(value) => onDocumentChange({ updateInterval: value })}
+          />
           <div className="inspector-section">
             <h3>텍스트 내용</h3>
             <Field label="표시할 텍스트 (한글 / English)">
@@ -720,6 +738,10 @@ function InspectorPanelComponent({
             <button className={activeTab === "advanced" ? "active" : ""} onClick={() => setActiveTab("advanced")}>고급 속성</button>
           </div>
           <div className="inspector-scroll">
+<PlaceholderUpdateIntervalSettings
+            value={document.updateInterval ?? 10}
+            onChange={(value) => onDocumentChange({ updateInterval: value })}
+          />
             {activeTab === "basic" && (
               <>
                 <div className="inspector-section">
@@ -873,6 +895,10 @@ function InspectorPanelComponent({
         </>
       ) : (
         <div className="inspector-scroll">
+<PlaceholderUpdateIntervalSettings
+            value={document.updateInterval ?? 10}
+            onChange={(value) => onDocumentChange({ updateInterval: value })}
+          />
           <div className="inspector-section">
             <h3>GUI 기본 정보</h3>
             <Field label="프로젝트 이름">
