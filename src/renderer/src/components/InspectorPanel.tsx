@@ -182,7 +182,8 @@ function ClickRequirementCard({
     { value: "string_equals", label: "플레이스홀더 값과 일치" },
     { value: "string_equals_ignorecase", label: "플레이스홀더 값과 일치 (대소문자 무시)" },
     { value: "string_contains", label: "플레이스홀더에 특정 문자열 포함" },
-    { value: "compare", label: "플레이스홀더 숫자 비교" }
+    { value: "compare", label: "플레이스홀더 숫자 비교" },
+    { value: "has_ephemeral_cooldown", label: "쿨타임 진행 중인지 확인" }
   ];
   const update = (patch: Partial<GuiClickRequirement>) => {
     if (!requirement) return;
@@ -211,6 +212,14 @@ function ClickRequirementCard({
           {requirementOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
       </Field>
+      {requirement.type === "has_ephemeral_cooldown" && (
+        <>
+          <Field label="쿨타임 ID">
+            <input value={requirement.input} onChange={(event) => update({ input: event.target.value })} placeholder="예: daily_reward" spellCheck={false} />
+          </Field>
+          <div className="inspector-tip">같은 ID로 시작한 임시 쿨타임이 아직 진행 중인지 확인합니다. 아래 클릭 동작에서 먼저 쿨타임을 시작해야 하며, 서버 재시작 시 초기화됩니다.</div>
+        </>
+      )}
       {requirement.type === "has_money" && (
         <Field label="필요한 최소 금액">
           <input type="number" min={0.01} step={0.01} value={requirement.amount} onChange={(event) => update({ amount: Number(event.target.value) })} placeholder="예: 500" />
@@ -337,6 +346,7 @@ function ClickActionFields({
     { value: "give_item", label: "플레이어에게 아이템 지급" },
     { value: "give_potion_effect", label: "플레이어에게 포션 효과 적용" },
     { value: "clear_potion_effect", label: "플레이어 포션 효과 제거" },
+    { value: "set_ephemeral_cooldown", label: "쿨타임 시작 (임시)" },
     { value: "teleport_player", label: "플레이어 좌표 이동" },
     { value: "actionbar_message", label: "화면 하단 액션바 메시지" },
     { value: "show_title", label: "화면 중앙 타이틀·서브타이틀 표시" },
@@ -454,6 +464,13 @@ function ClickActionFields({
         </>
       ) : type === "clear_title" ? (
         <div className="inspector-tip">플레이어 화면에 표시 중인 타이틀과 서브타이틀을 즉시 지웁니다. 입력값은 필요하지 않습니다.</div>
+      ) : type === "set_ephemeral_cooldown" ? (
+        <>
+          <Field label="쿨타임 ID · 지속시간">
+            <input value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: daily_reward 24h" spellCheck={false} />
+          </Field>
+          <div className="inspector-tip">형식은 ID와 지속시간입니다. 지속시간은 초(s 생략 가능), 분(m), 시간(h) 단위로 입력할 수 있습니다. 예: daily_reward 24h. 이 쿨타임은 메모리에만 저장되어 서버 재시작 시 초기화됩니다.</div>
+        </>
       ) : type === "play_particle" ? (
         <>
           <Field label="파티클 ID · 개수 · 퍼짐 범위 · 속도">
