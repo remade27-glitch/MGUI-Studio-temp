@@ -142,6 +142,8 @@ export interface GuiSlot {
   middleClickPermission?: string;
   /** Optional DeluxeMenus conditions for each supported click direction. */
   clickRequirements?: Partial<Record<GuiClickRequirementSide, GuiClickRequirement[]>>;
+  /** Minimum number of custom click requirements that must pass; defaults to all. */
+  clickRequirementMinimums?: Partial<Record<GuiClickRequirementSide, number>>;
   /** Independent DeluxeMenus-compatible click actions. Legacy actionType remains for older projects. */
   leftClickActionType?: ActionType;
   leftClickActionValue?: string;
@@ -514,6 +516,20 @@ function normalizeVerticalAlign(value: unknown, fallback: GuiVerticalAlign = "to
   return value === "middle" || value === "bottom" || value === "top" ? value : fallback;
 }
 
+function normalizeGuiClickRequirementMinimums(value: unknown): GuiSlot["clickRequirementMinimums"] {
+  if (!value || typeof value !== "object") return {};
+  const raw = value as Record<string, unknown>;
+  const sides: GuiClickRequirementSide[] = ["left", "right", "shiftLeft", "shiftRight"];
+  const normalized: NonNullable<GuiSlot["clickRequirementMinimums"]> = {};
+  for (const side of sides) {
+    const amount = Number(raw[side]);
+    if (Number.isFinite(amount) && Number.isInteger(amount) && amount >= 1 && amount <= 10) {
+      normalized[side] = amount;
+    }
+  }
+  return normalized;
+}
+
 function normalizeGuiClickRequirements(value: unknown): GuiSlot["clickRequirements"] {
   if (!value || typeof value !== "object") return {};
   const raw = value as Record<string, unknown>;
@@ -628,6 +644,7 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     amount: Math.max(1, Math.min(64, Math.round(Number(slot.amount) || 1))),
     updatePlaceholders: slot.updatePlaceholders === true,
     clickRequirements: normalizeGuiClickRequirements(slot.clickRequirements),
+    clickRequirementMinimums: normalizeGuiClickRequirementMinimums(slot.clickRequirementMinimums),
     displayName: typeof slot.displayName === "string" ? slot.displayName : "",
     lore: Array.isArray(slot.lore) ? slot.lore.filter((line): line is string => typeof line === "string") : [],
     enchantments: Array.isArray(slot.enchantments)
