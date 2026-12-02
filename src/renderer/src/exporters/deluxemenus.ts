@@ -671,6 +671,26 @@ function applySingleConfiguredClickRequirement(
       ];
       break;
     }
+    case "regex_matches": {
+      const regex = typeof requirement.regex === "string" ? requirement.regex : "";
+      if (!input || input.length > 256 || !regex || regex.length > 256) {
+        warnings.push(`슬롯 ${slot.slotIndex}: ${sideSettings.label} 정규식 조건은 플레이스홀더와 정규식 패턴을 각각 256자 이내로 입력해 주세요.`);
+        return result;
+      }
+      try {
+        new RegExp(regex);
+      } catch {
+        warnings.push(`슬롯 ${slot.slotIndex}: ${sideSettings.label} 정규식 패턴 문법이 올바르지 않습니다.`);
+        return result;
+      }
+      requirementBlock = [
+        `        ${requirementName}:`,
+        `          type: ${quoteYaml("regex matches")}`,
+        `          input: ${quoteYaml(input)}`,
+        `          regex: ${quoteYaml(regex)}`
+      ];
+      break;
+    }
     case "compare": {
       const comparator = requirement.comparator;
       const validComparators = ["==", "!=", ">", ">=", "<", "<="];
@@ -1030,6 +1050,21 @@ function buildViewRequirementBlock(
         `          type: ${quoteYaml(typeName)}`,
         `          input: ${quoteYaml(input)}`,
         `          output: ${quoteYaml(output)}`
+      );
+      break;
+    }
+    case "regex_matches": {
+      const regex = typeof requirement.regex === "string" ? requirement.regex : "";
+      if (!input || input.length > 256 || !regex || regex.length > 256) return invalid("플레이스홀더와 정규식 패턴을 각각 256자 이내로 입력해 주세요.");
+      try {
+        new RegExp(regex);
+      } catch {
+        return invalid("정규식 패턴 문법이 올바르지 않습니다.");
+      }
+      block.push(
+        `          type: ${quoteYaml("regex matches")}`,
+        `          input: ${quoteYaml(input)}`,
+        `          regex: ${quoteYaml(regex)}`
       );
       break;
     }
