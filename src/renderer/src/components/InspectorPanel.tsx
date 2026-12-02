@@ -370,7 +370,7 @@ function AlternateItemEditor({
   };
 
   return (
-    <div className="inspector-section">
+    <div className="alternate-items-section">
       <h3>조건부 대체 아이템</h3>
       <div className="inspector-tip">
         현재 슬롯 아이템은 기본 아이템으로 남고, 아래 대체 아이템은 표시 조건을 만족할 때 우선 표시됩니다.
@@ -381,12 +381,12 @@ function AlternateItemEditor({
       {variants.map((variant, index) => {
         const requirements = Array.isArray(variant.viewRequirements) ? variant.viewRequirements : [];
         return (
-          <div className="click-requirement-editor" key={variant.id}>
-            <div className="inspector-inline-actions">
+          <div className="alternate-item-card" key={variant.id}>
+            <div className="alternate-item-actions">
               <strong>{index + 1}. 대체 아이템 · 우선순위 {index}</strong>
-              <button type="button" className="secondary-button" disabled={index === 0} onClick={() => moveVariant(index, -1)}>위로</button>
-              <button type="button" className="secondary-button" disabled={index === variants.length - 1} onClick={() => moveVariant(index, 1)}>아래로</button>
-              <button type="button" className="secondary-button" onClick={() => removeVariant(index)}>삭제</button>
+              <button type="button" className="toolbar-button" disabled={index === 0} onClick={() => moveVariant(index, -1)}>위로</button>
+              <button type="button" className="toolbar-button" disabled={index === variants.length - 1} onClick={() => moveVariant(index, 1)}>아래로</button>
+              <button type="button" className="toolbar-button" onClick={() => removeVariant(index)}>삭제</button>
             </div>
             <Field label="대체 아이템 Material">
               <input value={variant.material} onChange={(event) => updateVariant(index, { material: event.target.value })} placeholder="예: DIAMOND" spellCheck={false} />
@@ -419,7 +419,7 @@ function AlternateItemEditor({
         );
       })}
       {variants.length < 10
-        ? <button type="button" className="secondary-button" onClick={addVariant}>+ 대체 아이템 추가</button>
+        ? <button type="button" className="toolbar-button" onClick={addVariant}>+ 대체 아이템 추가</button>
         : <div className="inspector-tip">대체 아이템은 슬롯마다 최대 10개까지 추가할 수 있습니다.</div>}
     </div>
   );
