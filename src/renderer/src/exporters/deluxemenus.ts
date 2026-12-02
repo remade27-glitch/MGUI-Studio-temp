@@ -61,6 +61,30 @@ function commandLines(type: ActionType, value: string): { commands: string[]; re
       return trimmed
         ? { commands: [quoteYaml(`[sound] ${trimmed} 1 1`)] }
         : { commands: [], reason: "재생할 사운드 키가 비어 있습니다." };
+    case "broadcast_world_sound": {
+      const parts = trimmed.split(/\\s+/).filter(Boolean);
+      if (parts.length < 1 || parts.length > 3) {
+        return { commands: [], reason: "사운드는 'ENTITY_WITHER_SPAWN 1 1' 형식으로 입력해 주세요." };
+      }
+      const sound = parts[0];
+      const isValidSound = [...sound].every((char) =>
+        (char >= "a" && char <= "z") ||
+        (char >= "A" && char <= "Z") ||
+        (char >= "0" && char <= "9") ||
+        char === "_" || char === ":" || char === "." || char === "/" || char === "-"
+      );
+      if (!isValidSound) {
+        return { commands: [], reason: "사운드 키 형식이 올바르지 않습니다." };
+      }
+      const volume = parts[1] ?? "1";
+      const pitch = parts[2] ?? "1";
+      const isNonNegativeNumber = (value: string) =>
+        value.length > 0 && Number.isFinite(Number(value)) && Number(value) >= 0;
+      if (!isNonNegativeNumber(volume) || !isNonNegativeNumber(pitch)) {
+        return { commands: [], reason: "음량과 음높이는 0 이상의 숫자로 입력해 주세요." };
+      }
+      return { commands: [quoteYaml(`[broadcastsoundworld] ${sound} ${volume} ${pitch}`)] };
+    }
     case "give_item": {
       const match = trimmed.match(/^([a-zA-Z0-9_:-]+)(?:\s+(\d+))?$/);
       if (!match) {
