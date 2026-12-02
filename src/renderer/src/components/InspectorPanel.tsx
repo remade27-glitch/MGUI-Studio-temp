@@ -183,7 +183,8 @@ function ClickRequirementCard({
     { value: "string_equals_ignorecase", label: "플레이스홀더 값과 일치 (대소문자 무시)" },
     { value: "string_contains", label: "플레이스홀더에 특정 문자열 포함" },
     { value: "compare", label: "플레이스홀더 숫자 비교" },
-    { value: "has_ephemeral_cooldown", label: "쿨타임 진행 중인지 확인" }
+    { value: "has_ephemeral_cooldown", label: "쿨타임 진행 중인지 확인" },
+    { value: "does_not_have_ephemeral_cooldown", label: "쿨타임이 끝났는지 확인 (사용 가능)" }
   ];
   const update = (patch: Partial<GuiClickRequirement>) => {
     if (!requirement) return;
@@ -212,12 +213,12 @@ function ClickRequirementCard({
           {requirementOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
       </Field>
-      {requirement.type === "has_ephemeral_cooldown" && (
+      {(requirement.type === "has_ephemeral_cooldown" || requirement.type === "does_not_have_ephemeral_cooldown") && (
         <>
           <Field label="쿨타임 ID">
             <input value={requirement.input} onChange={(event) => update({ input: event.target.value })} placeholder="예: daily_reward" spellCheck={false} />
           </Field>
-          <div className="inspector-tip">같은 ID로 시작한 임시 쿨타임이 아직 진행 중인지 확인합니다. 아래 클릭 동작에서 먼저 쿨타임을 시작해야 하며, 서버 재시작 시 초기화됩니다.</div>
+          <div className="inspector-tip">같은 ID로 시작한 임시 쿨타임을 확인합니다. "쿨타임 진행 중인지 확인"은 쿨타임이 돌고 있을 때 통과하고, "쿨타임이 끝났는지 확인"은 쿨타임이 없거나 끝났을 때 통과합니다. 서버 재시작 시 임시 쿨타임은 초기화됩니다.</div>
         </>
       )}
       {requirement.type === "has_money" && (
