@@ -44,7 +44,8 @@ export type ActionType =
   | "give_item"
   | "give_experience"
   | "give_potion_effect"
-  | "teleport_player";
+  | "teleport_player"
+  | "actionbar_message";
 
 export const GUI_ITEM_FLAGS = [
   "HIDE_ATTRIBUTES",
