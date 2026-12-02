@@ -181,6 +181,7 @@ function ClickRequirementCard({
     { value: "has_money", label: "최소 금액 보유" },
     { value: "has_permission", label: "권한 보유" },
     { value: "has_item", label: "아이템 보유" },
+    { value: "does_not_have_item", label: "아이템 미보유" },
     { value: "string_equals", label: "플레이스홀더 값과 일치" },
     { value: "string_equals_ignorecase", label: "플레이스홀더 값과 일치 (대소문자 무시)" },
     { value: "string_contains", label: "플레이스홀더에 특정 문자열 포함" },
@@ -231,12 +232,12 @@ function ClickRequirementCard({
           <input value={requirement.input} onChange={(event) => update({ input: event.target.value })} placeholder="예: myserver.shop.vip" spellCheck={false} />
         </Field>
       )}
-      {requirement.type === "has_item" && (
+      {(requirement.type === "has_item" || requirement.type === "does_not_have_item") && (
         <>
-          <Field label="필요 아이템 Material">
+          <Field label={requirement.type === "does_not_have_item" ? "미보유 확인 아이템 Material" : "필요 아이템 Material"}>
             <input value={requirement.input} onChange={(event) => update({ input: event.target.value })} placeholder="예: minecraft:diamond" spellCheck={false} />
           </Field>
-          <Field label="필요 아이템 수량">
+          <Field label={requirement.type === "does_not_have_item" ? "미보유 확인 수량" : "필요 아이템 수량"}>
             <input type="number" min={1} max={2304} step={1} value={requirement.amount} onChange={(event) => update({ amount: Number(event.target.value) })} />
           </Field>
         </>
