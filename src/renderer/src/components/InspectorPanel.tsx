@@ -91,6 +91,10 @@ function ClickActionFields({
   shiftRightValue,
   middleType,
   middleValue,
+  showClickPermission = false,
+  leftPermission = "",
+  rightPermission = "",
+  onPermissionChange,
   onChange
 }: {
   leftType: ActionType;
@@ -103,6 +107,10 @@ function ClickActionFields({
   shiftRightValue: string;
   middleType: ActionType;
   middleValue: string;
+  showClickPermission?: boolean;
+  leftPermission?: string;
+  rightPermission?: string;
+  onPermissionChange?: (side: "left" | "right", value: string) => void;
   onChange: (side: "left" | "right" | "shiftLeft" | "shiftRight" | "middle", patch: { type: ActionType; value: string }) => void;
 }) {
   const actionOptions: Array<{ value: ActionType; label: string }> = [
@@ -265,6 +273,19 @@ function ClickActionFields({
           <textarea rows={3} value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: warp spawn" />
         </Field>
       ) : null}
+      {showClickPermission && (side === "left" || side === "right") && (
+        <>
+          <Field label="클릭 권한 (선택)">
+            <input
+              value={side === "left" ? leftPermission : rightPermission}
+              onChange={(event) => onPermissionChange?.(side, event.target.value)}
+              placeholder={side === "left" ? "예: myserver.shop.use" : "예: myserver.shop.sell"}
+              spellCheck={false}
+            />
+          </Field>
+          <div className="inspector-tip">이 권한이 있는 플레이어만 {side === "left" ? "좌클릭" : "우클릭"} 액션을 실행할 수 있습니다. 권한이 없으면 안내 메시지를 표시합니다. 비워 두면 권한 제한이 없습니다.</div>
+        </>
+      )}
     </div>
   );
   return (
@@ -761,6 +782,12 @@ function InspectorPanelComponent({
                   shiftRightValue={slot.shiftRightClickActionValue ?? ""}
                   middleType={slot.middleClickActionType ?? "none"}
                   middleValue={slot.middleClickActionValue ?? ""}
+                  showClickPermission
+                  leftPermission={slot.leftClickPermission ?? ""}
+                  rightPermission={slot.rightClickPermission ?? ""}
+                  onPermissionChange={(side, value) => onSlotChange(side === "left"
+                    ? { leftClickPermission: value }
+                    : { rightClickPermission: value })}
                   onChange={(side, patch) => onSlotChange(side === "left"
                     ? { leftClickActionType: patch.type, leftClickActionValue: patch.value }
                     : side === "right"
