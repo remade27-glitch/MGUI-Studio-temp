@@ -311,3 +311,12 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 /* v22: item enchantment and glint settings */
 .inspector-item-enchantments { margin: 12px 0 14px; padding: 10px; border: 1px solid #394654; border-radius: 5px; background: #171e27; }
 .inspector-item-enchantments h4 { margin: 0 0 10px; color: #d5dfeb; font-size: 10px; }
+
+/* Conditional alternate item editor */
+.alternate-items-section { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.alternate-item-card { margin: 9px 0; padding: 10px; border: 1px solid #394654; border-radius: 5px; background: #1a2029; }
+.alternate-item-actions { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; margin-bottom: 10px; }
+.alternate-item-actions strong { flex: 1 1 100%; color: #d3dce7; font-size: 9px; }
+.alternate-item-actions .toolbar-button, .alternate-items-section > .toolbar-button { min-height: 25px; padding: 4px 8px; font-size: 9px; }
+.alternate-items-section > .toolbar-button { width: 100%; margin-top: 4px; }
+.alternate-item-card .inspector-tip { margin: 8px 0; }
