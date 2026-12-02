@@ -37,7 +37,9 @@ export type ActionType =
   | "claim_reward"
   | "upgrade"
   | "refresh_gui"
-  | "broadcast_message";
+  | "broadcast_message"
+  | "give_money"
+  | "take_money";
 
 export const GUI_ITEM_FLAGS = [
   "HIDE_ATTRIBUTES",
