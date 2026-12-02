@@ -272,6 +272,10 @@ export interface GuiDocument {
   title: string;
   /** Optional permission required to open this entire DeluxeMenus GUI. */
   openPermission?: string;
+  /** Additional aliases accepted by DeluxeMenus open_command. */
+  openCommandAliases?: string[];
+  /** Whether DeluxeMenus should register these commands with the server. */
+  registerCommand?: boolean;
   /** Commands run once when this menu opens (DeluxeMenus action lines). */
   openCommands?: string[];
   /** Commands run when this menu closes through a DeluxeMenus [close] action. */
@@ -685,6 +689,8 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     schemaVersion: 4,
     customFonts,
     openPermission: typeof data.openPermission === "string" ? data.openPermission.slice(0, 128) : "",
+    openCommandAliases: Array.isArray(data.openCommandAliases) ? data.openCommandAliases.filter((entry): entry is string => typeof entry === "string").slice(0, 31).map((entry) => entry.slice(0, 128)) : [],
+    registerCommand: data.registerCommand === true,
     openCommands: Array.isArray(data.openCommands) ? data.openCommands.filter((entry): entry is string => typeof entry === "string").slice(0, 32).map((entry) => entry.slice(0, 512)) : [],
     closeCommands: Array.isArray(data.closeCommands) ? data.closeCommands.filter((entry): entry is string => typeof entry === "string").slice(0, 32).map((entry) => entry.slice(0, 512)) : [],
     canvas: { ...data.canvas, showPlayerInventory, titleFontFamily, titleBold, titleShadow, hiddenSlotIndices },
