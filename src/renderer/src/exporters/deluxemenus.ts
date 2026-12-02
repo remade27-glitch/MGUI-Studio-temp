@@ -586,15 +586,17 @@ function applySingleConfiguredClickRequirement(
       ];
       break;
     }
-    case "has_permission": {
+    case "has_permission":
+    case "does_not_have_permission": {
       const hasWhitespace = [...input].some((character) => character === " " || character === "\t" || character === "\r" || character === "\n");
       if (!input || hasWhitespace || input.length > 128) {
         warnings.push(`슬롯 ${slot.slotIndex}: ${sideSettings.label} 조건의 권한 노드는 공백 없이 128자 이내로 입력해 주세요.`);
         return result;
       }
+      const permissionType = requirement.type === "has_permission" ? "has permission" : "!has permission";
       requirementBlock = [
         `        ${requirementName}:`,
-        '          type: "has permission"',
+        `          type: ${quoteYaml(permissionType)}`,
         `          permission: ${quoteYaml(input)}`
       ];
       break;
