@@ -142,8 +142,10 @@ export interface GuiSlot {
   enchantmentGlintOverride?: boolean;
   /** DeluxeMenus item flags hide selected vanilla tooltip sections. */
   itemFlags?: GuiItemFlag[];
-  /** Optional DeluxeMenus permission required for this item to be visible. */
+  /** Optional DeluxeMenus permission used to control whether this item is visible. */
   viewPermission?: string;
+  /** "has" shows the item to players with the permission; "not" shows it to players without it. */
+  viewPermissionMode?: "has" | "not";
   /** Optional permissions required for each click type on this item. */
   leftClickPermission?: string;
   rightClickPermission?: string;
@@ -668,6 +670,7 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     viewPermission: typeof slot.viewPermission === "string"
       ? slot.viewPermission.slice(0, 128)
       : undefined,
+    viewPermissionMode: slot.viewPermissionMode === "not" ? "not" : "has",
     leftClickPermission: typeof slot.leftClickPermission === "string"
       ? slot.leftClickPermission.slice(0, 128)
       : undefined,
