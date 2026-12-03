@@ -1765,7 +1765,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       if (rawOpenItemLore.some((line) => line.length > 256)) warnings.push("GUI 열기 필요 아이템 설명은 각 줄을 256자 이내로 입력해 주세요. 설명은 제외했습니다.");
       openRequirementLines.push(
         "    mgui_open_item:",
-        '      type: "has item"',
+        '      type: ' + quoteYaml(document.openRequirementItemNot === true ? "!has item" : "has item"),
         "      material: " + quoteYaml(normalized.value),
         "      amount: " + rawOpenItemAmount
       );
