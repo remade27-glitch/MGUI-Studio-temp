@@ -225,6 +225,8 @@ export interface GuiSlot {
   slotIndex: number;
   /** Optional DeluxeMenus multi-slot placement, e.g. 0-8, 17. */
   additionalSlots?: string;
+  /** DeluxeMenus item display priority: lower numbers are checked first; 0 is highest. */
+  priority?: number;
   /** Pixel position in the 256x256 editor canvas. */
   x: number;
   y: number;
