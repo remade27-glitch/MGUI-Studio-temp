@@ -555,7 +555,8 @@ function AlternateItemEditor({
               <textarea rows={3} value={variant.lore.join("\n")} onChange={(event) => updateVariant(index, { lore: event.target.value.split(/\r?\n/).slice(0, 20) })} placeholder="예: &7VIP 플레이어에게 표시됩니다." />
             </Field>
             <Field label="대체 아이템 Lore 표시 방식">
-              <select value={variant.loreAppendMode ?? "BOTTOM"} onChange={(event) => updateVariant(index, { loreAppendMode: event.target.value ? event.target.value as GuiSlotVariant["loreAppendMode"] : undefined })}>
+              <select value={variant.loreAppendMode ?? ""} onChange={(event) => updateVariant(index, { loreAppendMode: event.target.value ? event.target.value as GuiSlotVariant["loreAppendMode"] : undefined })}>
+                <option value="">기본값 사용 (미설정)</option>
                 <option value="IGNORE">기존 Lore만 사용 (IGNORE)</option>
                 <option value="OVERRIDE">입력한 Lore로 덮어쓰기 (OVERRIDE)</option>
                 <option value="BOTTOM">기존 Lore 아래에 추가 (BOTTOM)</option>
@@ -1510,7 +1511,8 @@ function InspectorPanelComponent({
                     <textarea rows={5} value={slot.lore.join("\n")} onChange={(event) => onSlotChange({ lore: event.target.value.split("\n") })} placeholder="&7아이템 설명을 입력하세요." />
                   </Field>
                   <Field label="Lore 표시 방식">
-                    <select value={slot.loreAppendMode ?? "BOTTOM"} onChange={(event) => onSlotChange({ loreAppendMode: event.target.value ? event.target.value as GuiSlot["loreAppendMode"] : undefined })}>
+                    <select value={slot.loreAppendMode ?? ""} onChange={(event) => onSlotChange({ loreAppendMode: event.target.value ? event.target.value as GuiSlot["loreAppendMode"] : undefined })}>
+                      <option value="">기본값 사용 (미설정)</option>
                       <option value="IGNORE">기존 Lore만 사용 (IGNORE)</option>
                       <option value="OVERRIDE">입력한 Lore로 덮어쓰기 (OVERRIDE)</option>
                       <option value="BOTTOM">기존 Lore 아래에 추가 (BOTTOM)</option>
