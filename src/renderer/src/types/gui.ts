@@ -480,6 +480,10 @@ export interface GuiDocument {
   openRequirementItemAmount?: number;
   /** Minimum Vault balance required to open this GUI. */
   openRequirementMoneyAmount?: number;
+  /** PlaceholderAPI value that must match to open this GUI. */
+  openRequirementPlaceholderInput?: string;
+  /** Expected value for the GUI open placeholder requirement. */
+  openRequirementPlaceholderOutput?: string;
   /** Message shown when GUI open requirements are not met. */
   openRequirementDenyMessage?: string;
   /** Additional aliases accepted by DeluxeMenus open_command. */
