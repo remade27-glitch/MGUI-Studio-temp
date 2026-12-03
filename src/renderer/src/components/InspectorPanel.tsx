@@ -1930,6 +1930,16 @@ function InspectorPanelComponent({
               <strong>포함 검사 사용: 결과에 일치 값이 들어 있는지 확인</strong>
             </label>
             <div className="inspector-tip">체크하면 전체 결과가 일치할 필요 없이, 플레이스홀더 결과 문자열 안에 위의 일치 값이 포함되기만 해도 통과합니다. 예: 결과 survival_world, 일치 값 world.</div>
+            <Field label="플레이스홀더 정규식 패턴 (선택)">
+              <input
+                value={document.openRequirementPlaceholderRegex ?? ""}
+                maxLength={256}
+                spellCheck={false}
+                placeholder={"예: ^[A-Za-z0-9_]{3,16}$"}
+                onChange={(event) => onDocumentChange({ openRequirementPlaceholderRegex: event.target.value })}
+              />
+            </Field>
+            <div className="inspector-tip">입력하면 위의 일치 값·포함·대소문자 비교 옵션보다 정규식 검사가 우선 적용됩니다. 예시 패턴은 영문·숫자·밑줄로 된 3~16자 값을 검사합니다. 전체 문자열 형식을 검사하려면 ^와 $를 함께 사용하세요. Java 정규식 문법을 사용하며 최대 256자입니다.</div>
             <div className="inspector-tip">기본은 정확히 일치 비교입니다. 대소문자 무시는 완전 일치 비교에 적용됩니다. 포함 검사를 켜면 플레이스홀더 결과 안에 일치 값이 들어 있는지 확인하며, 이 검사는 대소문자를 구분합니다. PlaceholderAPI와 해당 플레이스홀더 확장 기능이 필요합니다.</div>
             <Field label="GUI 열기 조건 실패 안내 메시지 (선택)">
               <input
