@@ -62,7 +62,8 @@ export const GUI_ITEM_FLAGS = [
   "HIDE_POTION_EFFECTS",
   "HIDE_DYE",
   "HIDE_ARMOR_TRIM",
-  "HIDE_STORED_ENCHANTS"
+  "HIDE_STORED_ENCHANTS",
+  "HIDE_ITEM_NAME"
 ] as const;
 
 export type GuiItemFlag = (typeof GUI_ITEM_FLAGS)[number];
