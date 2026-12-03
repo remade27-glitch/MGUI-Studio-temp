@@ -500,6 +500,8 @@ export interface GuiDocument {
   openRequirementNearZ?: number;
   /** Maximum distance from the configured location to open this GUI. */
   openRequirementNearDistance?: number;
+  /** JavaScript expression that must return true to allow this GUI to open. */
+  openRequirementJavascriptExpression?: string;
   /** PlaceholderAPI value that must match to open this GUI. */
   openRequirementPlaceholderInput?: string;
   /** Expected value for the GUI open placeholder requirement. */
