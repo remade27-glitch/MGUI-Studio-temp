@@ -150,6 +150,11 @@ export interface GuiSlotVariant {
   amount: number;
   displayName: string;
   lore: string[];
+  /** Custom NBT values for DeluxeMenus (one KEY:VALUE entry per line). */
+  nbtStrings?: string[];
+  nbtInts?: string[];
+  nbtShorts?: string[];
+  nbtBytes?: string[];
   /** How editor lore combines with lore already supplied by a custom item. */
   loreAppendMode?: GuiLoreAppendMode;
   /** Modern CustomModelData component values (Minecraft 1.21.4+). */
@@ -247,6 +252,11 @@ export interface GuiSlot {
   hideTooltip?: boolean;
   displayName: string;
   lore: string[];
+  /** Custom NBT values for DeluxeMenus (one KEY:VALUE entry per line). */
+  nbtStrings?: string[];
+  nbtInts?: string[];
+  nbtShorts?: string[];
+  nbtBytes?: string[];
   /** How editor lore combines with lore already supplied by a custom item. */
   loreAppendMode?: GuiLoreAppendMode;
   /** Modern CustomModelData component values (Minecraft 1.21.4+). */
