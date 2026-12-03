@@ -1333,6 +1333,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     for (const command of openCommands) lines.push(`  - ${quoteYaml(command)}`);
   }
   if (document.registerCommand === true) lines.push("register_command: true");
+  if (document.bypassOpenRequirements === true) lines.push("enable_open_requirements_bypass_permissions: true");
   lines.push(`size: ${Math.max(1, Math.min(6, document.rows)) * 9}`);
 
   const rawOpenPermission = typeof document.openPermission === "string"
