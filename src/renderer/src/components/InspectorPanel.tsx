@@ -9,7 +9,7 @@ interface InspectorPanelProps {
   itemTextures: Record<string, string[]>;
   itemRenderNotes: Record<string, string>;
   itemLabels: Record<string, string>;
-  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows" | "openPermission" | "openCommandAliases" | "registerCommand" | "bypassOpenRequirements" | "updateInterval" | "openCommands" | "closeCommands">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
+  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows" | "openPermission" | "openCommandAliases" | "args" | "argsUsageMessage" | "registerCommand" | "bypassOpenRequirements" | "updateInterval" | "openCommands" | "closeCommands">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
   onPlayerInventoryToggle: (enabled: boolean) => void;
   onSlotChange: (patch: Partial<GuiSlot>) => void;
   onSlotIndexChange: (nextIndex: number) => void;
@@ -1842,6 +1842,27 @@ function InspectorPanelComponent({
               />
             </Field>
             <div className="inspector-tip">기본 열기 명령어 외에 같은 GUI를 여는 명령어를 한 줄에 하나씩 입력합니다. 앞의 /는 생략하세요. 기본 명령어와 별칭은 서버에서 서로 겹치지 않게 설정해야 합니다.</div>
+            <Field label="GUI 명령어 인수 (args)">
+              <textarea
+                rows={3}
+                value={(document.args ?? []).join("\n")}
+                onChange={(event) => {
+                  const args = event.target.value.split("\n");
+                  onDocumentChange({ args, registerCommand: args.some((entry) => entry.trim().length > 0) ? true : document.registerCommand === true });
+                }}
+                placeholder={"player\npage\ncategory"}
+              />
+            </Field>
+            <div className="inspector-tip">명령어 뒤에 전달할 값을 한 줄에 하나씩 이름으로 등록합니다. 예: /shop Steve 2 에서 player와 page를 등록하면 메뉴 설정과 아이템 텍스트·명령어 등에서 {"{player}"} 및 {"{page}"}로 사용할 수 있습니다. 인수를 입력하면 필수 옵션인 register_command가 자동으로 켜집니다.</div>
+            <Field label="인수 누락 시 안내 메시지 (args_usage_message)">
+              <input
+                value={document.argsUsageMessage ?? ""}
+                maxLength={256}
+                onChange={(event) => onDocumentChange({ argsUsageMessage: event.target.value })}
+                placeholder="사용법: /shop <플레이어> <페이지>"
+              />
+            </Field>
+            <div className="inspector-tip">등록한 인수가 전달되지 않았을 때 플레이어에게 보여줄 사용법 안내 문구입니다. args를 하나 이상 등록했을 때만 YAML로 내보냅니다.</div>
             <label className="inspector-checkbox">
               <input type="checkbox" checked={document.registerCommand === true} onChange={(event) => onDocumentChange({ registerCommand: event.target.checked })} />
               DeluxeMenus 명령어 자동 등록 (register_command)
