@@ -480,6 +480,10 @@ export interface GuiDocument {
   args?: string[];
   /** Optional regular-expression validation for individual command arguments. */
   argumentRegexes?: Record<string, string>;
+  /** Optional minimum/maximum character counts for individual command arguments. */
+  argumentLengthRules?: Record<string, { min?: number; max?: number }>;
+  /** Message sent when a command argument fails its length validation. */
+  argumentLengthDenyMessage?: string;
   /** Message sent when a command argument fails its regex validation. */
   argumentRegexDenyMessage?: string;
   /** Message displayed when required command arguments are missing. */
@@ -1070,6 +1074,22 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     args: Array.isArray(data.args) ? data.args.filter((entry): entry is string => typeof entry === "string").slice(0, 16).map((entry) => entry.trim().slice(0, 32)).filter(Boolean) : [],
     argumentRegexes: data.argumentRegexes && typeof data.argumentRegexes === "object" ? Object.fromEntries(Object.entries(data.argumentRegexes).filter(([name, pattern]) => /^[A-Za-z0-9_-]{1,32}$/.test(name) && typeof pattern === "string").slice(0, 16).map(([name, pattern]) => [name, pattern.slice(0, 256)])) : {},
     argumentRegexDenyMessage: typeof data.argumentRegexDenyMessage === "string" ? data.argumentRegexDenyMessage.slice(0, 256) : "",
+    argumentLengthRules: data.argumentLengthRules && typeof data.argumentLengthRules === "object"
+      ? Object.fromEntries(Object.entries(data.argumentLengthRules)
+          .filter(([name, rule]) => /^[A-Za-z0-9_-]{1,32}$/.test(name) && rule !== null && typeof rule === "object")
+          .slice(0, 16)
+          .map(([name, rule]) => {
+            const min = typeof rule.min === "number" && Number.isInteger(rule.min) && rule.min >= 0
+              ? Math.min(256, rule.min)
+              : undefined;
+            const max = typeof rule.max === "number" && Number.isInteger(rule.max) && rule.max >= 0
+              ? Math.min(256, rule.max)
+              : undefined;
+            return [name, { ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) }];
+          })
+          .filter(([, rule]) => Object.keys(rule).length > 0))
+      : {},
+    argumentLengthDenyMessage: typeof data.argumentLengthDenyMessage === "string" ? data.argumentLengthDenyMessage.slice(0, 256) : "",
     argsUsageMessage: typeof data.argsUsageMessage === "string" ? data.argsUsageMessage.slice(0, 256) : "",
     argumentsSupportPlaceholders: data.argumentsSupportPlaceholders === true,
     parsePlaceholdersAfterArguments: data.parsePlaceholdersAfterArguments === true,
