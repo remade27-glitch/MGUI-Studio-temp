@@ -1456,6 +1456,14 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       lines.push("    potion_effects:");
       for (const effect of potionEffects) lines.push(`      - ${quoteYaml(effect)}`);
     }
+    if (slot.lightLevel !== undefined) {
+      const lightLevel = Number(slot.lightLevel);
+      if (Number.isInteger(lightLevel) && lightLevel >= 1 && lightLevel <= 15) {
+        lines.push(`    light_level: ${lightLevel}`);
+      } else {
+        warnings.push(`슬롯 ${slot.slotIndex}: 광원 밝기는 1~15 사이의 정수여야 하므로 제외했습니다.`);
+      }
+    }
     const trimMaterial = typeof slot.trimMaterial === "string" ? slot.trimMaterial.trim() : "";
     const trimPattern = typeof slot.trimPattern === "string" ? slot.trimPattern.trim() : "";
     if (trimMaterial && trimPattern) {
@@ -1667,6 +1675,14 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       if (alternatePotionEffects.length > 0) {
         lines.push("    potion_effects:");
         for (const effect of alternatePotionEffects) lines.push(`      - ${quoteYaml(effect)}`);
+      }
+      if (variant.lightLevel !== undefined) {
+        const alternateLightLevel = Number(variant.lightLevel);
+        if (Number.isInteger(alternateLightLevel) && alternateLightLevel >= 1 && alternateLightLevel <= 15) {
+          lines.push(`    light_level: ${alternateLightLevel}`);
+        } else {
+          warnings.push(`슬롯 ${slot.slotIndex}: ${alternate.index + 1}번 대체 아이템 광원 밝기는 1~15 사이의 정수여야 하므로 제외했습니다.`);
+        }
       }
       const alternateTrimMaterial = typeof variant.trimMaterial === "string" ? variant.trimMaterial.trim() : "";
       const alternateTrimPattern = typeof variant.trimPattern === "string" ? variant.trimPattern.trim() : "";
