@@ -1713,6 +1713,23 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       "      amount: " + String(rawOpenMoneyAmount)
     );
   }
+  const rawOpenExpAmount = typeof document.openRequirementExpAmount === "number" &&
+    Number.isInteger(document.openRequirementExpAmount) &&
+    document.openRequirementExpAmount >= 1 &&
+    document.openRequirementExpAmount <= 2147483647
+    ? document.openRequirementExpAmount
+    : undefined;
+  if (document.openRequirementExpAmount !== undefined && rawOpenExpAmount === undefined) {
+    warnings.push("GUI 열기 필요 경험치는 1 이상 2,147,483,647 이하의 정수로 입력해 주세요. 잘못된 경험치 조건은 내보내지 않았습니다.");
+  }
+  if (rawOpenExpAmount !== undefined) {
+    openRequirementLines.push(
+      "    mgui_open_exp:",
+      '      type: "has exp"',
+      "      amount: " + String(rawOpenExpAmount),
+      "      level: " + (document.openRequirementExpLevel === true ? "true" : "false")
+    );
+  }
   const rawOpenPlaceholderInput = typeof document.openRequirementPlaceholderInput === "string"
     ? document.openRequirementPlaceholderInput.trim()
     : "";
