@@ -1314,10 +1314,6 @@ function InspectorPanelComponent({
                     />
                   </Field>
                   <div className="inspector-tip">리소스팩에 정의된 아이템 모델의 네임스페이스 키를 지정합니다. Minecraft 1.21.2 이상과 이를 지원하는 DeluxeMenus 버전에서 사용할 수 있습니다.</div>
-                  <Field label="아이템 툴팁 스타일 키 (1.21.2+, 선택)">
-                    <input value={slot.tooltipStyle ?? ""} maxLength={128} spellCheck={false} onChange={(event) => onSlotChange({ tooltipStyle: event.target.value })} placeholder="예: mypack:custom_tooltip" />
-                  </Field>
-                  <div className="inspector-tip">리소스팩에 정의된 툴팁 스타일의 네임스페이스 키를 입력합니다. Minecraft 1.21.2 이상에서 사용할 수 있습니다.</div>
                   <Field label="기존 CustomModelData 숫자 ID (선택)">
                     <input
                       type="number"
@@ -1497,6 +1493,19 @@ function InspectorPanelComponent({
             {activeTab === "advanced" && (
               <div className="inspector-section">
                 <h3>{document.kind === "shop" ? "상점 속성" : `${document.kind} 추가 속성`}</h3>
+                <div className="inspector-subsection">
+                  <h4>아이템 외형 및 툴팁</h4>
+                  <Field label="아이템 툴팁 스타일 키 (Minecraft 1.21.2+)">
+                    <input
+                      value={slot.tooltipStyle ?? ""}
+                      maxLength={128}
+                      spellCheck={false}
+                      onChange={(event) => onSlotChange({ tooltipStyle: event.target.value })}
+                      placeholder="예: mypack:custom_tooltip"
+                    />
+                  </Field>
+                  <div className="inspector-tip">리소스팩에 정의된 툴팁 스타일의 네임스페이스 키를 입력합니다. 예: mypack:custom_tooltip. 빈칸이면 기본 툴팁 스타일을 사용합니다.</div>
+                </div>
                 <Field label="기본 권한 제한 방식">
                   <select
                     value={slot.viewPermissionMode ?? "has"}
