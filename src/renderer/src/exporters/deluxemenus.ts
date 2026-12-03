@@ -1458,7 +1458,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     }
     if (slot.lightLevel !== undefined) {
       const lightLevel = Number(slot.lightLevel);
-      if (Number.isInteger(lightLevel) && lightLevel >= 1 && lightLevel <= 15) {
+      if (Number.isInteger(lightLevel) && lightLevel >= 0 && lightLevel <= 15) {
         lines.push(`    light_level: ${lightLevel}`);
       } else {
         warnings.push(`슬롯 ${slot.slotIndex}: 광원 밝기는 1~15 사이의 정수여야 하므로 제외했습니다.`);
@@ -1678,7 +1678,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       }
       if (variant.lightLevel !== undefined) {
         const alternateLightLevel = Number(variant.lightLevel);
-        if (Number.isInteger(alternateLightLevel) && alternateLightLevel >= 1 && alternateLightLevel <= 15) {
+        if (Number.isInteger(alternateLightLevel) && alternateLightLevel >= 0 && alternateLightLevel <= 15) {
           lines.push(`    light_level: ${alternateLightLevel}`);
         } else {
           warnings.push(`슬롯 ${slot.slotIndex}: ${alternate.index + 1}번 대체 아이템 광원 밝기는 1~15 사이의 정수여야 하므로 제외했습니다.`);
