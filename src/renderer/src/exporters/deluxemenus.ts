@@ -1862,11 +1862,29 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
   const rawOpenPlaceholderRegex = typeof document.openRequirementPlaceholderRegex === "string"
     ? document.openRequirementPlaceholderRegex.trim()
     : "";
-  if (rawOpenPlaceholderInput || rawOpenPlaceholderOutput || rawOpenPlaceholderRegex) {
+  const rawOpenPlaceholderMinLength = document.openRequirementPlaceholderMinLength;
+  const rawOpenPlaceholderMaxLength = document.openRequirementPlaceholderMaxLength;
+  const hasOpenPlaceholderLengthRule = rawOpenPlaceholderMinLength !== undefined || rawOpenPlaceholderMaxLength !== undefined;
+  if (rawOpenPlaceholderInput || rawOpenPlaceholderOutput || rawOpenPlaceholderRegex || hasOpenPlaceholderLengthRule) {
     if (!rawOpenPlaceholderInput) {
       warnings.push("GUI 열기 플레이스홀더 조건에는 플레이스홀더 입력이 필요합니다.");
     } else if (rawOpenPlaceholderInput.length > 256 || rawOpenPlaceholderOutput.length > 256 || rawOpenPlaceholderRegex.length > 256) {
       warnings.push("GUI 열기 플레이스홀더 입력·일치 값·정규식은 각각 256자 이내여야 합니다.");
+    } else if (hasOpenPlaceholderLengthRule) {
+      const validLengthRange = Number.isInteger(rawOpenPlaceholderMinLength) && Number.isInteger(rawOpenPlaceholderMaxLength)
+        && Number(rawOpenPlaceholderMinLength) >= 0 && Number(rawOpenPlaceholderMaxLength) <= 1024
+        && Number(rawOpenPlaceholderMinLength) <= Number(rawOpenPlaceholderMaxLength);
+      if (!validLengthRange) {
+        warnings.push("GUI 열기 플레이스홀더 문자열 길이는 최소·최대 글자 수를 모두 0~1024 범위의 정수로 입력하고, 최소값은 최대값 이하여야 합니다.");
+      } else {
+        openRequirementLines.push(
+          "    mgui_open_placeholder_length:",
+          '      type: "string length"',
+          "      input: " + quoteYaml(rawOpenPlaceholderInput),
+          "      min: " + String(rawOpenPlaceholderMinLength),
+          "      max: " + String(rawOpenPlaceholderMaxLength)
+        );
+      }
     } else if (rawOpenPlaceholderRegex) {
       openRequirementLines.push(
         "    mgui_open_placeholder:",
