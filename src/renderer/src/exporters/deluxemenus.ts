@@ -1403,23 +1403,54 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       ...(max !== undefined ? { max } : {})
     });
   }
+  const rawArgumentNumberRules = document.argumentNumberRules && typeof document.argumentNumberRules === "object"
+    ? document.argumentNumberRules
+    : {};
+  const argumentNumberRules = new Map<string, { min?: number; max?: number }>();
+  for (const [argumentName, rawRule] of Object.entries(rawArgumentNumberRules)) {
+    if (!seenArguments.has(argumentName)) {
+      warnings.push(`명령어 인수 숫자 범위 규칙 '${argumentName}'은(는) args에 등록되지 않아 제외했습니다.`);
+      continue;
+    }
+    if (!rawRule || typeof rawRule !== "object") continue;
+    const min = typeof rawRule.min === "number" && Number.isFinite(rawRule.min) && Math.abs(rawRule.min) <= 1_000_000_000_000
+      ? rawRule.min
+      : undefined;
+    const max = typeof rawRule.max === "number" && Number.isFinite(rawRule.max) && Math.abs(rawRule.max) <= 1_000_000_000_000
+      ? rawRule.max
+      : undefined;
+    if (min === undefined && max === undefined) {
+      warnings.push(`명령어 인수 '${argumentName}'의 숫자 범위에 유효한 최소 또는 최대값을 입력해야 합니다.`);
+      continue;
+    }
+    if (min !== undefined && max !== undefined && min > max) {
+      warnings.push(`명령어 인수 '${argumentName}'의 최소 숫자값이 최대값보다 커서 숫자 범위 규칙을 제외했습니다.`);
+      continue;
+    }
+    argumentNumberRules.set(argumentName, {
+      ...(min !== undefined ? { min } : {}),
+      ...(max !== undefined ? { max } : {})
+    });
+  }
   const hasArgumentRegexes = argumentRegexes.size > 0;
   const hasArgumentLengthRules = argumentLengthRules.size > 0;
+  const hasArgumentNumberRules = argumentNumberRules.size > 0;
   if (hasCommandArguments) {
     lines.push("args:");
     for (const argument of commandArguments) {
       const pattern = argumentRegexes.get(argument);
       const lengthRule = argumentLengthRules.get(argument);
-      if (!hasArgumentRegexes && !hasArgumentLengthRules) {
+      const numberRule = argumentNumberRules.get(argument);
+      if (!hasArgumentRegexes && !hasArgumentLengthRules && !hasArgumentNumberRules) {
         lines.push("  - " + quoteYaml(argument));
         continue;
       }
-      if (!pattern && !lengthRule) {
+      if (!pattern && !lengthRule && !numberRule) {
         lines.push("  " + quoteYaml(argument) + ": {}");
         continue;
       }
       lines.push("  " + quoteYaml(argument) + ":");
-      if (pattern || lengthRule) lines.push("    requirements:");
+      if (pattern || lengthRule || numberRule) lines.push("    requirements:");
       if (pattern) {
         lines.push("      mgui_argument_regex:");
         lines.push('        type: "regex matches"');
@@ -1457,6 +1488,36 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
           lines.push("          - " + quoteYaml("[message] " + lengthDenyMessage));
         }
       }
+      if (numberRule) {
+        const customNumberDenyMessage = typeof document.argumentNumberDenyMessage === "string"
+          ? document.argumentNumberDenyMessage.trim()
+          : "";
+        const numberDenyMessage = customNumberDenyMessage || "&c입력한 숫자가 허용 범위를 벗어났습니다.";
+        const appendNumericDeny = () => {
+          if (numberDenyMessage.length > 256) {
+            warnings.push("인수 숫자 범위 검사 실패 메시지는 256자 이내여야 하므로 기본 메시지를 사용했습니다.");
+            lines.push('        deny_commands:');
+            lines.push("          - " + quoteYaml("[message] &c입력한 숫자가 허용 범위를 벗어났습니다."));
+          } else {
+            lines.push("        deny_commands:");
+            lines.push("          - " + quoteYaml("[message] " + numberDenyMessage));
+          }
+        };
+        if (numberRule.min !== undefined) {
+          lines.push("      mgui_argument_number_min:");
+          lines.push('        type: "greater than or equal to"');
+          lines.push("        input: " + quoteYaml(`{${argument}}`));
+          lines.push("        output: " + quoteYaml(String(numberRule.min)));
+          appendNumericDeny();
+        }
+        if (numberRule.max !== undefined) {
+          lines.push("      mgui_argument_number_max:");
+          lines.push('        type: "less than or equal to"');
+          lines.push("        input: " + quoteYaml(`{${argument}}`));
+          lines.push("        output: " + quoteYaml(String(numberRule.max)));
+          appendNumericDeny();
+        }
+      }
     }
     if (document.argumentsSupportPlaceholders === true) {
       lines.push("arguments_support_placeholders: true");
@@ -1487,6 +1548,12 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     }
     if (typeof document.argumentLengthDenyMessage === "string" && document.argumentLengthDenyMessage.trim()) {
       warnings.push("명령어 인수 글자 수 실패 메시지는 글자 수 규칙을 등록했을 때만 내보냅니다.");
+    }
+    if (Object.keys(rawArgumentNumberRules).length > 0) {
+      warnings.push("명령어 인수 숫자 범위 규칙은 GUI 명령어 인수(args)를 등록했을 때만 내보냅니다.");
+    }
+    if (typeof document.argumentNumberDenyMessage === "string" && document.argumentNumberDenyMessage.trim()) {
+      warnings.push("명령어 인수 숫자 범위 실패 메시지는 숫자 범위 규칙을 등록했을 때만 내보냅니다.");
     }
   }
   if (document.parsePlaceholdersAfterArguments === true) lines.push("parse_placeholders_after_arguments: true");
