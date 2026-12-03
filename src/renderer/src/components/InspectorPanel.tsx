@@ -9,7 +9,7 @@ interface InspectorPanelProps {
   itemTextures: Record<string, string[]>;
   itemRenderNotes: Record<string, string>;
   itemLabels: Record<string, string>;
-  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows" | "openPermission" | "openCommandAliases" | "registerCommand" | "updateInterval" | "openCommands" | "closeCommands">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
+  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows" | "openPermission" | "openCommandAliases" | "registerCommand" | "bypassOpenRequirements" | "updateInterval" | "openCommands" | "closeCommands">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
   onPlayerInventoryToggle: (enabled: boolean) => void;
   onSlotChange: (patch: Partial<GuiSlot>) => void;
   onSlotIndexChange: (nextIndex: number) => void;
@@ -1847,6 +1847,11 @@ function InspectorPanelComponent({
               DeluxeMenus 명령어 자동 등록 (register_command)
             </label>
             <div className="inspector-tip">켜면 서버 시작 시 DeluxeMenus가 명령어 등록을 시도해 탭 자동완성을 지원합니다. 설정 적용 후 서버를 재시작하세요. 다른 플러그인과 명령어가 겹치지 않는지 확인하세요.</div>
+            <label className="inspector-checkbox">
+              <input type="checkbox" checked={document.bypassOpenRequirements === true} onChange={(event) => onDocumentChange({ bypassOpenRequirements: event.target.checked })} />
+              DeluxeMenus GUI 열기 조건 우회 허용
+            </label>
+            <div className="inspector-tip">활성화하면 DeluxeMenus의 우회 권한을 가진 플레이어가 이 GUI의 open_requirement 조건을 우회할 수 있습니다. 일반 플레이어의 접근 조건을 무조건 해제하는 옵션은 아닙니다.</div>
             <Field label="GUI 열릴 때 실행 명령어 (선택)">
               <textarea
                 rows={3}
