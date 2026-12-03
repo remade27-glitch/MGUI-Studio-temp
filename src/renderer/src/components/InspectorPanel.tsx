@@ -415,18 +415,16 @@ function AlternateItemEditor({
             <Field label="대체 아이템 Material">
               <input value={variant.material} onChange={(event) => updateVariant(index, { material: event.target.value })} placeholder="예: DIAMOND" spellCheck={false} />
             </Field>
-            {variant.material.trim().replace(/^minecraft:/i, "").toUpperCase() === "LIGHT" && (
-              <div className="inspector-item-enchantments">
-                <h4>광원 밝기 설정</h4>
-                <Field label="광원 밝기 (1~15)">
-                  <input type="number" min={1} max={15} step={1} value={variant.lightLevel ?? ""} onChange={(event) => {
-                    const raw = event.target.value;
-                    updateVariant(index, { lightLevel: raw === "" ? undefined : Math.max(1, Math.min(15, Math.round(Number(raw)))) });
-                  }} />
-                </Field>
-                <div className="inspector-tip">대체 아이템 Material이 LIGHT일 때만 적용됩니다. 1은 가장 어둡고 15는 가장 밝습니다.</div>
-              </div>
-            )}
+            <div className="inspector-item-enchantments">
+              <h4>대체 아이템 광원 밝기 설정</h4>
+              <Field label="광원 밝기 (0~15 · LIGHT 전용)">
+                <input type="number" min={0} max={15} step={1} value={variant.lightLevel ?? ""} onChange={(event) => {
+                  const raw = event.target.value;
+                  updateVariant(index, { lightLevel: raw === "" ? undefined : Math.max(0, Math.min(15, Math.round(Number(raw)))) });
+                }} />
+              </Field>
+              <div className="inspector-tip">대체 아이템 Material을 LIGHT로 설정했을 때 사용됩니다. 0은 빛이 꺼진 상태, 15는 가장 밝은 상태입니다. 다른 Material에서는 이 값이 무시됩니다.</div>
+            </div>
             <Field label="대체 아이템 RGB 색상 (선택)">
               <input type="color" value={variant.rgb ?? "#FFFFFF"} onChange={(event) => updateVariant(index, { rgb: event.target.value.toUpperCase() })} />
             </Field>
@@ -1360,18 +1358,16 @@ function InspectorPanelComponent({
                   <Field label="아이템 Material">
                     <input value={slot.material} placeholder="minecraft:diamond" onChange={(event) => onSlotChange({ material: event.target.value })} />
                   </Field>
-                  {slot.material.trim().replace(/^minecraft:/i, "").toUpperCase() === "LIGHT" && (
-                    <div className="inspector-section">
-                      <h3>광원 밝기 설정</h3>
-                      <Field label="광원 밝기 (1~15)">
-                        <input type="number" min={1} max={15} step={1} value={slot.lightLevel ?? ""} onChange={(event) => {
-                          const raw = event.target.value;
-                          onSlotChange({ lightLevel: raw === "" ? undefined : Math.max(1, Math.min(15, Math.round(Number(raw)))) });
-                        }} />
-                      </Field>
-                      <div className="inspector-tip">Material이 LIGHT일 때만 적용됩니다. 1은 가장 어둡고 15는 가장 밝습니다.</div>
-                    </div>
-                  )}
+                  <div className="inspector-section">
+                    <h3>광원 밝기 설정</h3>
+                    <Field label="광원 밝기 (0~15 · LIGHT 전용)">
+                      <input type="number" min={0} max={15} step={1} value={slot.lightLevel ?? ""} onChange={(event) => {
+                        const raw = event.target.value;
+                        onSlotChange({ lightLevel: raw === "" ? undefined : Math.max(0, Math.min(15, Math.round(Number(raw)))) });
+                      }} />
+                    </Field>
+                    <div className="inspector-tip">아이템 Material을 LIGHT로 설정했을 때 사용됩니다. 0은 빛이 꺼진 상태, 15는 가장 밝은 상태입니다. 다른 Material에서는 이 값이 무시됩니다.</div>
+                  </div>
                   <div className="inspector-section">
                     <h3>방어구 장식 (Armor Trim)</h3>
                     <Field label="장식 재료 (선택)">
