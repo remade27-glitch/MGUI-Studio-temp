@@ -2100,31 +2100,28 @@ function InspectorPanelComponent({
               />
             </Field>
             <div className="inspector-tip">입력하면 위의 일치 값·포함·대소문자 비교 옵션보다 정규식 검사가 우선 적용됩니다. 예시 패턴은 영문·숫자·밑줄로 된 3~16자 값을 검사합니다. 전체 문자열 형식을 검사하려면 ^와 $를 함께 사용하세요. Java 정규식 문법을 사용하며 최대 256자입니다.</div>
-            <div className="inspector-subsection-title">플레이스홀더 문자열 길이 검사 (선택)</div>
-            <div className="inspector-grid">
-              <Field label="최소 글자 수">
-                <input
-                  type="number"
-                  min={0}
-                  max={1024}
-                  step={1}
-                  value={document.openRequirementPlaceholderMinLength ?? ""}
-                  onChange={(event) => onDocumentChange({ openRequirementPlaceholderMinLength: event.target.value === "" ? undefined : Math.max(0, Math.min(1024, Math.round(Number(event.target.value) || 0))) })}
-                  placeholder="예: 3"
-                />
-              </Field>
-              <Field label="최대 글자 수">
-                <input
-                  type="number"
-                  min={0}
-                  max={1024}
-                  step={1}
-                  value={document.openRequirementPlaceholderMaxLength ?? ""}
-                  onChange={(event) => onDocumentChange({ openRequirementPlaceholderMaxLength: event.target.value === "" ? undefined : Math.max(0, Math.min(1024, Math.round(Number(event.target.value) || 0))) })}
-                  placeholder="예: 16"
-                />
-              </Field>
-            </div>
+            <Field label="플레이스홀더 최소 글자 수 (선택)">
+              <input
+                type="number"
+                min={0}
+                max={1024}
+                step={1}
+                value={document.openRequirementPlaceholderMinLength ?? ""}
+                onChange={(event) => onDocumentChange({ openRequirementPlaceholderMinLength: event.target.value === "" ? undefined : Math.max(0, Math.min(1024, Math.round(Number(event.target.value) || 0))) })}
+                placeholder="예: 3"
+              />
+            </Field>
+            <Field label="플레이스홀더 최대 글자 수 (선택)">
+              <input
+                type="number"
+                min={0}
+                max={1024}
+                step={1}
+                value={document.openRequirementPlaceholderMaxLength ?? ""}
+                onChange={(event) => onDocumentChange({ openRequirementPlaceholderMaxLength: event.target.value === "" ? undefined : Math.max(0, Math.min(1024, Math.round(Number(event.target.value) || 0))) })}
+                placeholder="예: 16"
+              />
+            </Field>
             <div className="inspector-tip">두 값을 모두 입력하면 플레이스홀더 결과 문자열의 길이가 최소~최대 범위에 들어야 통과합니다. 이 검사를 사용하면 위의 일치 값·포함·대소문자·정규식 검사보다 문자열 길이 검사가 우선 적용됩니다. 최대 1024자까지 설정할 수 있습니다.</div>
             <div className="inspector-tip">기본은 정확히 일치 비교입니다. 대소문자 무시는 완전 일치 비교에 적용됩니다. 포함 검사를 켜면 플레이스홀더 결과 안에 일치 값이 들어 있는지 확인하며, 이 검사는 대소문자를 구분합니다. PlaceholderAPI와 해당 플레이스홀더 확장 기능이 필요합니다.</div>
             <Field label="GUI 열기 조건 실패 안내 메시지 (선택)">
