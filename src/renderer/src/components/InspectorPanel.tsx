@@ -425,6 +425,15 @@ function AlternateItemEditor({
               />
             </Field>
             <div className="inspector-tip">리소스팩에 정의된 아이템 모델의 네임스페이스 키를 지정합니다. Minecraft 1.21.2 이상과 이를 지원하는 DeluxeMenus 버전에서 사용할 수 있습니다.</div>
+            <label className="inspector-checkbox">
+              <input
+                type="checkbox"
+                checked={variant.unbreakable === true}
+                onChange={(event) => updateVariant(index, { unbreakable: event.target.checked })}
+              />
+              대체 아이템 파괴 불가
+            </label>
+            <div className="inspector-tip">체크하면 이 대체 아이템은 파괴 불가 속성이 적용되어 내구도 손상이 표시되지 않습니다. 툴팁 문구를 숨기려면 HIDE_UNBREAKABLE도 별도로 선택하세요.</div>
             <Field label="대체 아이템 수량">
               <input type="number" min={1} max={64} step={1} value={variant.amount} onChange={(event) => updateVariant(index, { amount: Math.max(1, Math.min(64, Math.round(Number(event.target.value) || 1))) })} />
             </Field>
@@ -1264,6 +1273,15 @@ function InspectorPanelComponent({
                     />
                   </Field>
                   <div className="inspector-tip">리소스팩에 정의된 아이템 모델의 네임스페이스 키를 지정합니다. Minecraft 1.21.2 이상과 이를 지원하는 DeluxeMenus 버전에서 사용할 수 있습니다.</div>
+                  <label className="inspector-checkbox">
+                    <input
+                      type="checkbox"
+                      checked={slot.unbreakable === true}
+                      onChange={(event) => onSlotChange({ unbreakable: event.target.checked })}
+                    />
+                    아이템 파괴 불가
+                  </label>
+                  <div className="inspector-tip">체크하면 아이템에 파괴 불가 속성이 적용되어 내구도 손상이 표시되지 않습니다. 툴팁 문구를 숨기려면 HIDE_UNBREAKABLE도 별도로 선택하세요.</div>
                   <Field label="표시 이름">
                     <input value={slot.displayName} placeholder="&b다이아몬드" onChange={(event) => onSlotChange({ displayName: event.target.value })} />
                   </Field>
