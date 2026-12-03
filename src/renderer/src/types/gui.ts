@@ -136,6 +136,10 @@ export interface GuiSlotVariant {
   lore: string[];
   /** Potion effects in POTION;DURATION_TICKS;AMPLIFIER format. */
   potionEffects?: string[];
+  /** Armor trim material registry key/name (requires trim_pattern too). */
+  trimMaterial?: string;
+  /** Armor trim pattern registry key/name (requires trim_material too). */
+  trimPattern?: string;
   /** Enchantments applied to this alternate item (ENCHANTMENT;LEVEL). */
   enchantments?: string[];
   /** Force the glint without adding a visible enchantment (Minecraft 1.20.5+). */
@@ -219,6 +223,10 @@ export interface GuiSlot {
   updatePlaceholders?: boolean;
   /** Potion effects in POTION;DURATION_TICKS;AMPLIFIER format. */
   potionEffects?: string[];
+  /** Armor trim material registry key/name (requires trim_pattern too). */
+  trimMaterial?: string;
+  /** Armor trim pattern registry key/name (requires trim_material too). */
+  trimPattern?: string;
   /** DeluxeMenus enchantments use Bukkit names with levels, e.g. SHARPNESS;5. */
   enchantments?: string[];
   /** Force the enchanted glint without adding a visible enchantment (1.20.5+). */
@@ -767,6 +775,8 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     rgb: typeof slot.rgb === "string" && /^#[0-9a-fA-F]{6}$/.test(slot.rgb) ? slot.rgb.toUpperCase() : undefined,
     rarity: slot.rarity === "COMMON" || slot.rarity === "UNCOMMON" || slot.rarity === "RARE" || slot.rarity === "EPIC" ? slot.rarity : undefined,
     potionEffects: Array.isArray(slot.potionEffects) ? slot.potionEffects.filter((entry): entry is string => typeof entry === "string" && /^[A-Z0-9_]+;[1-9][0-9]{0,7};[0-9]{1,3}$/.test(entry.trim())).map((entry) => entry.trim().toUpperCase()).slice(0, 10) : [],
+    trimMaterial: typeof slot.trimMaterial === "string" && /^[a-zA-Z0-9_.:/-]{1,128}$/.test(slot.trimMaterial.trim()) ? slot.trimMaterial.trim() : undefined,
+    trimPattern: typeof slot.trimPattern === "string" && /^[a-zA-Z0-9_.:/-]{1,128}$/.test(slot.trimPattern.trim()) ? slot.trimPattern.trim() : undefined,
     customModelData: Number.isInteger(Number(slot.customModelData)) && Number(slot.customModelData) >= 0 && Number(slot.customModelData) <= 2147483647
       ? Number(slot.customModelData)
       : undefined,
@@ -782,6 +792,8 @@ export function validateGuiDocument(value: unknown): GuiDocument {
           rgb: typeof variant.rgb === "string" && /^#[0-9a-fA-F]{6}$/.test(variant.rgb) ? variant.rgb.toUpperCase() : undefined,
           rarity: variant.rarity === "COMMON" || variant.rarity === "UNCOMMON" || variant.rarity === "RARE" || variant.rarity === "EPIC" ? variant.rarity : undefined,
           potionEffects: Array.isArray(variant.potionEffects) ? variant.potionEffects.filter((entry): entry is string => typeof entry === "string" && /^[A-Z0-9_]+;[1-9][0-9]{0,7};[0-9]{1,3}$/.test(entry.trim())).map((entry) => entry.trim().toUpperCase()).slice(0, 10) : [],
+          trimMaterial: typeof variant.trimMaterial === "string" && /^[a-zA-Z0-9_.:/-]{1,128}$/.test(variant.trimMaterial.trim()) ? variant.trimMaterial.trim() : undefined,
+          trimPattern: typeof variant.trimPattern === "string" && /^[a-zA-Z0-9_.:/-]{1,128}$/.test(variant.trimPattern.trim()) ? variant.trimPattern.trim() : undefined,
           customModelData: Number.isInteger(Number(variant.customModelData)) && Number(variant.customModelData) >= 0 && Number(variant.customModelData) <= 2147483647
             ? Number(variant.customModelData)
             : undefined,
