@@ -73,6 +73,58 @@ function appendCustomModelDataComponent(
   }
 }
 
+function appendCustomNbtTags(
+  lines: string[],
+  item: Pick<GuiSlot, "nbtStrings" | "nbtInts" | "nbtShorts" | "nbtBytes">,
+  label: string,
+  warnings: string[]
+): void {
+  const definitions = [
+    { field: "nbtStrings" as const, yamlKey: "nbt_strings", kind: "string" as const },
+    { field: "nbtInts" as const, yamlKey: "nbt_ints", kind: "int" as const },
+    { field: "nbtShorts" as const, yamlKey: "nbt_shorts", kind: "short" as const },
+    { field: "nbtBytes" as const, yamlKey: "nbt_bytes", kind: "byte" as const }
+  ];
+  for (const definition of definitions) {
+    const rawEntries = Array.isArray(item[definition.field]) ? item[definition.field]!.slice(0, 20) : [];
+    const validEntries: string[] = [];
+    for (const raw of rawEntries) {
+      if (typeof raw !== "string") continue;
+      const entry = raw.trim();
+      const separator = entry.indexOf(":");
+      if (separator <= 0 || separator === entry.length - 1) {
+        warnings.push(`${label}: NBT 태그는 키:값 형식이어야 합니다. 잘못된 항목 '${entry}'은(는) 제외했습니다.`);
+        continue;
+      }
+      const key = entry.slice(0, separator).trim();
+      const value = entry.slice(separator + 1).trim();
+      if (!key || key.length > 128 || /[\\r\\n\\t]/.test(key) || value.length > 512 || /[\\r\\n]/.test(value)) {
+        warnings.push(`${label}: NBT 태그 키는 1~128자, 값은 512자 이내 한 줄이어야 합니다. 잘못된 항목을 제외했습니다.`);
+        continue;
+      }
+      if (definition.kind !== "string") {
+        if (!/^-?\\d+$/.test(value)) {
+          warnings.push(`${label}: ${definition.yamlKey} 값은 정수여야 합니다. '${entry}'을(를) 제외했습니다.`);
+          continue;
+        }
+        const numeric = Number(value);
+        const bounds = definition.kind === "int" ? [-2147483648, 2147483647]
+          : definition.kind === "short" ? [-32768, 32767]
+          : [-128, 127];
+        if (!Number.isSafeInteger(numeric) || numeric < bounds[0] || numeric > bounds[1]) {
+          warnings.push(`${label}: ${definition.yamlKey} 값이 허용 범위를 벗어났습니다. '${entry}'을(를) 제외했습니다.`);
+          continue;
+        }
+      }
+      validEntries.push(`${key}:${value}`);
+    }
+    if (validEntries.length > 0) {
+      lines.push(`    ${definition.yamlKey}:`);
+      for (const entry of validEntries) lines.push(`      - ${quoteYaml(entry)}`);
+    }
+  }
+}
+
 function normalizeBannerMetaEntries(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   const validColors = new Set<string>(GUI_BANNER_DYE_COLORS);
@@ -1640,6 +1692,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       for (const enchantment of enchantments) lines.push(`      - ${quoteYaml(enchantment)}`);
     }
     if (slot.enchantmentGlintOverride === true) lines.push("    enchantment_glint_override: true");
+    appendCustomNbtTags(lines, slot, `슬롯 ${slot.slotIndex}`, warnings);
     const itemFlags = [...new Set(slot.itemFlags ?? [])];
     if (itemFlags.length > 0) {
       lines.push("    item_flags:");
@@ -1843,6 +1896,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       if (variant.enchantmentGlintOverride === true) {
         lines.push("    enchantment_glint_override: true");
       }
+      appendCustomNbtTags(lines, variant, `슬롯 ${slot.slotIndex} ${alternate.index + 1}번 대체 아이템`, warnings);
       const alternateItemFlags = [...new Set(variant.itemFlags ?? [])]
         .filter((flag) => ["HIDE_ATTRIBUTES", "HIDE_ENCHANTS", "HIDE_UNBREAKABLE", "HIDE_DESTROYS", "HIDE_PLACED_ON", "HIDE_POTION_EFFECTS"].includes(flag));
       if (alternateItemFlags.length > 0) {
