@@ -521,6 +521,8 @@ export interface GuiDocument {
   /** Minimum and maximum character count for the GUI-open placeholder result. */
   openRequirementPlaceholderMinLength?: number;
   openRequirementPlaceholderMaxLength?: number;
+  /** Java object type required for the GUI-open placeholder result. */
+  openRequirementPlaceholderObjectType?: "INT" | "DOUBLE" | "PLAYER" | "UUID";
   /** Message shown when GUI open requirements are not met. */
   openRequirementDenyMessage?: string;
   /** Additional aliases accepted by DeluxeMenus open_command. */
