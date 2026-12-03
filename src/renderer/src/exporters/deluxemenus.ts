@@ -1374,36 +1374,88 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     }
     argumentRegexes.set(argumentName, pattern);
   }
+  const rawArgumentLengthRules = document.argumentLengthRules && typeof document.argumentLengthRules === "object"
+    ? document.argumentLengthRules
+    : {};
+  const argumentLengthRules = new Map<string, { min?: number; max?: number }>();
+  for (const [argumentName, rawRule] of Object.entries(rawArgumentLengthRules)) {
+    if (!seenArguments.has(argumentName)) {
+      warnings.push(`명령어 인수 글자 수 규칙 '${argumentName}'은(는) args에 등록되지 않아 제외했습니다.`);
+      continue;
+    }
+    if (!rawRule || typeof rawRule !== "object") continue;
+    const min = typeof rawRule.min === "number" && Number.isInteger(rawRule.min) && rawRule.min >= 0 && rawRule.min <= 256
+      ? rawRule.min
+      : undefined;
+    const max = typeof rawRule.max === "number" && Number.isInteger(rawRule.max) && rawRule.max >= 0 && rawRule.max <= 256
+      ? rawRule.max
+      : undefined;
+    if (min === undefined && max === undefined) {
+      warnings.push(`명령어 인수 '${argumentName}'의 글자 수 규칙에 0~256 사이의 최소 또는 최대 길이를 입력해야 합니다.`);
+      continue;
+    }
+    if (min !== undefined && max !== undefined && min > max) {
+      warnings.push(`명령어 인수 '${argumentName}'의 최소 글자 수가 최대 글자 수보다 커서 글자 수 규칙을 제외했습니다.`);
+      continue;
+    }
+    argumentLengthRules.set(argumentName, {
+      ...(min !== undefined ? { min } : {}),
+      ...(max !== undefined ? { max } : {})
+    });
+  }
   const hasArgumentRegexes = argumentRegexes.size > 0;
+  const hasArgumentLengthRules = argumentLengthRules.size > 0;
   if (hasCommandArguments) {
     lines.push("args:");
     for (const argument of commandArguments) {
       const pattern = argumentRegexes.get(argument);
-      if (!hasArgumentRegexes) {
+      const lengthRule = argumentLengthRules.get(argument);
+      if (!hasArgumentRegexes && !hasArgumentLengthRules) {
         lines.push("  - " + quoteYaml(argument));
         continue;
       }
-      if (!pattern) {
+      if (!pattern && !lengthRule) {
         lines.push("  " + quoteYaml(argument) + ": {}");
         continue;
       }
       lines.push("  " + quoteYaml(argument) + ":");
-      lines.push("    requirements:");
-      lines.push("      mgui_argument_regex:");
-      lines.push('        type: "regex matches"');
-      lines.push("        input: " + quoteYaml(`{${argument}}`));
-      lines.push("        regex: " + quoteYaml(pattern));
-      const customDenyMessage = typeof document.argumentRegexDenyMessage === "string"
-        ? document.argumentRegexDenyMessage.trim()
-        : "";
-      const denyMessage = customDenyMessage || "&c입력값 형식이 올바르지 않습니다.";
-      if (denyMessage.length > 256) {
-        warnings.push("명령어 인수 검증 실패 메시지는 256자 이내여야 하므로 기본 메시지를 사용했습니다.");
-        lines.push('        deny_commands:');
-        lines.push("          - " + quoteYaml("[message] &c입력값 형식이 올바르지 않습니다."));
-      } else {
-        lines.push("        deny_commands:");
-        lines.push("          - " + quoteYaml("[message] " + denyMessage));
+      if (pattern || lengthRule) lines.push("    requirements:");
+      if (pattern) {
+        lines.push("      mgui_argument_regex:");
+        lines.push('        type: "regex matches"');
+        lines.push("        input: " + quoteYaml(`{${argument}}`));
+        lines.push("        regex: " + quoteYaml(pattern));
+        const customDenyMessage = typeof document.argumentRegexDenyMessage === "string"
+          ? document.argumentRegexDenyMessage.trim()
+          : "";
+        const denyMessage = customDenyMessage || "&c입력값 형식이 올바르지 않습니다.";
+        if (denyMessage.length > 256) {
+          warnings.push("명령어 인수 검증 실패 메시지는 256자 이내여야 하므로 기본 메시지를 사용했습니다.");
+          lines.push('        deny_commands:');
+          lines.push("          - " + quoteYaml("[message] &c입력값 형식이 올바르지 않습니다."));
+        } else {
+          lines.push("        deny_commands:");
+          lines.push("          - " + quoteYaml("[message] " + denyMessage));
+        }
+      }
+      if (lengthRule) {
+        lines.push("      mgui_argument_length:");
+        lines.push('        type: "string length"');
+        lines.push("        input: " + quoteYaml(`{${argument}}`));
+        if (lengthRule.min !== undefined) lines.push(`        min: ${lengthRule.min}`);
+        if (lengthRule.max !== undefined) lines.push(`        max: ${lengthRule.max}`);
+        const customLengthDenyMessage = typeof document.argumentLengthDenyMessage === "string"
+          ? document.argumentLengthDenyMessage.trim()
+          : "";
+        const lengthDenyMessage = customLengthDenyMessage || "&c입력한 글자 수가 올바르지 않습니다.";
+        if (lengthDenyMessage.length > 256) {
+          warnings.push("인수 글자 수 검사 실패 메시지는 256자 이내여야 하므로 기본 메시지를 사용했습니다.");
+          lines.push('        deny_commands:');
+          lines.push("          - " + quoteYaml("[message] &c입력한 글자 수가 올바르지 않습니다."));
+        } else {
+          lines.push("        deny_commands:");
+          lines.push("          - " + quoteYaml("[message] " + lengthDenyMessage));
+        }
       }
     }
     if (document.argumentsSupportPlaceholders === true) {
@@ -1428,7 +1480,13 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       warnings.push("명령어 인수 정규식은 GUI 명령어 인수(args)를 등록했을 때만 내보냅니다.");
     }
     if (typeof document.argumentRegexDenyMessage === "string" && document.argumentRegexDenyMessage.trim()) {
-      warnings.push("명령어 인수 검증 실패 메시지는 정규식을 등록했을 때만 내보냅니다.");
+      warnings.push("명령어 인수 정규식 실패 메시지는 정규식을 등록했을 때만 내보냅니다.");
+    }
+    if (Object.keys(rawArgumentLengthRules).length > 0) {
+      warnings.push("명령어 인수 글자 수 규칙은 GUI 명령어 인수(args)를 등록했을 때만 내보냅니다.");
+    }
+    if (typeof document.argumentLengthDenyMessage === "string" && document.argumentLengthDenyMessage.trim()) {
+      warnings.push("명령어 인수 글자 수 실패 메시지는 글자 수 규칙을 등록했을 때만 내보냅니다.");
     }
   }
   if (document.parsePlaceholdersAfterArguments === true) lines.push("parse_placeholders_after_arguments: true");
