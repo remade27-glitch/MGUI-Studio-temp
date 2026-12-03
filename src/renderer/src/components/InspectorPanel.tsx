@@ -1889,6 +1889,20 @@ function InspectorPanelComponent({
               />
             </Field>
             <div className="inspector-tip">권한을 한 줄에 하나씩 입력합니다. 필요한 개수를 비워 두면 목록의 모든 권한을 보유해야 통과합니다. 예를 들어 2를 입력하면 목록 중 2개 이상의 권한이 필요합니다. 단일 GUI 열기 권한도 함께 설정하면 두 조건을 모두 만족해야 합니다. 최대 32개까지 입력할 수 있습니다.</div>
+            <Field label="GUI 열기 차단 권한 목록 (선택)">
+              <textarea
+                rows={3}
+                value={(document.openRequirementDeniedPermissions ?? []).join("\n")}
+                maxLength={4096}
+                spellCheck={false}
+                placeholder={"myserver.banned\\nmyserver.suspended"}
+                onChange={(event) => {
+                  const permissions = [...new Set(event.target.value.split(/\\r?\\n/).map((entry) => entry.trim()).filter(Boolean))].slice(0, 32);
+                  onDocumentChange({ openRequirementDeniedPermissions: permissions });
+                }}
+              />
+            </Field>
+            <div className="inspector-tip">여기에 입력한 권한을 하나라도 가진 플레이어는 GUI를 열 수 없습니다. 한 줄에 권한 하나씩 입력하며, 최대 32개까지 설정할 수 있습니다. 허용 권한 목록과 함께 사용하면 허용 조건과 차단 조건을 모두 만족해야 합니다.</div>
             <Field label="GUI 열기 필요 아이템 (선택)">
               <input
                 value={document.openRequirementItemMaterial ?? ""}
