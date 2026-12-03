@@ -39,6 +39,7 @@ export function createDefaultDocument(kind: GuiKind): GuiDocument {
     name: `새 ${GUI_KIND_LABELS[kind]} 프로젝트`,
     kind,
     title: DEFAULT_TITLES[kind],
+    openRequirementJavascriptExpression: "",
     rows,
     canvas: {
       width: 256,
