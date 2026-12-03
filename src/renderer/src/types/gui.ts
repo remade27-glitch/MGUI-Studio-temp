@@ -490,6 +490,10 @@ export interface GuiDocument {
   bypassOpenRequirements?: boolean;
   /** Placeholder refresh interval in seconds for items marked update: true. */
   updateInterval?: number;
+  /** Re-evaluate item view requirements and refresh the open menu periodically. */
+  refresh?: boolean;
+  /** Menu refresh interval in seconds. */
+  refreshInterval?: number;
   /** Commands run once when this menu opens (DeluxeMenus action lines). */
   openCommands?: string[];
   /** Commands run when this menu closes through a DeluxeMenus [close] action. */
@@ -1066,6 +1070,8 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     registerCommand: data.registerCommand === true,
     bypassOpenRequirements: data.bypassOpenRequirements === true,
     updateInterval: Number.isFinite(Number(data.updateInterval)) ? Math.max(1, Math.min(3600, Math.round(Number(data.updateInterval)))) : 10,
+    refresh: data.refresh === true,
+    refreshInterval: Number.isFinite(Number(data.refreshInterval)) ? Math.max(1, Math.min(3600, Math.round(Number(data.refreshInterval)))) : 10,
     openCommands: Array.isArray(data.openCommands) ? data.openCommands.filter((entry): entry is string => typeof entry === "string").slice(0, 32).map((entry) => entry.slice(0, 512)) : [],
     closeCommands: Array.isArray(data.closeCommands) ? data.closeCommands.filter((entry): entry is string => typeof entry === "string").slice(0, 32).map((entry) => entry.slice(0, 512)) : [],
     canvas: { ...data.canvas, showPlayerInventory, titleFontFamily, titleBold, titleShadow, hiddenSlotIndices },
