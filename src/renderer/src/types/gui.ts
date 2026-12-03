@@ -64,6 +64,8 @@ export const GUI_ITEM_FLAGS = [
 
 export type GuiItemFlag = (typeof GUI_ITEM_FLAGS)[number];
 
+export type GuiItemRarity = "COMMON" | "UNCOMMON" | "RARE" | "EPIC";
+
 export type GuiClickRequirementSide = "left" | "right" | "shiftLeft" | "shiftRight";
 export type GuiClickRequirementType =
   | "has_permission"
@@ -149,7 +151,7 @@ export interface GuiSlotVariant {
   /** RGB item tint as a six-digit HEX color (exported as DeluxeMenus rgb: R, G, B). */
   rgb?: string;
   /** Vanilla item rarity; affects the item's default name color, not gameplay stats. */
-  rarity?: "COMMON" | "UNCOMMON" | "RARE" | "EPIC";
+  rarity?: GuiItemRarity;
   /** Legacy numeric CustomModelData ID for older resource packs. */
   customModelData?: number;
   /** Durability damage applied to this alternate item (0 = undamaged). */
@@ -200,7 +202,7 @@ export interface GuiSlot {
   /** RGB item tint as a six-digit HEX color (exported as DeluxeMenus rgb: R, G, B). */
   rgb?: string;
   /** Vanilla item rarity; affects the item's default name color, not gameplay stats. */
-  rarity?: "COMMON" | "UNCOMMON" | "RARE" | "EPIC";
+  rarity?: GuiItemRarity;
   /** Legacy numeric CustomModelData ID for older resource packs. */
   customModelData?: number;
   /** Durability damage applied to this item (0 = undamaged). */
