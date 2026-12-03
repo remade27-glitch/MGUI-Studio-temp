@@ -1507,7 +1507,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       const parsedAdditionalSlots: number[] = [];
       let validAdditionalSlots = true;
       for (const part of rawAdditionalSlots.split(",")) {
-        const match = part.trim().match(/^(\\d+)(?:\\s*-\\s*(\\d+))?$/);
+        const match = part.trim().match(/^(\d+)(?:\s*-\s*(\d+))?$/);
         if (!match) { validAdditionalSlots = false; break; }
         const start = Number(match[1]);
         const end = match[2] === undefined ? start : Number(match[2]);
