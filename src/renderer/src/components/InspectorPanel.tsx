@@ -1382,8 +1382,9 @@ function InspectorPanelComponent({
                 <div className="inspector-section">
                   <h3>아이템 표시</h3>
                   <Field label="아이템 Material">
-                    <input value={slot.material} placeholder="minecraft:diamond" onChange={(event) => onSlotChange({ material: event.target.value })} />
+                    <input value={slot.material} placeholder="minecraft:diamond 또는 head-%player_name%" onChange={(event) => onSlotChange({ material: event.target.value })} />
                   </Field>
+                  <div className="inspector-tip">플레이어 머리도 사용할 수 있습니다: head-%player_name% (접속한 플레이어), head-Notch (특정 플레이어), hdb-12345 (HeadDatabase 플러그인 ID), basehead-Base64텍스처. HDB 형식은 서버에 HeadDatabase 플러그인이 필요합니다.</div>
                   <div className="inspector-section">
                     <h3>광원 밝기 설정</h3>
                     <Field label="광원 밝기 (0~15 · LIGHT 전용)">
