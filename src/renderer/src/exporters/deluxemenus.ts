@@ -1360,6 +1360,9 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
   if (hasCommandArguments) {
     lines.push("args:");
     for (const argument of commandArguments) lines.push("  - " + quoteYaml(argument));
+    if (document.argumentsSupportPlaceholders === true) {
+      lines.push("arguments_support_placeholders: true");
+    }
     const argsUsageMessage = typeof document.argsUsageMessage === "string" ? document.argsUsageMessage.trim() : "";
     if (argsUsageMessage) {
       if (argsUsageMessage.length > 256) {
@@ -1368,8 +1371,13 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
         lines.push("args_usage_message: " + quoteYaml(argsUsageMessage));
       }
     }
-  } else if (typeof document.argsUsageMessage === "string" && document.argsUsageMessage.trim()) {
-    warnings.push("인수 누락 안내 메시지는 GUI 명령어 인수(args)를 등록했을 때만 내보냅니다.");
+  } else {
+    if (typeof document.argsUsageMessage === "string" && document.argsUsageMessage.trim()) {
+      warnings.push("인수 누락 안내 메시지는 GUI 명령어 인수(args)를 등록했을 때만 내보냅니다.");
+    }
+    if (document.argumentsSupportPlaceholders === true) {
+      warnings.push("arguments_support_placeholders는 GUI 명령어 인수(args)를 등록했을 때만 내보냅니다.");
+    }
   }
   if (document.bypassOpenRequirements === true) lines.push("enable_open_requirements_bypass_permissions: true");
   lines.push(`size: ${Math.max(1, Math.min(6, document.rows)) * 9}`);
