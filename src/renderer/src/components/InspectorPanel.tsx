@@ -2123,6 +2123,23 @@ function InspectorPanelComponent({
               />
             </Field>
             <div className="inspector-tip">두 값을 모두 입력하면 플레이스홀더 결과 문자열의 길이가 최소~최대 범위에 들어야 통과합니다. 이 검사를 사용하면 위의 일치 값·포함·대소문자·정규식 검사보다 문자열 길이 검사가 우선 적용됩니다. 최대 1024자까지 설정할 수 있습니다.</div>
+            <Field label="플레이스홀더 자료형 검사 (선택)">
+              <select
+                value={document.openRequirementPlaceholderObjectType ?? ""}
+                onChange={(event) => onDocumentChange({
+                  openRequirementPlaceholderObjectType: event.target.value
+                    ? event.target.value as "INT" | "DOUBLE" | "PLAYER" | "UUID"
+                    : undefined
+                })}
+              >
+                <option value="">사용 안 함</option>
+                <option value="INT">INT (정수)</option>
+                <option value="DOUBLE">DOUBLE (실수)</option>
+                <option value="PLAYER">PLAYER (플레이어 이름/UUID)</option>
+                <option value="UUID">UUID</option>
+              </select>
+            </Field>
+            <div className="inspector-tip">플레이스홀더 결과가 선택한 자료형으로 변환 가능한지 검사합니다. 예: INT는 정수, DOUBLE은 실수, PLAYER는 플레이어 이름 또는 UUID, UUID는 UUID 형식인지 확인합니다. 자료형 검사를 사용하면 같은 플레이스홀더 입력값으로 is object 조건을 추가합니다.</div>
             <div className="inspector-tip">기본은 정확히 일치 비교입니다. 대소문자 무시는 완전 일치 비교에 적용됩니다. 포함 검사를 켜면 플레이스홀더 결과 안에 일치 값이 들어 있는지 확인하며, 이 검사는 대소문자를 구분합니다. PlaceholderAPI와 해당 플레이스홀더 확장 기능이 필요합니다.</div>
             <Field label="GUI 열기 조건 실패 안내 메시지 (선택)">
               <input
