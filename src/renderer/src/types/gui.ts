@@ -144,6 +144,8 @@ export interface GuiSlotVariant {
   hideTooltip?: boolean;
   /** Minecraft item model namespaced key (1.21.2+), e.g. mypack:diamond_icon. */
   itemModel?: string;
+  /** Custom tooltip style namespaced key (Minecraft 1.21.2+). */
+  tooltipStyle?: string;
   /** Legacy numeric CustomModelData ID for older resource packs. */
   customModelData?: number;
   /** Durability damage applied to this alternate item (0 = undamaged). */
@@ -189,6 +191,8 @@ export interface GuiSlot {
   dynamicAmount?: string;
   /** Minecraft item model namespaced key (1.21.2+), e.g. mypack:diamond_icon. */
   itemModel?: string;
+  /** Custom tooltip style namespaced key (Minecraft 1.21.2+). */
+  tooltipStyle?: string;
   /** Legacy numeric CustomModelData ID for older resource packs. */
   customModelData?: number;
   /** Durability damage applied to this item (0 = undamaged). */
@@ -745,6 +749,7 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     amount: Math.max(1, Math.min(64, Math.round(Number(slot.amount) || 1))),
     dynamicAmount: typeof slot.dynamicAmount === "string" ? slot.dynamicAmount.slice(0, 256) : undefined,
     itemModel: typeof slot.itemModel === "string" ? slot.itemModel.trim().slice(0, 128) : undefined,
+    tooltipStyle: typeof slot.tooltipStyle === "string" ? slot.tooltipStyle.trim().slice(0, 128) : undefined,
     customModelData: Number.isInteger(Number(slot.customModelData)) && Number(slot.customModelData) >= 0 && Number(slot.customModelData) <= 2147483647
       ? Number(slot.customModelData)
       : undefined,
@@ -756,6 +761,7 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     alternateItems: Array.isArray(slot.alternateItems)
       ? slot.alternateItems.slice(0, 10).map((variant) => ({
           ...variant,
+          tooltipStyle: typeof variant.tooltipStyle === "string" ? variant.tooltipStyle.trim().slice(0, 128) : undefined,
           customModelData: Number.isInteger(Number(variant.customModelData)) && Number(variant.customModelData) >= 0 && Number(variant.customModelData) <= 2147483647
             ? Number(variant.customModelData)
             : undefined,
