@@ -546,7 +546,7 @@ function AlternateItemEditor({
                 <option value="TOP">기존 Lore 위에 추가 (TOP)</option>
               </select>
             </Field>
-            <div className="inspector-tip">ItemsAdder·MMOItems 등 자체 Lore가 있는 커스텀 아이템의 설명을 어떻게 합칠지 정합니다. 기본값은 OVERRIDE입니다.</div>
+            <div className="inspector-tip">ItemsAdder·MMOItems 등 자체 Lore가 있는 커스텀 아이템의 설명을 어떻게 합칠지 정합니다. 기본 선택값은 BOTTOM입니다.</div>
             <div className="inspector-item-enchantments">
               <h4>대체 아이템 인챈트 설정</h4>
               <Field label="인챈트 목록 (한 줄에 하나씩 · ENCHANTMENT;LEVEL)">
@@ -1479,13 +1479,13 @@ function InspectorPanelComponent({
                   </Field>
                   <Field label="Lore 표시 방식">
                     <select value={slot.loreAppendMode ?? "BOTTOM"} onChange={(event) => onSlotChange({ loreAppendMode: event.target.value ? event.target.value as GuiSlot["loreAppendMode"] : undefined })}>
-                            <option value="IGNORE">기존 Lore만 사용 (IGNORE)</option>
+                      <option value="IGNORE">기존 Lore만 사용 (IGNORE)</option>
                       <option value="OVERRIDE">입력한 Lore로 덮어쓰기 (OVERRIDE)</option>
                       <option value="BOTTOM">기존 Lore 아래에 추가 (BOTTOM)</option>
                       <option value="TOP">기존 Lore 위에 추가 (TOP)</option>
                     </select>
                   </Field>
-                  <div className="inspector-tip">ItemsAdder·MMOItems 등 자체 Lore가 있는 커스텀 아이템의 설명을 어떻게 합칠지 정합니다. 기본값은 OVERRIDE입니다.</div>
+                  <div className="inspector-tip">ItemsAdder·MMOItems 등 자체 Lore가 있는 커스텀 아이템의 설명을 어떻게 합칠지 정합니다. 기본 선택값은 BOTTOM입니다.</div>
                   <Field label="동적 아이템 수량 Placeholder (선택)">
                     <input
                       value={slot.dynamicAmount ?? ""}
