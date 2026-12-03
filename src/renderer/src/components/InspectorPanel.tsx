@@ -2078,7 +2078,7 @@ function InspectorPanelComponent({
                 value={document.openRequirementPlaceholderComparator ?? ""}
                 onChange={(event) => onDocumentChange({
                   openRequirementPlaceholderComparator: event.target.value
-                    ? event.target.value as ">" | ">=" | "==" | "<=" | "<"
+                    ? event.target.value as ">" | ">=" | "==" | "!=" | "<=" | "<"
                     : undefined
                 })}
               >
@@ -2086,6 +2086,7 @@ function InspectorPanelComponent({
                 <option value=">">&gt; (초과)</option>
                 <option value=">=">&gt;= (이상)</option>
                 <option value="==">== (같음)</option>
+                <option value="!=">!= (같지 않음)</option>
                 <option value="<=">&lt;= (이하)</option>
                 <option value="<">&lt; (미만)</option>
               </select>
