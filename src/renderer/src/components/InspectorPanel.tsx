@@ -425,6 +425,10 @@ function AlternateItemEditor({
               />
             </Field>
             <div className="inspector-tip">리소스팩에 정의된 아이템 모델의 네임스페이스 키를 지정합니다. Minecraft 1.21.2 이상과 이를 지원하는 DeluxeMenus 버전에서 사용할 수 있습니다.</div>
+            <Field label="대체 아이템 툴팁 스타일 키 (1.21.2+, 선택)">
+              <input value={variant.tooltipStyle ?? ""} maxLength={128} spellCheck={false} onChange={(event) => updateVariant(index, { tooltipStyle: event.target.value })} placeholder="예: mypack:custom_tooltip" />
+            </Field>
+            <div className="inspector-tip">리소스팩에 정의된 툴팁 스타일의 네임스페이스 키를 입력합니다. Minecraft 1.21.2 이상에서 사용할 수 있습니다.</div>
             <Field label="기존 CustomModelData 숫자 ID (선택)">
               <input
                 type="number"
@@ -1310,6 +1314,10 @@ function InspectorPanelComponent({
                     />
                   </Field>
                   <div className="inspector-tip">리소스팩에 정의된 아이템 모델의 네임스페이스 키를 지정합니다. Minecraft 1.21.2 이상과 이를 지원하는 DeluxeMenus 버전에서 사용할 수 있습니다.</div>
+                  <Field label="아이템 툴팁 스타일 키 (1.21.2+, 선택)">
+                    <input value={slot.tooltipStyle ?? ""} maxLength={128} spellCheck={false} onChange={(event) => onSlotChange({ tooltipStyle: event.target.value })} placeholder="예: mypack:custom_tooltip" />
+                  </Field>
+                  <div className="inspector-tip">리소스팩에 정의된 툴팁 스타일의 네임스페이스 키를 입력합니다. Minecraft 1.21.2 이상에서 사용할 수 있습니다.</div>
                   <Field label="기존 CustomModelData 숫자 ID (선택)">
                     <input
                       type="number"
