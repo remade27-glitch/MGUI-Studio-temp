@@ -1727,6 +1727,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
   const rawOpenDeniedPermissions = Array.isArray(document.openRequirementDeniedPermissions)
     ? [...new Set(document.openRequirementDeniedPermissions
         .filter((permission): permission is string => typeof permission === "string")
+        .flatMap((permission) => permission.split(/[\\r\\n]+|\\\\[rn]/g))
         .map((permission) => permission.trim())
         .filter(Boolean))]
     : [];
