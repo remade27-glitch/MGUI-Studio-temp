@@ -9,7 +9,7 @@ interface InspectorPanelProps {
   itemTextures: Record<string, string[]>;
   itemRenderNotes: Record<string, string>;
   itemLabels: Record<string, string>;
-  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows" | "openPermission" | "openCommandAliases" | "args" | "argumentRegexes" | "argumentRegexDenyMessage" | "argumentAllowedValues" | "argumentAllowedValuesDenyMessage" | "argumentObjectTypes" | "argumentObjectDenyMessage" | "argumentLengthRules" | "argumentLengthDenyMessage" | "argumentNumberRules" | "argumentNumberDenyMessage" | "argsUsageMessage" | "argumentsSupportPlaceholders" | "parsePlaceholdersAfterArguments" | "registerCommand" | "bypassOpenRequirements" | "updateInterval" | "refresh" | "refreshInterval" | "openCommands" | "closeCommands">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
+  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows" | "openPermission" | "openRequirementItemMaterial" | "openRequirementItemAmount" | "openRequirementDenyMessage" | "openCommandAliases" | "args" | "argumentRegexes" | "argumentRegexDenyMessage" | "argumentAllowedValues" | "argumentAllowedValuesDenyMessage" | "argumentObjectTypes" | "argumentObjectDenyMessage" | "argumentLengthRules" | "argumentLengthDenyMessage" | "argumentNumberRules" | "argumentNumberDenyMessage" | "argsUsageMessage" | "argumentsSupportPlaceholders" | "parsePlaceholdersAfterArguments" | "registerCommand" | "bypassOpenRequirements" | "updateInterval" | "refresh" | "refreshInterval" | "openCommands" | "closeCommands">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
   onPlayerInventoryToggle: (enabled: boolean) => void;
   onSlotChange: (patch: Partial<GuiSlot>) => void;
   onSlotIndexChange: (nextIndex: number) => void;
@@ -1858,6 +1858,34 @@ function InspectorPanelComponent({
               />
             </Field>
             <div className="inspector-tip">이 권한을 가진 플레이어만 이 GUI를 열 수 있습니다. 비워 두면 누구나 열 수 있습니다. 아이템 표시 권한 및 클릭 권한과는 별도로 적용되며 DeluxeMenus open_requirement로 내보냅니다.</div>
+            <Field label="GUI 열기 필요 아이템 (선택)">
+              <input
+                value={document.openRequirementItemMaterial ?? ""}
+                maxLength={128}
+                spellCheck={false}
+                placeholder="예: DIAMOND"
+                onChange={(event) => onDocumentChange({ openRequirementItemMaterial: event.target.value })}
+              />
+            </Field>
+            <Field label="필요 아이템 수량">
+              <input
+                type="number"
+                min={1}
+                max={64}
+                step={1}
+                value={document.openRequirementItemAmount ?? 1}
+                onChange={(event) => onDocumentChange({ openRequirementItemAmount: Math.max(1, Math.min(64, Math.round(Number(event.target.value) || 1))) })}
+              />
+            </Field>
+            <Field label="GUI 열기 조건 실패 안내 메시지 (선택)">
+              <input
+                value={document.openRequirementDenyMessage ?? ""}
+                maxLength={256}
+                onChange={(event) => onDocumentChange({ openRequirementDenyMessage: event.target.value })}
+                placeholder="GUI를 열기 위한 아이템이 부족합니다."
+              />
+            </Field>
+            <div className="inspector-tip">플레이어 인벤토리에 지정한 아이템이 설정 수량 이상 있어야 GUI를 열 수 있습니다. GUI 열기 권한과 함께 설정하면 두 조건을 모두 만족해야 합니다. 아이템은 차감되지 않습니다.</div>
             <Field label="추가 GUI 열기 명령어 별칭 (선택)">
               <textarea
                 rows={3}
