@@ -1379,6 +1379,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       warnings.push("arguments_support_placeholders는 GUI 명령어 인수(args)를 등록했을 때만 내보냅니다.");
     }
   }
+  if (document.parsePlaceholdersAfterArguments === true) lines.push("parse_placeholders_after_arguments: true");
   if (document.bypassOpenRequirements === true) lines.push("enable_open_requirements_bypass_permissions: true");
   lines.push(`size: ${Math.max(1, Math.min(6, document.rows)) * 9}`);
 
