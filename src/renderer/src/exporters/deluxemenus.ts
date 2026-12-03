@@ -1435,6 +1435,18 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       lines.push("    potion_effects:");
       for (const effect of potionEffects) lines.push(`      - ${quoteYaml(effect)}`);
     }
+    const trimMaterial = typeof slot.trimMaterial === "string" ? slot.trimMaterial.trim() : "";
+    const trimPattern = typeof slot.trimPattern === "string" ? slot.trimPattern.trim() : "";
+    if (trimMaterial && trimPattern) {
+      if (/^[a-zA-Z0-9_.:/-]{1,128}$/.test(trimMaterial) && /^[a-zA-Z0-9_.:/-]{1,128}$/.test(trimPattern)) {
+        lines.push(`    trim_material: ${quoteYaml(trimMaterial)}`);
+        lines.push(`    trim_pattern: ${quoteYaml(trimPattern)}`);
+      } else {
+        warnings.push(`슬롯 ${slot.slotIndex}: 방어구 장식 값은 영문·숫자·밑줄·점·콜론·슬래시·하이픈만 사용할 수 있어 제외했습니다.`);
+      }
+    } else if (trimMaterial || trimPattern) {
+      warnings.push(`슬롯 ${slot.slotIndex}: 방어구 장식은 재료와 문양을 모두 입력해야 적용되므로 제외했습니다.`);
+    }
     const rarity = typeof slot.rarity === "string" ? slot.rarity.trim().toUpperCase() : "";
     if (rarity) {
       if (["COMMON", "UNCOMMON", "RARE", "EPIC"].includes(rarity)) {
@@ -1622,6 +1634,18 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       if (alternatePotionEffects.length > 0) {
         lines.push("    potion_effects:");
         for (const effect of alternatePotionEffects) lines.push(`      - ${quoteYaml(effect)}`);
+      }
+      const alternateTrimMaterial = typeof variant.trimMaterial === "string" ? variant.trimMaterial.trim() : "";
+      const alternateTrimPattern = typeof variant.trimPattern === "string" ? variant.trimPattern.trim() : "";
+      if (alternateTrimMaterial && alternateTrimPattern) {
+        if (/^[a-zA-Z0-9_.:/-]{1,128}$/.test(alternateTrimMaterial) && /^[a-zA-Z0-9_.:/-]{1,128}$/.test(alternateTrimPattern)) {
+          lines.push(`    trim_material: ${quoteYaml(alternateTrimMaterial)}`);
+          lines.push(`    trim_pattern: ${quoteYaml(alternateTrimPattern)}`);
+        } else {
+          warnings.push(`슬롯 ${slot.slotIndex}: ${alternate.index + 1}번 대체 아이템 방어구 장식 값이 올바르지 않아 제외했습니다.`);
+        }
+      } else if (alternateTrimMaterial || alternateTrimPattern) {
+        warnings.push(`슬롯 ${slot.slotIndex}: ${alternate.index + 1}번 대체 아이템 방어구 장식은 재료와 문양을 모두 입력해야 적용되므로 제외했습니다.`);
       }
       const alternateEnchantments = [...new Set(
         (variant.enchantments ?? [])
