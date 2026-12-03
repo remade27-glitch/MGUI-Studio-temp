@@ -143,6 +143,8 @@ export interface GuiSlotVariant {
   lore: string[];
   /** Potion effects in POTION;DURATION_TICKS;AMPLIFIER format. */
   potionEffects?: string[];
+  /** Light block emission level (DeluxeMenus LIGHT material only, 1-15). */
+  lightLevel?: number;
   /** Armor trim material registry key/name (requires trim_pattern too). */
   trimMaterial?: string;
   /** Armor trim pattern registry key/name (requires trim_material too). */
@@ -234,6 +236,8 @@ export interface GuiSlot {
   updatePlaceholders?: boolean;
   /** Potion effects in POTION;DURATION_TICKS;AMPLIFIER format. */
   potionEffects?: string[];
+  /** Light block emission level (DeluxeMenus LIGHT material only, 1-15). */
+  lightLevel?: number;
   /** Armor trim material registry key/name (requires trim_pattern too). */
   trimMaterial?: string;
   /** Armor trim pattern registry key/name (requires trim_material too). */
@@ -790,6 +794,7 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     rgb: typeof slot.rgb === "string" && /^#[0-9a-fA-F]{6}$/.test(slot.rgb) ? slot.rgb.toUpperCase() : undefined,
     rarity: slot.rarity === "COMMON" || slot.rarity === "UNCOMMON" || slot.rarity === "RARE" || slot.rarity === "EPIC" ? slot.rarity : undefined,
     potionEffects: Array.isArray(slot.potionEffects) ? slot.potionEffects.filter((entry): entry is string => typeof entry === "string" && /^[A-Z0-9_]+;[1-9][0-9]{0,7};[0-9]{1,3}$/.test(entry.trim())).map((entry) => entry.trim().toUpperCase()).slice(0, 10) : [],
+    lightLevel: Number.isInteger(Number(slot.lightLevel)) && Number(slot.lightLevel) >= 1 && Number(slot.lightLevel) <= 15 ? Number(slot.lightLevel) : undefined,
     trimMaterial: typeof slot.trimMaterial === "string" && /^[a-z0-9._-]+:[a-z0-9/._-]+$/.test(slot.trimMaterial.trim().toLowerCase()) ? slot.trimMaterial.trim().toLowerCase() : undefined,
     trimPattern: typeof slot.trimPattern === "string" && /^[a-z0-9._-]+:[a-z0-9/._-]+$/.test(slot.trimPattern.trim().toLowerCase()) ? slot.trimPattern.trim().toLowerCase() : undefined,
     bannerBaseColor: GUI_BANNER_DYE_COLORS.includes(String(slot.bannerBaseColor ?? "").toUpperCase() as GuiBannerDyeColor) ? String(slot.bannerBaseColor).toUpperCase() as GuiBannerDyeColor : undefined,
@@ -809,6 +814,7 @@ export function validateGuiDocument(value: unknown): GuiDocument {
           rgb: typeof variant.rgb === "string" && /^#[0-9a-fA-F]{6}$/.test(variant.rgb) ? variant.rgb.toUpperCase() : undefined,
           rarity: variant.rarity === "COMMON" || variant.rarity === "UNCOMMON" || variant.rarity === "RARE" || variant.rarity === "EPIC" ? variant.rarity : undefined,
           potionEffects: Array.isArray(variant.potionEffects) ? variant.potionEffects.filter((entry): entry is string => typeof entry === "string" && /^[A-Z0-9_]+;[1-9][0-9]{0,7};[0-9]{1,3}$/.test(entry.trim())).map((entry) => entry.trim().toUpperCase()).slice(0, 10) : [],
+          lightLevel: Number.isInteger(Number(variant.lightLevel)) && Number(variant.lightLevel) >= 1 && Number(variant.lightLevel) <= 15 ? Number(variant.lightLevel) : undefined,
           trimMaterial: typeof variant.trimMaterial === "string" && /^[a-z0-9._-]+:[a-z0-9/._-]+$/.test(variant.trimMaterial.trim().toLowerCase()) ? variant.trimMaterial.trim().toLowerCase() : undefined,
           trimPattern: typeof variant.trimPattern === "string" && /^[a-z0-9._-]+:[a-z0-9/._-]+$/.test(variant.trimPattern.trim().toLowerCase()) ? variant.trimPattern.trim().toLowerCase() : undefined,
           bannerBaseColor: GUI_BANNER_DYE_COLORS.includes(String(variant.bannerBaseColor ?? "").toUpperCase() as GuiBannerDyeColor) ? String(variant.bannerBaseColor).toUpperCase() as GuiBannerDyeColor : undefined,
