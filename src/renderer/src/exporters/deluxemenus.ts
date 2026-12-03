@@ -1357,9 +1357,55 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       warnings.push("GUI 명령어 인수(args)를 사용하므로 필요한 register_command: true를 자동으로 출력했습니다.");
     }
   }
+  const argumentRegexes = new Map<string, string>();
+  const rawArgumentRegexes = document.argumentRegexes && typeof document.argumentRegexes === "object"
+    ? document.argumentRegexes
+    : {};
+  for (const [argumentName, rawPattern] of Object.entries(rawArgumentRegexes)) {
+    const pattern = typeof rawPattern === "string" ? rawPattern.trim() : "";
+    if (!pattern) continue;
+    if (!seenArguments.has(argumentName)) {
+      warnings.push(`명령어 인수 정규식 '${argumentName}'은(는) args에 등록되지 않아 제외했습니다.`);
+      continue;
+    }
+    if (pattern.length > 256) {
+      warnings.push(`명령어 인수 '${argumentName}'의 정규식은 256자 이내여야 하므로 제외했습니다.`);
+      continue;
+    }
+    argumentRegexes.set(argumentName, pattern);
+  }
+  const hasArgumentRegexes = argumentRegexes.size > 0;
   if (hasCommandArguments) {
     lines.push("args:");
-    for (const argument of commandArguments) lines.push("  - " + quoteYaml(argument));
+    for (const argument of commandArguments) {
+      const pattern = argumentRegexes.get(argument);
+      if (!hasArgumentRegexes) {
+        lines.push("  - " + quoteYaml(argument));
+        continue;
+      }
+      if (!pattern) {
+        lines.push("  " + quoteYaml(argument) + ": {}");
+        continue;
+      }
+      lines.push("  " + quoteYaml(argument) + ":");
+      lines.push("    requirements:");
+      lines.push("      mgui_argument_regex:");
+      lines.push('        type: "regex matches"');
+      lines.push("        input: " + quoteYaml(`{${argument}}`));
+      lines.push("        regex: " + quoteYaml(pattern));
+      const customDenyMessage = typeof document.argumentRegexDenyMessage === "string"
+        ? document.argumentRegexDenyMessage.trim()
+        : "";
+      const denyMessage = customDenyMessage || "&c입력값 형식이 올바르지 않습니다.";
+      if (denyMessage.length > 256) {
+        warnings.push("명령어 인수 검증 실패 메시지는 256자 이내여야 하므로 기본 메시지를 사용했습니다.");
+        lines.push('        deny_commands:');
+        lines.push("          - " + quoteYaml("[message] &c입력값 형식이 올바르지 않습니다."));
+      } else {
+        lines.push("        deny_commands:");
+        lines.push("          - " + quoteYaml("[message] " + denyMessage));
+      }
+    }
     if (document.argumentsSupportPlaceholders === true) {
       lines.push("arguments_support_placeholders: true");
     }
@@ -1377,6 +1423,12 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     }
     if (document.argumentsSupportPlaceholders === true) {
       warnings.push("arguments_support_placeholders는 GUI 명령어 인수(args)를 등록했을 때만 내보냅니다.");
+    }
+    if (Object.keys(rawArgumentRegexes).length > 0) {
+      warnings.push("명령어 인수 정규식은 GUI 명령어 인수(args)를 등록했을 때만 내보냅니다.");
+    }
+    if (typeof document.argumentRegexDenyMessage === "string" && document.argumentRegexDenyMessage.trim()) {
+      warnings.push("명령어 인수 검증 실패 메시지는 정규식을 등록했을 때만 내보냅니다.");
     }
   }
   if (document.parsePlaceholdersAfterArguments === true) lines.push("parse_placeholders_after_arguments: true");
