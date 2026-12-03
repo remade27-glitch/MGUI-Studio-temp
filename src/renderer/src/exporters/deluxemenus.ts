@@ -1864,8 +1864,11 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     : "";
   const rawOpenPlaceholderMinLength = document.openRequirementPlaceholderMinLength;
   const rawOpenPlaceholderMaxLength = document.openRequirementPlaceholderMaxLength;
+  const rawOpenPlaceholderObjectType = typeof document.openRequirementPlaceholderObjectType === "string"
+    ? document.openRequirementPlaceholderObjectType.trim().toUpperCase()
+    : "";
   const hasOpenPlaceholderLengthRule = rawOpenPlaceholderMinLength !== undefined || rawOpenPlaceholderMaxLength !== undefined;
-  if (rawOpenPlaceholderInput || rawOpenPlaceholderOutput || rawOpenPlaceholderRegex || hasOpenPlaceholderLengthRule) {
+  if (rawOpenPlaceholderInput || rawOpenPlaceholderOutput || rawOpenPlaceholderRegex || hasOpenPlaceholderLengthRule || rawOpenPlaceholderObjectType) {
     if (!rawOpenPlaceholderInput) {
       warnings.push("GUI 열기 플레이스홀더 조건에는 플레이스홀더 입력이 필요합니다.");
     } else if (rawOpenPlaceholderInput.length > 256 || rawOpenPlaceholderOutput.length > 256 || rawOpenPlaceholderRegex.length > 256) {
@@ -1883,6 +1886,17 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
           "      input: " + quoteYaml(rawOpenPlaceholderInput),
           "      min: " + String(rawOpenPlaceholderMinLength),
           "      max: " + String(rawOpenPlaceholderMaxLength)
+        );
+      }
+    } else if (rawOpenPlaceholderObjectType) {
+      if (!["INT", "DOUBLE", "PLAYER", "UUID"].includes(rawOpenPlaceholderObjectType)) {
+        warnings.push("GUI 열기 플레이스홀더 자료형은 INT, DOUBLE, PLAYER, UUID 중 하나를 선택해 주세요.");
+      } else {
+        openRequirementLines.push(
+          "    mgui_open_placeholder_object:",
+          '      type: "is object"',
+          "      input: " + quoteYaml(rawOpenPlaceholderInput),
+          "      object: " + rawOpenPlaceholderObjectType
         );
       }
     } else if (rawOpenPlaceholderRegex) {
