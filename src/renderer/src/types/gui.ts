@@ -484,6 +484,12 @@ export interface GuiDocument {
   openRequirementExpAmount?: number;
   /** When true, the experience requirement checks levels instead of points. */
   openRequirementExpLevel?: boolean;
+  /** Persistent metadata key required to open this GUI (DeluxeMenus 1.14+). */
+  openRequirementMetaKey?: string;
+  /** Data type used to compare the required persistent metadata value. */
+  openRequirementMetaType?: "STRING" | "DOUBLE" | "LONG" | "INTEGER";
+  /** Expected persistent metadata value required to open this GUI. */
+  openRequirementMetaValue?: string;
   /** PlaceholderAPI value that must match to open this GUI. */
   openRequirementPlaceholderInput?: string;
   /** Expected value for the GUI open placeholder requirement. */
