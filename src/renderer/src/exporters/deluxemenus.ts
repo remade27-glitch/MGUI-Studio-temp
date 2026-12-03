@@ -1430,6 +1430,11 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
         warnings.push(`슬롯 ${slot.slotIndex}: RGB 색상은 #RRGGBB 형식이어야 하므로 제외했습니다.`);
       }
     }
+    const potionEffects = [...new Set((slot.potionEffects ?? []).filter((entry) => /^[A-Z0-9_]+;[1-9][0-9]{0,7};[0-9]{1,3}$/.test(entry.trim())).map((entry) => entry.trim().toUpperCase()))].slice(0, 10);
+    if (potionEffects.length > 0) {
+      lines.push("    potion_effects:");
+      for (const effect of potionEffects) lines.push(`      - ${quoteYaml(effect)}`);
+    }
     const rarity = typeof slot.rarity === "string" ? slot.rarity.trim().toUpperCase() : "";
     if (rarity) {
       if (["COMMON", "UNCOMMON", "RARE", "EPIC"].includes(rarity)) {
@@ -1612,6 +1617,11 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       if (alternateLore.length > 0) {
         lines.push("    lore:");
         for (const loreLine of alternateLore) lines.push(`      - ${quoteYaml(String(loreLine))}`);
+      }
+      const alternatePotionEffects = [...new Set((variant.potionEffects ?? []).filter((entry) => /^[A-Z0-9_]+;[1-9][0-9]{0,7};[0-9]{1,3}$/.test(entry.trim())).map((entry) => entry.trim().toUpperCase()))].slice(0, 10);
+      if (alternatePotionEffects.length > 0) {
+        lines.push("    potion_effects:");
+        for (const effect of alternatePotionEffects) lines.push(`      - ${quoteYaml(effect)}`);
       }
       const alternateEnchantments = [...new Set(
         (variant.enchantments ?? [])
