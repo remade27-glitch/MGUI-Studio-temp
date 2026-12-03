@@ -1669,6 +1669,15 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     document.openRequirementItemAmount <= 64
     ? document.openRequirementItemAmount
     : 1;
+  const rawOpenMoneyAmount = typeof document.openRequirementMoneyAmount === "number" &&
+    Number.isFinite(document.openRequirementMoneyAmount) &&
+    document.openRequirementMoneyAmount > 0 &&
+    document.openRequirementMoneyAmount <= 1000000000
+    ? document.openRequirementMoneyAmount
+    : undefined;
+  if (document.openRequirementMoneyAmount !== undefined && rawOpenMoneyAmount === undefined) {
+    warnings.push("GUI 열기 필요 금액은 0보다 크고 1,000,000,000 이하의 숫자로 입력해 주세요. 잘못된 금액은 내보내지 않았습니다.");
+  }
   const openRequirementLines: string[] = [];
   if (rawOpenPermission) {
     const hasWhitespace = [...rawOpenPermission].some((character) =>
@@ -1697,6 +1706,13 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       );
     }
   }
+  if (rawOpenMoneyAmount !== undefined) {
+    openRequirementLines.push(
+      "    mgui_open_money:",
+      '      type: "has money"',
+      "      amount: " + String(rawOpenMoneyAmount)
+    );
+  }
   if (openRequirementLines.length > 0) {
     lines.push("open_requirement:");
     lines.push("  requirements:");
@@ -1713,7 +1729,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       lines.push("    - " + quoteYaml("[message] " + openDenyMessage));
     }
   } else if (typeof document.openRequirementDenyMessage === "string" && document.openRequirementDenyMessage.trim()) {
-    warnings.push("GUI 열기 조건 실패 메시지는 GUI 열기 권한 또는 필요 아이템 조건을 설정했을 때만 내보냅니다.");
+    warnings.push("GUI 열기 조건 실패 메시지는 GUI 열기 권한, 필요 아이템 또는 필요 금액을 설정했을 때만 내보냅니다.");
   }
 
 
