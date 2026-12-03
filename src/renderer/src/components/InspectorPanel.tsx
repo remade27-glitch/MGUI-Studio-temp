@@ -9,7 +9,7 @@ interface InspectorPanelProps {
   itemTextures: Record<string, string[]>;
   itemRenderNotes: Record<string, string>;
   itemLabels: Record<string, string>;
-  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows" | "openPermission" | "openCommandAliases" | "args" | "argumentRegexes" | "argumentRegexDenyMessage" | "argumentAllowedValues" | "argumentAllowedValuesDenyMessage" | "argumentLengthRules" | "argumentLengthDenyMessage" | "argumentNumberRules" | "argumentNumberDenyMessage" | "argsUsageMessage" | "argumentsSupportPlaceholders" | "parsePlaceholdersAfterArguments" | "registerCommand" | "bypassOpenRequirements" | "updateInterval" | "refresh" | "refreshInterval" | "openCommands" | "closeCommands">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
+  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows" | "openPermission" | "openCommandAliases" | "args" | "argumentRegexes" | "argumentRegexDenyMessage" | "argumentAllowedValues" | "argumentAllowedValuesDenyMessage" | "argumentObjectTypes" | "argumentObjectDenyMessage" | "argumentLengthRules" | "argumentLengthDenyMessage" | "argumentNumberRules" | "argumentNumberDenyMessage" | "argsUsageMessage" | "argumentsSupportPlaceholders" | "parsePlaceholdersAfterArguments" | "registerCommand" | "bypassOpenRequirements" | "updateInterval" | "refresh" | "refreshInterval" | "openCommands" | "closeCommands">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
   onPlayerInventoryToggle: (enabled: boolean) => void;
   onSlotChange: (patch: Partial<GuiSlot>) => void;
   onSlotIndexChange: (nextIndex: number) => void;
@@ -1939,6 +1939,37 @@ function InspectorPanelComponent({
               />
             </Field>
             <div className="inspector-tip">허용 목록에 없는 값을 입력했을 때 보여줄 메시지입니다. 비워 두면 기본 안내 메시지를 사용합니다.</div>
+            <Field label="명령어 인수 객체 유형 검사">
+              <textarea
+                rows={3}
+                value={Object.entries(document.argumentObjectTypes ?? {}).map(([name, objectType]) => `${name}=${objectType}`).join("\n")}
+                onChange={(event) => {
+                  const next: Record<string, "int" | "double" | "uuid" | "player"> = {};
+                  for (const line of event.target.value.split("\n")) {
+                    const separator = line.indexOf("=");
+                    if (separator <= 0) continue;
+                    const name = line.slice(0, separator).trim();
+                    const objectType = line.slice(separator + 1).trim().toLowerCase();
+                    if (/^[A-Za-z0-9_-]{1,32}$/.test(name) && ["int", "double", "uuid", "player"].includes(objectType)) {
+                      next[name] = objectType as "int" | "double" | "uuid" | "player";
+                    }
+                  }
+                  onDocumentChange({ argumentObjectTypes: next });
+                }}
+                placeholder={"player=player\ncount=int\namount=double\nid=uuid"}
+                spellCheck={false}
+              />
+            </Field>
+            <div className="inspector-tip">인수이름=유형 형식으로 입력합니다. int는 정수, double은 소수 포함 숫자, uuid는 UUID, player는 플레이어 이름 또는 UUID인지 검사합니다. 기존 정규식·허용 값·글자 수·숫자 범위 검사와 함께 적용됩니다.</div>
+            <Field label="객체 유형 검사 실패 안내 메시지 (선택)">
+              <input
+                value={document.argumentObjectDenyMessage ?? ""}
+                maxLength={256}
+                onChange={(event) => onDocumentChange({ argumentObjectDenyMessage: event.target.value })}
+                placeholder="입력한 값의 유형이 올바르지 않습니다."
+              />
+            </Field>
+            <div className="inspector-tip">객체 유형 검사에 실패했을 때 보여줄 메시지입니다. 비워 두면 기본 안내 메시지를 사용합니다.</div>
             <Field label="명령어 인수 글자 수 검사 (최소,최대)">
               <textarea
                 rows={3}
