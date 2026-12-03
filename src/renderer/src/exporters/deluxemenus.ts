@@ -1421,6 +1421,15 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     if (itemModel) lines.push(`    item_model: ${quoteYaml(itemModel)}`);
     const tooltipStyle = tooltipStyles.get(slot.id);
     if (tooltipStyle) lines.push(`    tooltip_style: ${quoteYaml(tooltipStyle)}`);
+    const rgb = typeof slot.rgb === "string" ? slot.rgb.trim() : "";
+    if (rgb) {
+      if (/^#[0-9A-Fa-f]{6}$/.test(rgb)) {
+        const channels = [1, 3, 5].map((index) => parseInt(rgb.slice(index, index + 2), 16));
+        lines.push(`    rgb: ${channels.join(", ")}`);
+      } else {
+        warnings.push(`슬롯 ${slot.slotIndex}: RGB 색상은 #RRGGBB 형식이어야 하므로 제외했습니다.`);
+      }
+    }
     const rarity = typeof slot.rarity === "string" ? slot.rarity.trim().toUpperCase() : "";
     if (rarity) {
       if (["COMMON", "UNCOMMON", "RARE", "EPIC"].includes(rarity)) {
@@ -1558,6 +1567,15 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
           warnings.push(`슬롯 ${slot.slotIndex}: ${alternate.index + 1}번 대체 아이템 툴팁 스타일 키가 올바르지 않아 제외했습니다. mypack:custom_tooltip 형식으로 입력해 주세요.`);
         } else {
           lines.push(`    tooltip_style: ${quoteYaml(alternateTooltipStyle)}`);
+        }
+      }
+      const alternateRgb = typeof variant.rgb === "string" ? variant.rgb.trim() : "";
+      if (alternateRgb) {
+        if (/^#[0-9A-Fa-f]{6}$/.test(alternateRgb)) {
+          const channels = [1, 3, 5].map((index) => parseInt(alternateRgb.slice(index, index + 2), 16));
+          lines.push(`    rgb: ${channels.join(", ")}`);
+        } else {
+          warnings.push(`슬롯 ${slot.slotIndex}: ${alternate.index + 1}번 대체 아이템 RGB 색상은 #RRGGBB 형식이어야 하므로 제외했습니다.`);
         }
       }
       const alternateRarity = typeof variant.rarity === "string" ? variant.rarity.trim().toUpperCase() : "";
