@@ -498,7 +498,23 @@ function AlternateItemEditor({
                 placeholder="예: 1001"
               />
             </Field>
-            <div className="inspector-tip">기존 숫자형 CustomModelData 모델을 사용하는 리소스팩용입니다. Minecraft 1.21.4 이상에서 새로 제작하는 리소스팩은 위의 아이템 모델 키 방식을 권장합니다.</div>
+            <div className="inspector-tip">기존 숫자형 CustomModelData 모델을 사용하는 리소스팩용입니다. Minecraft 1.21.4 이상에서 새로 제작하는 리소스팩은 새 구성요소 방식을 권장합니다.</div>
+            <div className="inspector-item-enchantments">
+              <h4>최신 CustomModelData 구성요소 (1.21.4+)</h4>
+              <Field label="문자열 (strings · 한 줄에 하나씩)">
+                <textarea rows={2} value={(variant.modelDataComponent?.strings ?? []).join("\n")} onChange={(event) => updateVariant(index, { modelDataComponent: { ...variant.modelDataComponent, strings: event.target.value.split(/\r?\n/).filter((line) => line.trim()).slice(0, 20) } })} placeholder={"variant_a\nvariant_b"} />
+              </Field>
+              <Field label="소수 값 (floats · 한 줄에 하나씩)">
+                <textarea rows={2} value={(variant.modelDataComponent?.floats ?? []).join("\n")} onChange={(event) => updateVariant(index, { modelDataComponent: { ...variant.modelDataComponent, floats: event.target.value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(0, 20) } })} placeholder={"0.25\n1.0"} />
+              </Field>
+              <Field label="참/거짓 값 (flags · true 또는 false)">
+                <textarea rows={2} value={(variant.modelDataComponent?.flags ?? []).join("\n")} onChange={(event) => updateVariant(index, { modelDataComponent: { ...variant.modelDataComponent, flags: event.target.value.split(/\r?\n/).map((line) => line.trim().toLowerCase()).filter(Boolean).slice(0, 20) } })} placeholder={"true\nfalse"} />
+              </Field>
+              <Field label="색상 값 (colors · R, G, B)">
+                <textarea rows={2} value={(variant.modelDataComponent?.colors ?? []).join("\n")} onChange={(event) => updateVariant(index, { modelDataComponent: { ...variant.modelDataComponent, colors: event.target.value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(0, 20) } })} placeholder={"255, 255, 255\n0, 0, 0"} />
+              </Field>
+              <div className="inspector-tip">문자열·소수·참/거짓·RGB 색상값을 순서대로 저장합니다. 각 항목은 최대 20개까지 입력할 수 있습니다. Minecraft 1.21.4 이상에서 사용하세요.</div>
+            </div>
             <Field label="대체 아이템 손상도 (Damage)">
               <input
                 type="number"
@@ -1440,7 +1456,23 @@ function InspectorPanelComponent({
                       placeholder="예: 1001"
                     />
                   </Field>
-                  <div className="inspector-tip">기존 숫자형 CustomModelData 모델을 사용하는 리소스팩용입니다. Minecraft 1.21.4 이상에서 새로 제작하는 리소스팩은 위의 아이템 모델 키 방식을 권장합니다.</div>
+                  <div className="inspector-tip">기존 숫자형 CustomModelData 모델을 사용하는 리소스팩용입니다. Minecraft 1.21.4 이상에서 새로 제작하는 리소스팩은 새 구성요소 방식을 권장합니다.</div>
+                  <div className="inspector-item-enchantments">
+                    <h4>최신 CustomModelData 구성요소 (1.21.4+)</h4>
+                    <Field label="문자열 (strings · 한 줄에 하나씩)">
+                      <textarea rows={2} value={(slot.modelDataComponent?.strings ?? []).join("\n")} onChange={(event) => onSlotChange({ modelDataComponent: { ...slot.modelDataComponent, strings: event.target.value.split(/\r?\n/).filter((line) => line.trim()).slice(0, 20) } })} placeholder={"variant_a\nvariant_b"} />
+                    </Field>
+                    <Field label="소수 값 (floats · 한 줄에 하나씩)">
+                      <textarea rows={2} value={(slot.modelDataComponent?.floats ?? []).join("\n")} onChange={(event) => onSlotChange({ modelDataComponent: { ...slot.modelDataComponent, floats: event.target.value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(0, 20) } })} placeholder={"0.25\n1.0"} />
+                    </Field>
+                    <Field label="참/거짓 값 (flags · true 또는 false)">
+                      <textarea rows={2} value={(slot.modelDataComponent?.flags ?? []).join("\n")} onChange={(event) => onSlotChange({ modelDataComponent: { ...slot.modelDataComponent, flags: event.target.value.split(/\r?\n/).map((line) => line.trim().toLowerCase()).filter(Boolean).slice(0, 20) } })} placeholder={"true\nfalse"} />
+                    </Field>
+                    <Field label="색상 값 (colors · R, G, B)">
+                      <textarea rows={2} value={(slot.modelDataComponent?.colors ?? []).join("\n")} onChange={(event) => onSlotChange({ modelDataComponent: { ...slot.modelDataComponent, colors: event.target.value.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(0, 20) } })} placeholder={"255, 255, 255\n0, 0, 0"} />
+                    </Field>
+                    <div className="inspector-tip">문자열·소수·참/거짓·RGB 색상값을 순서대로 저장합니다. 각 항목은 최대 20개까지 입력할 수 있습니다. Minecraft 1.21.4 이상에서 사용하세요.</div>
+                  </div>
                   <Field label="아이템 손상도 (Damage)">
                     <input
                       type="number"
