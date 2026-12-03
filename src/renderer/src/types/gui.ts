@@ -523,6 +523,8 @@ export interface GuiDocument {
   openRequirementPlaceholderMaxLength?: number;
   /** Java object type required for the GUI-open placeholder result. */
   openRequirementPlaceholderObjectType?: "INT" | "DOUBLE" | "PLAYER" | "UUID";
+  /** Numeric comparison applied to the GUI-open placeholder result. */
+  openRequirementPlaceholderComparator?: ">" | ">=" | "==" | "<=" | "<";
   /** Message shown when GUI open requirements are not met. */
   openRequirementDenyMessage?: string;
   /** Additional aliases accepted by DeluxeMenus open_command. */
