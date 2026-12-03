@@ -478,6 +478,8 @@ export interface GuiDocument {
   openCommandAliases?: string[];
   /** Whether DeluxeMenus should register these commands with the server. */
   registerCommand?: boolean;
+  /** Allow players with the DeluxeMenus bypass permission to ignore open requirements. */
+  bypassOpenRequirements?: boolean;
   /** Placeholder refresh interval in seconds for items marked update: true. */
   updateInterval?: number;
   /** Commands run once when this menu opens (DeluxeMenus action lines). */
@@ -1050,6 +1052,7 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     openPermission: typeof data.openPermission === "string" ? data.openPermission.slice(0, 128) : "",
     openCommandAliases: Array.isArray(data.openCommandAliases) ? data.openCommandAliases.filter((entry): entry is string => typeof entry === "string").slice(0, 31).map((entry) => entry.slice(0, 128)) : [],
     registerCommand: data.registerCommand === true,
+    bypassOpenRequirements: data.bypassOpenRequirements === true,
     updateInterval: Number.isFinite(Number(data.updateInterval)) ? Math.max(1, Math.min(3600, Math.round(Number(data.updateInterval)))) : 10,
     openCommands: Array.isArray(data.openCommands) ? data.openCommands.filter((entry): entry is string => typeof entry === "string").slice(0, 32).map((entry) => entry.slice(0, 512)) : [],
     closeCommands: Array.isArray(data.closeCommands) ? data.closeCommands.filter((entry): entry is string => typeof entry === "string").slice(0, 32).map((entry) => entry.slice(0, 512)) : [],
