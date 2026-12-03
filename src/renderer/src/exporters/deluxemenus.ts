@@ -1711,6 +1711,10 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     }
     if (slot.unbreakable === true) lines.push("    unbreakable: true");
     if (slot.hideTooltip === true) lines.push("    hide_tooltip: true");
+    if (slot.hideAttributes === true) lines.push("    hide_attributes: true");
+    if (slot.hideEnchantments === true) lines.push("    hide_enchantments: true");
+    if (slot.hideEffects === true) lines.push("    hide_effects: true");
+    if (slot.hideUnbreakable === true) lines.push("    hide_unbreakable: true");
     if (displayName) lines.push(`    display_name: ${quoteYaml(displayName)}`);
     if (slot.lore.length > 0) {
       lines.push("    lore:");
