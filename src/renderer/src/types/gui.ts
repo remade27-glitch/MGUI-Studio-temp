@@ -502,6 +502,10 @@ export interface GuiDocument {
   openRequirementNearDistance?: number;
   /** JavaScript expression that must return true to allow this GUI to open. */
   openRequirementJavascriptExpression?: string;
+  /** List of permissions checked when opening this GUI. */
+  openRequirementPermissions?: string[];
+  /** Minimum number of listed permissions required; omitted means all. */
+  openRequirementPermissionMinimum?: number;
   /** PlaceholderAPI value that must match to open this GUI. */
   openRequirementPlaceholderInput?: string;
   /** Expected value for the GUI open placeholder requirement. */
@@ -1126,6 +1130,12 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     openRequirementItemAmount: Number.isFinite(Number(data.openRequirementItemAmount)) ? Math.max(1, Math.min(64, Math.round(Number(data.openRequirementItemAmount)))) : 1,
     openRequirementDenyMessage: typeof data.openRequirementDenyMessage === "string" ? data.openRequirementDenyMessage.slice(0, 256) : "",
     openRequirementJavascriptExpression: typeof data.openRequirementJavascriptExpression === "string" ? data.openRequirementJavascriptExpression.slice(0, 1024) : "",
+    openRequirementPermissions: Array.isArray(data.openRequirementPermissions)
+      ? [...new Set(data.openRequirementPermissions.filter((entry): entry is string => typeof entry === "string").map((entry) => entry.trim()).filter(Boolean))].slice(0, 32)
+      : [],
+    openRequirementPermissionMinimum: typeof data.openRequirementPermissionMinimum === "number" && Number.isInteger(data.openRequirementPermissionMinimum) && data.openRequirementPermissionMinimum >= 1 && data.openRequirementPermissionMinimum <= 32
+      ? data.openRequirementPermissionMinimum
+      : undefined,
     openCommandAliases: Array.isArray(data.openCommandAliases) ? data.openCommandAliases.filter((entry): entry is string => typeof entry === "string").slice(0, 31).map((entry) => entry.slice(0, 128)) : [],
     args: Array.isArray(data.args) ? data.args.filter((entry): entry is string => typeof entry === "string").slice(0, 16).map((entry) => entry.trim().slice(0, 32)).filter(Boolean) : [],
     argumentRegexes: data.argumentRegexes && typeof data.argumentRegexes === "object" ? Object.fromEntries(Object.entries(data.argumentRegexes).filter(([name, pattern]) => /^[A-Za-z0-9_-]{1,32}$/.test(name) && typeof pattern === "string").slice(0, 16).map(([name, pattern]) => [name, pattern.slice(0, 256)])) : {},
