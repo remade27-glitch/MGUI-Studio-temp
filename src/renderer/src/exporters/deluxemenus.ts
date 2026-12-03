@@ -1616,6 +1616,14 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     } else {
       lines.push(`    slot: ${slot.slotIndex}`);
     }
+    if (slot.priority !== undefined) {
+      const priority = Number(slot.priority);
+      if (Number.isInteger(priority) && priority >= 0 && priority <= 2147483647) {
+        lines.push(`    priority: ${priority}`);
+      } else {
+        warnings.push(`슬롯 ${slot.slotIndex}: 표시 우선순위는 0~2,147,483,647 사이의 정수여야 하므로 제외했습니다.`);
+      }
+    }
     if (isPlaceholderUpdateEnabled(slot)) lines.push("    update: true");
     const dynamicAmount = dynamicAmounts.get(slot.id);
     if (dynamicAmount) {
