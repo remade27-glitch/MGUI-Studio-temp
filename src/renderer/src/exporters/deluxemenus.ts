@@ -1,4 +1,4 @@
-import { GUI_BANNER_DYE_COLORS, type ActionType, type GuiButtonObject, type GuiClickRequirement, type GuiClickRequirementSide, type GuiDocument, type GuiSlot } from "../types/gui";
+import { GUI_BANNER_DYE_COLORS, type ActionType, type GuiButtonObject, type GuiClickRequirement, type GuiClickRequirementSide, type GuiCustomModelDataComponent, type GuiDocument, type GuiSlot } from "../types/gui";
 
 export interface DeluxeMenusExportResult {
   yaml: string;
@@ -12,6 +12,65 @@ function quoteYaml(value: string): string {
   // JSON string scalars are valid YAML double-quoted scalars and correctly
   // escape quotes, backslashes, and line breaks.
   return JSON.stringify(value);
+}
+
+function appendCustomModelDataComponent(
+  lines: string[],
+  component: GuiCustomModelDataComponent | undefined,
+  label: string,
+  warnings: string[]
+): void {
+  if (!component) return;
+
+  const strings = (component.strings ?? [])
+    .filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0)
+    .slice(0, 20);
+  const rawFloats = (component.floats ?? []).filter((entry): entry is string => typeof entry === "string");
+  const floats = rawFloats
+    .map((entry) => entry.trim())
+    .filter((entry) => entry.length > 0 && Number.isFinite(Number(entry)))
+    .slice(0, 20);
+  const rawFlags = (component.flags ?? []).filter((entry): entry is string => typeof entry === "string");
+  const flags = rawFlags
+    .map((entry) => entry.trim().toLowerCase())
+    .filter((entry) => entry === "true" || entry === "false")
+    .slice(0, 20);
+  const rawColors = (component.colors ?? []).filter((entry): entry is string => typeof entry === "string");
+  const colors = rawColors
+    .map((entry) => {
+      const channels = entry.split(",").map((part) => part.trim());
+      if (channels.length !== 3 || channels.some((part) => part.length === 0)) return null;
+      const numbers = channels.map(Number);
+      return numbers.every((channel) => Number.isInteger(channel) && channel >= 0 && channel <= 255)
+        ? numbers.join(", ")
+        : null;
+    })
+    .filter((entry): entry is string => entry !== null)
+    .slice(0, 20);
+
+  if (rawFloats.length !== floats.length) warnings.push(`${label}: CustomModelData 소수 값은 숫자로 입력해야 합니다. 잘못된 값은 제외했습니다.`);
+  if (rawFlags.length !== flags.length) warnings.push(`${label}: CustomModelData 참/거짓 값은 true 또는 false만 입력할 수 있습니다. 잘못된 값은 제외했습니다.`);
+  if (rawColors.length !== colors.length) warnings.push(`${label}: CustomModelData 색상은 R, G, B 형식의 0~255 숫자 세 개로 입력해야 합니다. 잘못된 값은 제외했습니다.`);
+
+  if (strings.length + floats.length + flags.length + colors.length === 0) return;
+
+  lines.push("    model_data_component:");
+  if (strings.length > 0) {
+    lines.push("      strings:");
+    for (const entry of strings) lines.push(`        - ${quoteYaml(entry)}`);
+  }
+  if (floats.length > 0) {
+    lines.push("      floats:");
+    for (const entry of floats) lines.push(`        - ${quoteYaml(entry)}`);
+  }
+  if (flags.length > 0) {
+    lines.push("      flags:");
+    for (const entry of flags) lines.push(`        - ${quoteYaml(entry)}`);
+  }
+  if (colors.length > 0) {
+    lines.push("      colors:");
+    for (const entry of colors) lines.push(`        - ${quoteYaml(entry)}`);
+  }
 }
 
 function normalizeBannerMetaEntries(value: unknown): string[] {
@@ -1504,6 +1563,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
         warnings.push(`슬롯 ${slot.slotIndex}: CustomModelData는 0~2,147,483,647 사이의 정수여야 하므로 제외했습니다.`);
       }
     }
+    appendCustomModelDataComponent(lines, slot.modelDataComponent, `슬롯 ${slot.slotIndex}`, warnings);
     if (slot.damage !== undefined) {
       const damage = Number(slot.damage);
       if (Number.isInteger(damage) && damage >= 0 && damage <= 2147483647) {
@@ -1656,6 +1716,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
           warnings.push(`슬롯 ${slot.slotIndex}: ${alternate.index + 1}번 대체 아이템 CustomModelData는 0~2,147,483,647 사이의 정수여야 하므로 제외했습니다.`);
         }
       }
+      appendCustomModelDataComponent(lines, variant.modelDataComponent, `슬롯 ${slot.slotIndex} ${alternate.index + 1}번 대체 아이템`, warnings);
       if (variant.damage !== undefined) {
         const alternateDamage = Number(variant.damage);
         if (Number.isInteger(alternateDamage) && alternateDamage >= 0 && alternateDamage <= 2147483647) {
