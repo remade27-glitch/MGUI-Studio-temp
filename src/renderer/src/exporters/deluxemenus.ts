@@ -1867,12 +1867,28 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
   const rawOpenPlaceholderObjectType = typeof document.openRequirementPlaceholderObjectType === "string"
     ? document.openRequirementPlaceholderObjectType.trim().toUpperCase()
     : "";
+  const rawOpenPlaceholderComparator = document.openRequirementPlaceholderComparator;
   const hasOpenPlaceholderLengthRule = rawOpenPlaceholderMinLength !== undefined || rawOpenPlaceholderMaxLength !== undefined;
-  if (rawOpenPlaceholderInput || rawOpenPlaceholderOutput || rawOpenPlaceholderRegex || hasOpenPlaceholderLengthRule || rawOpenPlaceholderObjectType) {
+  if (rawOpenPlaceholderInput || rawOpenPlaceholderOutput || rawOpenPlaceholderRegex || hasOpenPlaceholderLengthRule || rawOpenPlaceholderObjectType || rawOpenPlaceholderComparator) {
     if (!rawOpenPlaceholderInput) {
       warnings.push("GUI 열기 플레이스홀더 조건에는 플레이스홀더 입력이 필요합니다.");
     } else if (rawOpenPlaceholderInput.length > 256 || rawOpenPlaceholderOutput.length > 256 || rawOpenPlaceholderRegex.length > 256) {
       warnings.push("GUI 열기 플레이스홀더 입력·일치 값·정규식은 각각 256자 이내여야 합니다.");
+    } else if (rawOpenPlaceholderComparator) {
+      const validComparator = [">", ">=", "==", "<=", "<"].includes(rawOpenPlaceholderComparator);
+      const numericOutput = rawOpenPlaceholderOutput === "" ? Number.NaN : Number(rawOpenPlaceholderOutput);
+      if (!validComparator) {
+        warnings.push("GUI 열기 플레이스홀더 숫자 비교 연산자는 >, >=, ==, <=, < 중 하나여야 합니다.");
+      } else if (!Number.isFinite(numericOutput)) {
+        warnings.push("GUI 열기 플레이스홀더 숫자 비교의 일치 값은 유효한 숫자로 입력해 주세요.");
+      } else {
+        openRequirementLines.push(
+          "    mgui_open_placeholder_number:",
+          '      type: "' + rawOpenPlaceholderComparator + '"',
+          "      input: " + quoteYaml(rawOpenPlaceholderInput),
+          "      output: " + quoteYaml(rawOpenPlaceholderOutput)
+        );
+      }
     } else if (hasOpenPlaceholderLengthRule) {
       const validLengthRange = Number.isInteger(rawOpenPlaceholderMinLength) && Number.isInteger(rawOpenPlaceholderMaxLength)
         && Number(rawOpenPlaceholderMinLength) >= 0 && Number(rawOpenPlaceholderMaxLength) <= 1024
