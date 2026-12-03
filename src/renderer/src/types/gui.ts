@@ -478,6 +478,23 @@ export interface GuiDocument {
   openRequirementItemMaterial?: string;
   /** Minimum amount of the required item. */
   openRequirementItemAmount?: number;
+  /** Optional legacy item durability/data value required by the GUI-open item check. */
+  openRequirementItemData?: number;
+  /** Optional CustomModelData value required by the GUI-open item check. */
+  openRequirementItemModelData?: number;
+  /** Optional exact or partial display name required on the GUI-open item. */
+  openRequirementItemName?: string;
+  /** Optional lore lines required on the GUI-open item. */
+  openRequirementItemLore?: string[];
+  openRequirementItemNameContains?: boolean;
+  openRequirementItemNameIgnoreCase?: boolean;
+  openRequirementItemLoreContains?: boolean;
+  /** Only match items without custom model data, display name, or lore. */
+  openRequirementItemStrict?: boolean;
+  /** Also search player armor slots when checking the required item. */
+  openRequirementItemArmor?: boolean;
+  /** Also search player offhand when checking the required item. */
+  openRequirementItemOffhand?: boolean;
   /** Minimum Vault balance required to open this GUI. */
   openRequirementMoneyAmount?: number;
   /** Minimum experience points or levels required to open this GUI. */
