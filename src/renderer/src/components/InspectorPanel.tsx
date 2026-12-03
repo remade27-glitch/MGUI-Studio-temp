@@ -2147,6 +2147,15 @@ function InspectorPanelComponent({
               />
             </Field>
             <div className="inspector-tip">입력하면 위의 일치 값·포함·대소문자 비교 옵션보다 정규식 검사가 우선 적용됩니다. 예시 패턴은 영문·숫자·밑줄로 된 3~16자 값을 검사합니다. 전체 문자열 형식을 검사하려면 ^와 $를 함께 사용하세요. Java 정규식 문법을 사용하며 최대 256자입니다.</div>
+            <label className="inspector-checkbox">
+              <input
+                type="checkbox"
+                checked={document.openRequirementPlaceholderRegexNotMatches === true}
+                onChange={(event) => onDocumentChange({ openRequirementPlaceholderRegexNotMatches: event.target.checked })}
+              />
+              <strong>정규식 불일치 검사: 패턴과 일치하지 않을 때 통과</strong>
+            </label>
+            <div className="inspector-tip">체크하면 위에 입력한 정규식과 플레이스홀더 결과가 일치하지 않을 때 조건을 통과합니다. 정규식 패턴을 입력해야 적용됩니다.</div>
             <Field label="플레이스홀더 최소 글자 수 (선택)">
               <input
                 type="number"
