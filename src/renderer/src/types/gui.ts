@@ -480,6 +480,8 @@ export interface GuiDocument {
   args?: string[];
   /** Message displayed when required command arguments are missing. */
   argsUsageMessage?: string;
+  /** Allow PlaceholderAPI placeholders inside arguments; disabled by default for security. */
+  argumentsSupportPlaceholders?: boolean;
   /** Whether DeluxeMenus should register these commands with the server. */
   registerCommand?: boolean;
   /** Allow players with the DeluxeMenus bypass permission to ignore open requirements. */
@@ -1057,6 +1059,7 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     openCommandAliases: Array.isArray(data.openCommandAliases) ? data.openCommandAliases.filter((entry): entry is string => typeof entry === "string").slice(0, 31).map((entry) => entry.slice(0, 128)) : [],
     args: Array.isArray(data.args) ? data.args.filter((entry): entry is string => typeof entry === "string").slice(0, 16).map((entry) => entry.trim().slice(0, 32)).filter(Boolean) : [],
     argsUsageMessage: typeof data.argsUsageMessage === "string" ? data.argsUsageMessage.slice(0, 256) : "",
+    argumentsSupportPlaceholders: data.argumentsSupportPlaceholders === true,
     registerCommand: data.registerCommand === true,
     bypassOpenRequirements: data.bypassOpenRequirements === true,
     updateInterval: Number.isFinite(Number(data.updateInterval)) ? Math.max(1, Math.min(3600, Math.round(Number(data.updateInterval)))) : 10,
