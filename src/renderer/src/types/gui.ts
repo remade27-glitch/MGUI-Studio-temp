@@ -490,6 +490,16 @@ export interface GuiDocument {
   openRequirementMetaType?: "STRING" | "DOUBLE" | "LONG" | "INTEGER";
   /** Expected persistent metadata value required to open this GUI. */
   openRequirementMetaValue?: string;
+  /** World name for the GUI open proximity requirement. */
+  openRequirementNearWorld?: string;
+  /** X coordinate for the GUI open proximity requirement. */
+  openRequirementNearX?: number;
+  /** Y coordinate for the GUI open proximity requirement. */
+  openRequirementNearY?: number;
+  /** Z coordinate for the GUI open proximity requirement. */
+  openRequirementNearZ?: number;
+  /** Maximum distance from the configured location to open this GUI. */
+  openRequirementNearDistance?: number;
   /** PlaceholderAPI value that must match to open this GUI. */
   openRequirementPlaceholderInput?: string;
   /** Expected value for the GUI open placeholder requirement. */
