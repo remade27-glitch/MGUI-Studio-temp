@@ -568,23 +568,49 @@ function quoteCommand(prefix: string, value: string): string {
 function materialForDeluxeMenus(material: string): { value: string; customNamespace: boolean } {
   const normalized = material.trim();
   const lower = normalized.toLowerCase();
-  // DeluxeMenus special head materials are identifiers, not Bukkit Materials.
-  // Preserve their required lowercase prefixes and user-provided payloads.
-  if (lower.startsWith("head-") || lower.startsWith("basehead-") || lower.startsWith("hdb-")) {
-    const prefixEnd = normalized.indexOf("-");
-    return { value: normalized.slice(0, prefixEnd).toLowerCase() + normalized.slice(prefixEnd), customNamespace: false };
+
+  // DeluxeMenus dynamic player equipment/material identifiers must remain lowercase.
+  const dynamicPlayerMaterials = new Set([
+    "main_hand", "off_hand", "armor_helmet", "armor_chestplate", "armor_leggings", "armor_boots"
+  ]);
+  if (dynamicPlayerMaterials.has(lower)) return { value: lower, customNamespace: true };
+
+  // These identifiers use a lowercase DeluxeMenus prefix followed by a case-sensitive payload.
+  const specialPrefixes = [
+    "head-", "basehead-", "hdb-", "texture-", "oraxen-", "nexo-",
+    "executableitems-", "executableblocks-", "simpleitemgenerator-", "placeholder-"
+  ];
+  const matchedPrefix = specialPrefixes.find((prefix) => lower.startsWith(prefix));
+  if (matchedPrefix) {
+    return {
+      value: matchedPrefix + normalized.slice(matchedPrefix.length),
+      customNamespace: !["head-", "basehead-", "hdb-"].includes(matchedPrefix)
+    };
   }
+
   if (lower.startsWith("minecraft:")) {
     return { value: normalized.slice("minecraft:".length).toUpperCase(), customNamespace: false };
   }
-  if (normalized.includes(":")) return { value: normalized, customNamespace: true };
+  if (normalized.includes(":")) {
+    const colonIndex = normalized.indexOf(":");
+    const prefix = normalized.slice(0, colonIndex);
+    const payload = normalized.slice(colonIndex + 1);
+    const canonicalPrefix = /^(itemsadder-|mmoitems-)/i.test(prefix)
+      ? prefix.toLowerCase()
+      : prefix;
+    return { value: canonicalPrefix + ":" + payload, customNamespace: true };
+  }
   return { value: normalized.toUpperCase(), customNamespace: false };
 }
 
 function isValidDeluxeMenusMaterial(value: string): boolean {
-  if (/^head-[A-Za-z0-9_%.-]+$/.test(value)) return true;
+  if (/^head-(?:[A-Za-z0-9_.-]+|%[^%\\s]+%|\\{[A-Za-z0-9_.-]+\\})$/.test(value)) return true;
   if (/^basehead-[A-Za-z0-9+/=_-]+$/.test(value)) return true;
-  if (/^hdb-\d+$/.test(value)) return true;
+  if (/^hdb-\\d+$/.test(value)) return true;
+  if (/^texture-[A-Za-z0-9_./-]+$/.test(value)) return true;
+  if (/^(?:oraxen|nexo|executableitems|executableblocks|simpleitemgenerator)-[A-Za-z0-9_.-]+$/.test(value)) return true;
+  if (/^placeholder-%[^%\\s]+%$/.test(value)) return true;
+  if (/^(?:main_hand|off_hand|armor_helmet|armor_chestplate|armor_leggings|armor_boots)$/.test(value)) return true;
   return /^[A-Z0-9_]+$/.test(value) || /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(value);
 }
 
@@ -781,7 +807,7 @@ function applySingleConfiguredClickRequirement(
     case "does_not_have_item": {
       const material = materialForDeluxeMenus(input);
       const amount = Number(requirement.amount);
-      if (!material.value || !/^[a-zA-Z0-9_:-]+$/.test(material.value)) {
+      if (!material.value || !isValidDeluxeMenusMaterial(material.value)) {
         warnings.push(`슬롯 ${slot.slotIndex}: ${sideSettings.label} 조건의 아이템 Material 형식이 올바르지 않습니다.`);
         return result;
       }
@@ -1164,7 +1190,7 @@ function buildViewRequirementBlock(
     case "does_not_have_item": {
       const material = materialForDeluxeMenus(input);
       const amount = Number(requirement.amount);
-      if (!material.value || !/^[a-zA-Z0-9_:-]+$/.test(material.value)) return invalid("아이템 Material 형식이 올바르지 않습니다.");
+      if (!material.value || !isValidDeluxeMenusMaterial(material.value)) return invalid("아이템 Material 형식이 올바르지 않습니다.");
       if (!Number.isInteger(amount) || amount < 1 || amount > 2304) return invalid("아이템 수량은 1~2304 사이의 정수여야 합니다.");
       block.push(
         `          type: ${quoteYaml(requirement.type === "has_item" ? "has item" : "!has item")}`,
