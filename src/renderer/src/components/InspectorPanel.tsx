@@ -2104,11 +2104,26 @@ function InspectorPanelComponent({
               <input
                 type="checkbox"
                 checked={document.openRequirementPlaceholderContains === true}
-                onChange={(event) => onDocumentChange({ openRequirementPlaceholderContains: event.target.checked })}
+                onChange={(event) => onDocumentChange({
+                  openRequirementPlaceholderContains: event.target.checked,
+                  openRequirementPlaceholderNotContains: event.target.checked ? false : document.openRequirementPlaceholderNotContains
+                })}
               />
               <strong>포함 검사 사용: 결과에 일치 값이 들어 있는지 확인</strong>
             </label>
             <div className="inspector-tip">체크하면 전체 결과가 일치할 필요 없이, 플레이스홀더 결과 문자열 안에 위의 일치 값이 포함되기만 해도 통과합니다. 예: 결과 survival_world, 일치 값 world.</div>
+            <label className="inspector-checkbox">
+              <input
+                type="checkbox"
+                checked={document.openRequirementPlaceholderNotContains === true}
+                onChange={(event) => onDocumentChange({
+                  openRequirementPlaceholderNotContains: event.target.checked,
+                  openRequirementPlaceholderContains: event.target.checked ? false : document.openRequirementPlaceholderContains
+                })}
+              />
+              <strong>포함하지 않음 검사: 결과에 일치 값이 없을 때 통과</strong>
+            </label>
+            <div className="inspector-tip">체크하면 플레이스홀더 결과 문자열에 위의 일치 값이 포함되지 않을 때 조건을 통과합니다. 예: 결과 survival_world, 일치 값 nether.</div>
             <Field label="플레이스홀더 정규식 패턴 (선택)">
               <input
                 value={document.openRequirementPlaceholderRegex ?? ""}
