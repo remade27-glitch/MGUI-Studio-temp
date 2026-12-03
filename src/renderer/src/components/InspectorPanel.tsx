@@ -1410,6 +1410,22 @@ function InspectorPanelComponent({
                   </Field>
                   <div className="inspector-tip">플레이어 머리도 사용할 수 있습니다: head-%player_name% (접속한 플레이어), head-Notch (특정 플레이어), hdb-12345 (HeadDatabase 플러그인 ID), basehead-Base64텍스처. HDB 형식은 서버에 HeadDatabase 플러그인이 필요합니다.</div>
                   <div className="inspector-section">
+                    <h3>사용자 지정 NBT 태그</h3>
+                    <Field label="문자열 태그 (한 줄에 하나 · 키:값)">
+                      <textarea rows={2} value={(slot.nbtStrings ?? []).join("\n")} onChange={(event) => onSlotChange({ nbtStrings: event.target.value.split(/\r?\n/).slice(0, 20) })} placeholder={"CustomName:Legendary"} />
+                    </Field>
+                    <Field label="정수 태그 (32비트 · 키:값)">
+                      <textarea rows={2} value={(slot.nbtInts ?? []).join("\n")} onChange={(event) => onSlotChange({ nbtInts: event.target.value.split(/\r?\n/).slice(0, 20) })} placeholder={"CustomNumber:100"} />
+                    </Field>
+                    <Field label="짧은 정수 태그 (키:값)">
+                      <textarea rows={2} value={(slot.nbtShorts ?? []).join("\n")} onChange={(event) => onSlotChange({ nbtShorts: event.target.value.split(/\r?\n/).slice(0, 20) })} placeholder={"CustomLevel:5"} />
+                    </Field>
+                    <Field label="바이트 태그 (키:값)">
+                      <textarea rows={2} value={(slot.nbtBytes ?? []).join("\n")} onChange={(event) => onSlotChange({ nbtBytes: event.target.value.split(/\r?\n/).slice(0, 20) })} placeholder={"CustomEnabled:1"} />
+                    </Field>
+                    <div className="inspector-tip">각 줄에 키:값을 입력합니다. 정수는 32비트, 짧은 정수는 -32768~32767, 바이트는 -128~127 범위입니다. 항목별 최대 20개까지 설정할 수 있습니다. DeluxeMenus NBT는 Minecraft 1.21.4 이상에서 지원되지 않습니다.</div>
+                  </div>
+                  <div className="inspector-section">
                     <h3>광원 밝기 설정</h3>
                     <Field label="광원 밝기 (0~15 · LIGHT 전용)">
                       <input type="number" min={0} max={15} step={1} value={slot.lightLevel ?? ""} onChange={(event) => {
@@ -1678,22 +1694,6 @@ function InspectorPanelComponent({
 
             {activeTab === "advanced" && (
               <>
-              <div className="inspector-section">
-                <h3>사용자 지정 NBT 태그</h3>
-                <Field label="문자열 태그 (한 줄에 하나 · 키:값)">
-                  <textarea rows={3} value={(slot.nbtStrings ?? []).join("\n")} onChange={(event) => onSlotChange({ nbtStrings: event.target.value.split(/\r?\n/).slice(0, 20) })} placeholder={"CustomName:Legendary"} />
-                </Field>
-                <Field label="정수 태그 (32비트 · 키:값)">
-                  <textarea rows={3} value={(slot.nbtInts ?? []).join("\n")} onChange={(event) => onSlotChange({ nbtInts: event.target.value.split(/\r?\n/).slice(0, 20) })} placeholder={"CustomNumber:100"} />
-                </Field>
-                <Field label="짧은 정수 태그 (키:값)">
-                  <textarea rows={3} value={(slot.nbtShorts ?? []).join("\n")} onChange={(event) => onSlotChange({ nbtShorts: event.target.value.split(/\r?\n/).slice(0, 20) })} placeholder={"CustomLevel:5"} />
-                </Field>
-                <Field label="바이트 태그 (키:값)">
-                  <textarea rows={3} value={(slot.nbtBytes ?? []).join("\n")} onChange={(event) => onSlotChange({ nbtBytes: event.target.value.split(/\r?\n/).slice(0, 20) })} placeholder={"CustomEnabled:1"} />
-                </Field>
-                <div className="inspector-tip">각 줄에 키:값을 입력합니다. 정수는 32비트, 짧은 정수는 -32768~32767, 바이트는 -128~127 범위입니다. 항목별 최대 20개까지 설정할 수 있습니다. CustomModelData 용도로 NBT를 사용하지 마세요. Minecraft 1.21.4 이상에서는 위의 model_data_component를 사용해야 합니다.</div>
-              </div>
               <div className="inspector-section">
                 <h3>{document.kind === "shop" ? "상점 속성" : `${document.kind} 추가 속성`}</h3>
                 <div className="inspector-subsection">
