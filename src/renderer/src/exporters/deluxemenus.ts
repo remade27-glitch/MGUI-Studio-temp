@@ -1520,7 +1520,15 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       const uniqueAdditionalSlots = [...new Set(parsedAdditionalSlots)].filter((value) => value !== slot.slotIndex);
       if (validAdditionalSlots && uniqueAdditionalSlots.length > 0) {
         const slotSet = [...new Set([slot.slotIndex, ...uniqueAdditionalSlots])].sort((a, b) => a - b);
-        lines.push(`    slots: ${quoteYaml(slotSet.join(", "))}`);
+        const ranges: string[] = [];
+        for (let index = 0; index < slotSet.length;) {
+          let rangeEnd = index;
+          while (rangeEnd + 1 < slotSet.length && slotSet[rangeEnd + 1] === slotSet[rangeEnd] + 1) rangeEnd += 1;
+          ranges.push(rangeEnd > index ? `${slotSet[index]}-${slotSet[rangeEnd]}` : String(slotSet[index]));
+          index = rangeEnd + 1;
+        }
+        lines.push("    slots:");
+        for (const range of ranges) lines.push(`      - ${quoteYaml(range)}`);
       } else if (!validAdditionalSlots) {
         warnings.push(`슬롯 ${slot.slotIndex}: 추가 배치 슬롯은 0~${document.rows * 9 - 1} 범위의 번호 또는 0-8 같은 범위로 입력해야 하므로 제외했습니다.`);
         lines.push(`    slot: ${slot.slotIndex}`);
@@ -1530,7 +1538,6 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     } else {
       lines.push(`    slot: ${slot.slotIndex}`);
     }
-    if (alternateExports.length > 0) lines.push("    priority: 2147483647");
     if (isPlaceholderUpdateEnabled(slot)) lines.push("    update: true");
     const dynamicAmount = dynamicAmounts.get(slot.id);
     if (dynamicAmount) {
