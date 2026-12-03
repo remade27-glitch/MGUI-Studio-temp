@@ -9,7 +9,7 @@ interface InspectorPanelProps {
   itemTextures: Record<string, string[]>;
   itemRenderNotes: Record<string, string>;
   itemLabels: Record<string, string>;
-  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows" | "openPermission" | "openCommandAliases" | "args" | "argumentRegexes" | "argumentRegexDenyMessage" | "argsUsageMessage" | "argumentsSupportPlaceholders" | "parsePlaceholdersAfterArguments" | "registerCommand" | "bypassOpenRequirements" | "updateInterval" | "refresh" | "refreshInterval" | "openCommands" | "closeCommands">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
+  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows" | "openPermission" | "openCommandAliases" | "args" | "argumentRegexes" | "argumentRegexDenyMessage" | "argumentLengthRules" | "argumentLengthDenyMessage" | "argsUsageMessage" | "argumentsSupportPlaceholders" | "parsePlaceholdersAfterArguments" | "registerCommand" | "bypassOpenRequirements" | "updateInterval" | "refresh" | "refreshInterval" | "openCommands" | "closeCommands">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
   onPlayerInventoryToggle: (enabled: boolean) => void;
   onSlotChange: (patch: Partial<GuiSlot>) => void;
   onSlotIndexChange: (nextIndex: number) => void;
@@ -1908,6 +1908,41 @@ function InspectorPanelComponent({
               />
             </Field>
             <div className="inspector-tip">정규식 검사가 실패했을 때 [message] 액션으로 보여줄 공통 안내 문구입니다. 비워 두면 기본 안내 메시지를 사용합니다.</div>
+            <Field label="명령어 인수 글자 수 검사 (최소,최대)">
+              <textarea
+                rows={3}
+                value={Object.entries(document.argumentLengthRules ?? {}).map(([name, rule]) => `${name}=${rule.min ?? ""},${rule.max ?? ""}`).join("\n")}
+                onChange={(event) => {
+                  const next: Record<string, { min?: number; max?: number }> = {};
+                  for (const line of event.target.value.split("\n")) {
+                    const separator = line.indexOf("=");
+                    if (separator <= 0) continue;
+                    const name = line.slice(0, separator).trim();
+                    const [minimumText = "", maximumText = ""] = line.slice(separator + 1).split(",");
+                    const min = minimumText.trim() === "" ? undefined : Number(minimumText.trim());
+                    const max = maximumText.trim() === "" ? undefined : Number(maximumText.trim());
+                    const validMin = min === undefined || (Number.isInteger(min) && min >= 0 && min <= 256);
+                    const validMax = max === undefined || (Number.isInteger(max) && max >= 0 && max <= 256);
+                    if (/^[A-Za-z0-9_-]{1,32}$/.test(name) && validMin && validMax && (min !== undefined || max !== undefined)) {
+                      next[name] = { ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) };
+                    }
+                  }
+                  onDocumentChange({ argumentLengthRules: next });
+                }}
+                placeholder={"player=3,16\npage=1,"}
+                spellCheck={false}
+              />
+            </Field>
+            <div className="inspector-tip">인수이름=최소길이,최대길이 형식으로 입력하세요. 예: player=3,16은 3~16자, page=1,은 최소 1자입니다. 최소 또는 최대 한쪽만 지정할 수 있고 범위는 0~256자입니다. 정규식 검사와 함께 사용할 수 있습니다.</div>
+            <Field label="인수 글자 수가 조건에 맞지 않을 때 안내 메시지 (선택)">
+              <input
+                value={document.argumentLengthDenyMessage ?? ""}
+                maxLength={256}
+                onChange={(event) => onDocumentChange({ argumentLengthDenyMessage: event.target.value })}
+                placeholder="입력한 글자 수가 올바르지 않습니다."
+              />
+            </Field>
+            <div className="inspector-tip">글자 수 검사 실패 시 실행할 메시지입니다. 비워 두면 기본 안내 메시지를 사용합니다.</div>
             <Field label="명령어 인수 안의 PlaceholderAPI 플레이스홀더 (arguments_support_placeholders)">
               <select
                 value={document.argumentsSupportPlaceholders === true ? "true" : "false"}
