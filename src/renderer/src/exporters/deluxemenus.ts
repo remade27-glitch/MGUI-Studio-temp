@@ -1931,9 +1931,11 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
           ? "!string contains"
           : document.openRequirementPlaceholderContains === true
             ? "string contains"
-            : document.openRequirementPlaceholderIgnoreCase === true
-              ? "string equals ignorecase"
-              : "string equals") + '"',
+            : document.openRequirementPlaceholderNotEquals === true
+              ? (document.openRequirementPlaceholderIgnoreCase === true ? "!string equals ignorecase" : "!string equals")
+              : document.openRequirementPlaceholderIgnoreCase === true
+                ? "string equals ignorecase"
+                : "string equals") + '"',
         "      input: " + quoteYaml(rawOpenPlaceholderInput),
         "      output: " + quoteYaml(rawOpenPlaceholderOutput)
       );
