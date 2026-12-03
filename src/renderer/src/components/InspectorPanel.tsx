@@ -415,6 +415,10 @@ function AlternateItemEditor({
             <Field label="대체 아이템 Material">
               <input value={variant.material} onChange={(event) => updateVariant(index, { material: event.target.value })} placeholder="예: DIAMOND" spellCheck={false} />
             </Field>
+            <Field label="대체 아이템 RGB 색상 (선택)">
+              <input type="color" value={variant.rgb ?? "#FFFFFF"} onChange={(event) => updateVariant(index, { rgb: event.target.value.toUpperCase() })} />
+            </Field>
+            <div className="inspector-tip">물약, 효과 화살, 가죽 장비, 폭죽 별 등의 색상을 지정합니다. 기본값은 아이템 종류의 기본 색상입니다.</div>
             <Field label="대체 아이템 희귀도 (선택)">
               <select value={variant.rarity ?? ""} onChange={(event) => updateVariant(index, { rarity: event.target.value ? event.target.value as GuiSlotVariant["rarity"] : undefined })}>
                 <option value="">기본값 사용</option>
@@ -1324,6 +1328,10 @@ function InspectorPanelComponent({
                     />
                   </Field>
                   <div className="inspector-tip">리소스팩에 정의된 아이템 모델의 네임스페이스 키를 지정합니다. Minecraft 1.21.2 이상과 이를 지원하는 DeluxeMenus 버전에서 사용할 수 있습니다.</div>
+                  <Field label="아이템 RGB 색상 (선택)">
+                    <input type="color" value={slot.rgb ?? "#FFFFFF"} onChange={(event) => onSlotChange({ rgb: event.target.value.toUpperCase() })} />
+                  </Field>
+                  <div className="inspector-tip">물약, 효과 화살, 가죽 장비, 폭죽 별 등의 색상을 지정합니다. 기본값은 아이템 종류의 기본 색상입니다.</div>
                   <Field label="아이템 희귀도 (선택)">
                     <select value={slot.rarity ?? ""} onChange={(event) => onSlotChange({ rarity: event.target.value ? event.target.value as GuiSlot["rarity"] : undefined })}>
                       <option value="">기본값 사용</option>
