@@ -1913,7 +1913,15 @@ function InspectorPanelComponent({
                 onChange={(event) => onDocumentChange({ openRequirementPlaceholderOutput: event.target.value })}
               />
             </Field>
-            <div className="inspector-tip">PlaceholderAPI 플레이스홀더 결과가 입력한 값과 정확히 일치해야 GUI가 열립니다. 예: %player_world% = world. PlaceholderAPI와 해당 플레이스홀더 확장 기능이 필요합니다. 기존 열기 조건과 함께 설정하면 모든 조건을 만족해야 합니다.</div>
+            <label className="inspector-checkbox">
+              <input
+                type="checkbox"
+                checked={document.openRequirementPlaceholderIgnoreCase === true}
+                onChange={(event) => onDocumentChange({ openRequirementPlaceholderIgnoreCase: event.target.checked })}
+              />
+              플레이스홀더 비교 시 대소문자 무시
+            </label>
+            <div className="inspector-tip">기본은 대소문자를 구분하는 정확히 일치 비교입니다. 옵션을 켜면 World와 world를 같은 값으로 비교합니다. PlaceholderAPI와 해당 플레이스홀더 확장 기능이 필요합니다. 기존 열기 조건과 함께 설정하면 모든 조건을 만족해야 합니다.</div>
             <Field label="GUI 열기 조건 실패 안내 메시지 (선택)">
               <input
                 value={document.openRequirementDenyMessage ?? ""}
