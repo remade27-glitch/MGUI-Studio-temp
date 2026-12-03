@@ -1378,6 +1378,14 @@ function InspectorPanelComponent({
                     </Field>
                   </div>
                   <div className="read-only-size">표시 크기 18 × 18px · 실제 Minecraft 인벤토리 규칙에 따라 X/Y는 슬롯 번호에서 자동 계산됩니다. 캔버스에서 다른 칸으로 드래그하거나 슬롯 번호를 바꾸세요.</div>
+                  <Field label="추가 배치 슬롯 (선택)">
+                    <input
+                      value={slot.additionalSlots ?? ""}
+                      onChange={(event) => onSlotChange({ additionalSlots: event.target.value })}
+                      placeholder="예: 0-8, 17"
+                    />
+                  </Field>
+                  <div className="inspector-tip">아이템 하나를 여러 칸에 표시합니다. 현재 슬롯 번호를 기준으로 추가할 슬롯 번호나 범위를 쉼표로 구분해 입력하세요. 예: 0-8, 17. YAML 내보내기 시 GUI 크기 밖의 번호와 잘못된 형식은 제외됩니다.</div>
                 </div>
                 <div className="inspector-section">
                   <h3>아이템 표시</h3>
