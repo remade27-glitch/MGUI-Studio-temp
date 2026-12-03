@@ -517,6 +517,8 @@ export interface GuiDocument {
   /** Check whether the placeholder result contains the expected value. */
   openRequirementPlaceholderContains?: boolean;
   openRequirementPlaceholderNotContains?: boolean;
+  /** Require the placeholder result to differ from the expected string. */
+  openRequirementPlaceholderNotEquals?: boolean;
   /** Java regular expression used to validate the placeholder result when configured. */
   openRequirementPlaceholderRegex?: string;
   /** Minimum and maximum character count for the GUI-open placeholder result. */
