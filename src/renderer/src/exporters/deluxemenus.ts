@@ -1727,12 +1727,12 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
   const rawOpenDeniedPermissions = Array.isArray(document.openRequirementDeniedPermissions)
     ? [...new Set(document.openRequirementDeniedPermissions
         .filter((permission): permission is string => typeof permission === "string")
-        .flatMap((permission) => permission.split(/[\\r\\n]+|\\\\[rn]/g))
+        .flatMap((permission) => permission.split(/[\r\n]+|\\[rn]/g))
         .map((permission) => permission.trim())
         .filter(Boolean))]
     : [];
   if (rawOpenDeniedPermissions.length > 0) {
-    const invalidDeniedPermission = rawOpenDeniedPermissions.some((permission) => permission.length > 128 || /\\s/.test(permission));
+    const invalidDeniedPermission = rawOpenDeniedPermissions.some((permission) => permission.length > 128 || /\s/.test(permission));
     if (rawOpenDeniedPermissions.length > 32 || invalidDeniedPermission) {
       warnings.push("GUI 열기 차단 권한은 공백 없이 각각 128자 이내, 최대 32개까지 입력해 주세요. 잘못된 차단 권한 목록은 내보내지 않았습니다.");
     } else {
