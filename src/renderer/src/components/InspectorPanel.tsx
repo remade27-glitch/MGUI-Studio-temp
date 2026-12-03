@@ -1921,7 +1921,15 @@ function InspectorPanelComponent({
               />
               플레이스홀더 비교 시 대소문자 무시
             </label>
-            <div className="inspector-tip">기본은 대소문자를 구분하는 정확히 일치 비교입니다. 옵션을 켜면 World와 world를 같은 값으로 비교합니다. PlaceholderAPI와 해당 플레이스홀더 확장 기능이 필요합니다. 기존 열기 조건과 함께 설정하면 모든 조건을 만족해야 합니다.</div>
+            <label className="inspector-checkbox">
+              <input
+                type="checkbox"
+                checked={document.openRequirementPlaceholderContains === true}
+                onChange={(event) => onDocumentChange({ openRequirementPlaceholderContains: event.target.checked })}
+              />
+              플레이스홀더 결과에 일치 값이 포함되어 있는지 검사
+            </label>
+            <div className="inspector-tip">기본은 정확히 일치 비교입니다. 대소문자 무시는 완전 일치 비교에 적용됩니다. 포함 검사를 켜면 플레이스홀더 결과 안에 일치 값이 들어 있는지 확인하며, 이 검사는 대소문자를 구분합니다. PlaceholderAPI와 해당 플레이스홀더 확장 기능이 필요합니다.</div>
             <Field label="GUI 열기 조건 실패 안내 메시지 (선택)">
               <input
                 value={document.openRequirementDenyMessage ?? ""}
