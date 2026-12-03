@@ -1895,9 +1895,9 @@ function InspectorPanelComponent({
                 value={(document.openRequirementDeniedPermissions ?? []).join("\n")}
                 maxLength={4096}
                 spellCheck={false}
-                placeholder={"myserver.banned\\nmyserver.suspended"}
+                placeholder={"myserver.banned\nmyserver.suspended"}
                 onChange={(event) => {
-                  const permissions = [...new Set(event.target.value.split(/\\r?\\n/).map((entry) => entry.trim()).filter(Boolean))].slice(0, 32);
+                  const permissions = [...new Set(event.target.value.split(/[\r\n]+/).map((entry) => entry.trim()).filter(Boolean))].slice(0, 32);
                   onDocumentChange({ openRequirementDeniedPermissions: permissions });
                 }}
               />
