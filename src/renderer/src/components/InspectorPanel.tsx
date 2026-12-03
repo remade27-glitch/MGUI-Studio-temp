@@ -628,7 +628,9 @@ function AlternateItemEditor({
                       HIDE_UNBREAKABLE: "파괴 불가 정보",
                       HIDE_DESTROYS: "파괴 가능한 블록 정보",
                       HIDE_PLACED_ON: "설치 가능한 블록 정보",
-                      HIDE_POTION_EFFECTS: "물약 효과 정보"
+                      HIDE_POTION_EFFECTS: "물약 효과 정보",
+                      HIDE_DYE: "가죽 장비 염색 색상 정보",
+                      HIDE_ARMOR_TRIM: "방어구 장식(Armor Trim) 정보"
                     }[flag]}
                   </label>
                 );
@@ -1665,7 +1667,9 @@ function InspectorPanelComponent({
                             HIDE_UNBREAKABLE: "파괴 불가 정보",
                             HIDE_DESTROYS: "파괴 가능한 블록 정보",
                             HIDE_PLACED_ON: "설치 가능한 블록 정보",
-                            HIDE_POTION_EFFECTS: "물약 효과 정보"
+                            HIDE_POTION_EFFECTS: "물약 효과 정보",
+                      HIDE_DYE: "가죽 장비 염색 색상 정보",
+                      HIDE_ARMOR_TRIM: "방어구 장식(Armor Trim) 정보"
                           }[flag]}
                         </label>
                       );
