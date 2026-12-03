@@ -9,7 +9,7 @@ interface InspectorPanelProps {
   itemTextures: Record<string, string[]>;
   itemRenderNotes: Record<string, string>;
   itemLabels: Record<string, string>;
-  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows" | "openPermission" | "openCommandAliases" | "args" | "argumentRegexes" | "argumentRegexDenyMessage" | "argumentLengthRules" | "argumentLengthDenyMessage" | "argsUsageMessage" | "argumentsSupportPlaceholders" | "parsePlaceholdersAfterArguments" | "registerCommand" | "bypassOpenRequirements" | "updateInterval" | "refresh" | "refreshInterval" | "openCommands" | "closeCommands">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
+  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows" | "openPermission" | "openCommandAliases" | "args" | "argumentRegexes" | "argumentRegexDenyMessage" | "argumentLengthRules" | "argumentLengthDenyMessage" | "argumentNumberRules" | "argumentNumberDenyMessage" | "argsUsageMessage" | "argumentsSupportPlaceholders" | "parsePlaceholdersAfterArguments" | "registerCommand" | "bypassOpenRequirements" | "updateInterval" | "refresh" | "refreshInterval" | "openCommands" | "closeCommands">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
   onPlayerInventoryToggle: (enabled: boolean) => void;
   onSlotChange: (patch: Partial<GuiSlot>) => void;
   onSlotIndexChange: (nextIndex: number) => void;
@@ -1934,6 +1934,41 @@ function InspectorPanelComponent({
               />
             </Field>
             <div className="inspector-tip">인수이름=최소길이,최대길이 형식으로 입력하세요. 예: player=3,16은 3~16자, page=1,은 최소 1자입니다. 최소 또는 최대 한쪽만 지정할 수 있고 범위는 0~256자입니다. 정규식 검사와 함께 사용할 수 있습니다.</div>
+            <Field label="명령어 인수 숫자 범위 검사 (최소,최대)">
+              <textarea
+                rows={3}
+                value={Object.entries(document.argumentNumberRules ?? {}).map(([name, rule]) => `${name}=${rule.min ?? ""},${rule.max ?? ""}`).join("\n")}
+                onChange={(event) => {
+                  const next: Record<string, { min?: number; max?: number }> = {};
+                  for (const line of event.target.value.split("\n")) {
+                    const separator = line.indexOf("=");
+                    if (separator <= 0) continue;
+                    const name = line.slice(0, separator).trim();
+                    const [minimumText = "", maximumText = ""] = line.slice(separator + 1).split(",");
+                    const min = minimumText.trim() === "" ? undefined : Number(minimumText.trim());
+                    const max = maximumText.trim() === "" ? undefined : Number(maximumText.trim());
+                    const validMin = min === undefined || (Number.isFinite(min) && Math.abs(min) <= 1000000000000);
+                    const validMax = max === undefined || (Number.isFinite(max) && Math.abs(max) <= 1000000000000);
+                    if (/^[A-Za-z0-9_-]{1,32}$/.test(name) && validMin && validMax && (min !== undefined || max !== undefined) && (min === undefined || max === undefined || min <= max)) {
+                      next[name] = { ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) };
+                    }
+                  }
+                  onDocumentChange({ argumentNumberRules: next });
+                }}
+                placeholder={"page=1,100\namount=0.5,64"}
+                spellCheck={false}
+              />
+            </Field>
+            <div className="inspector-tip">인수이름=최소값,최대값 형식으로 숫자 범위를 제한합니다. 예: page=1,100은 1~100, amount=0.5,64는 0.5~64입니다. 최소 또는 최대 한쪽만 지정할 수 있으며 정규식·글자 수 검사와 함께 적용할 수 있습니다. 숫자가 아닌 값은 통과하지 못합니다.</div>
+            <Field label="인수 숫자 범위가 조건에 맞지 않을 때 안내 메시지 (선택)">
+              <input
+                value={document.argumentNumberDenyMessage ?? ""}
+                maxLength={256}
+                onChange={(event) => onDocumentChange({ argumentNumberDenyMessage: event.target.value })}
+                placeholder="입력한 숫자가 허용 범위를 벗어났습니다."
+              />
+            </Field>
+            <div className="inspector-tip">숫자 최소·최대 범위 검사 실패 시 보여줄 메시지입니다. 비워 두면 기본 안내 메시지를 사용합니다.</div>
             <Field label="인수 글자 수가 조건에 맞지 않을 때 안내 메시지 (선택)">
               <input
                 value={document.argumentLengthDenyMessage ?? ""}
