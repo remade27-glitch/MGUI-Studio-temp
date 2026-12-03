@@ -1999,6 +1999,17 @@ function InspectorPanelComponent({
               />
             </Field>
             <div className="inspector-tip">플레이어가 지정한 월드의 좌표에서 설정한 블록 거리 이내에 있을 때만 GUI를 열 수 있습니다. 월드와 X·Y·Z 좌표, 거리를 모두 입력해야 적용됩니다.</div>
+            <Field label="GUI 열기 JavaScript 조건 (선택)">
+              <textarea
+                rows={3}
+                value={document.openRequirementJavascriptExpression ?? ""}
+                maxLength={1024}
+                spellCheck={false}
+                placeholder="예: BukkitPlayer.getLevel() >= 10"
+                onChange={(event) => onDocumentChange({ openRequirementJavascriptExpression: event.target.value })}
+              />
+            </Field>
+            <div className="inspector-tip">JavaScript 식이 true를 반환해야 GUI를 열 수 있습니다. BukkitPlayer로 플레이어 객체에 접근할 수 있고, PlaceholderAPI 플레이스홀더와 명령어 인수도 사용할 수 있습니다. 예: BukkitPlayer.getLevel() &gt;= 10. 서버에서 JavaScript 실행을 지원하는 DeluxeMenus 환경이 필요하며, 신뢰할 수 있는 식만 입력하세요.</div>
             <Field label="GUI 열기 플레이스홀더 조건 (선택)">
               <input
                 value={document.openRequirementPlaceholderInput ?? ""}
