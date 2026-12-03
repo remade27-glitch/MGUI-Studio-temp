@@ -1547,6 +1547,9 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     } else if (Array.isArray(slot.bannerMeta) && slot.bannerMeta.some((entry) => typeof entry === "string" && entry.trim())) {
       warnings.push(`슬롯 ${slot.slotIndex}: 배너 문양 형식은 WHITE;CREEPER처럼 색상;문양이어야 합니다. 유효하지 않은 항목은 제외했습니다.`);
     }
+    if (bannerBaseColor && (GUI_BANNER_DYE_COLORS as readonly string[]).includes(bannerBaseColor)) {
+      lines.push(`    base_color: ${bannerBaseColor}`);
+    }
     const rarity = typeof slot.rarity === "string" ? slot.rarity.trim().toUpperCase() : "";
     if (rarity) {
       if (["COMMON", "UNCOMMON", "RARE", "EPIC"].includes(rarity)) {
@@ -1776,6 +1779,9 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
         for (const pattern of alternateBannerMeta.slice(0, 20)) lines.push(`      - ${quoteYaml(pattern)}`);
       } else if (Array.isArray(variant.bannerMeta) && variant.bannerMeta.some((entry) => typeof entry === "string" && entry.trim())) {
         warnings.push(`슬롯 ${slot.slotIndex}: ${alternate.index + 1}번 대체 아이템 배너 문양 형식은 WHITE;CREEPER처럼 색상;문양이어야 합니다. 유효하지 않은 항목은 제외했습니다.`);
+      }
+      if (alternateBannerBaseColor && (GUI_BANNER_DYE_COLORS as readonly string[]).includes(alternateBannerBaseColor)) {
+        lines.push(`    base_color: ${alternateBannerBaseColor}`);
       }
       const alternateEnchantments = [...new Set(
         (variant.enchantments ?? [])
