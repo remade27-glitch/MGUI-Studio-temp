@@ -1427,6 +1427,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       }
     }
     if (slot.unbreakable === true) lines.push("    unbreakable: true");
+    if (slot.hideTooltip === true) lines.push("    hide_tooltip: true");
     if (displayName) lines.push(`    display_name: ${quoteYaml(displayName)}`);
     if (slot.lore.length > 0) {
       lines.push("    lore:");
@@ -1549,6 +1550,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
         }
       }
       if (variant.unbreakable === true) lines.push("    unbreakable: true");
+      if (variant.hideTooltip === true) lines.push("    hide_tooltip: true");
       if (isPlaceholderUpdateEnabled(slot)) lines.push("    update: true");
       if (variant.amount > 1) lines.push(`    amount: ${Math.max(1, Math.min(64, Math.round(variant.amount)))}`);
       const alternateDisplayName = typeof variant.displayName === "string" ? variant.displayName.trim() : "";
