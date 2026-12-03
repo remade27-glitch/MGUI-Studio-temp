@@ -138,6 +138,8 @@ export interface GuiSlotVariant {
   enchantmentGlintOverride?: boolean;
   /** Tooltip sections hidden for this alternate item. */
   itemFlags?: GuiItemFlag[];
+  /** Prevents this alternate item from showing durability damage. */
+  unbreakable?: boolean;
   /** Minecraft item model namespaced key (1.21.2+), e.g. mypack:diamond_icon. */
   itemModel?: string;
   /** Conditions that must pass for this alternate item to be shown. */
@@ -181,6 +183,8 @@ export interface GuiSlot {
   dynamicAmount?: string;
   /** Minecraft item model namespaced key (1.21.2+), e.g. mypack:diamond_icon. */
   itemModel?: string;
+  /** Prevents this item from showing durability damage. */
+  unbreakable?: boolean;
   displayName: string;
   lore: string[];
   /** Re-resolve placeholders in this item on the menu update interval. */
@@ -729,6 +733,10 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     amount: Math.max(1, Math.min(64, Math.round(Number(slot.amount) || 1))),
     dynamicAmount: typeof slot.dynamicAmount === "string" ? slot.dynamicAmount.slice(0, 256) : undefined,
     itemModel: typeof slot.itemModel === "string" ? slot.itemModel.trim().slice(0, 128) : undefined,
+    unbreakable: slot.unbreakable === true,
+    alternateItems: Array.isArray(slot.alternateItems)
+      ? slot.alternateItems.slice(0, 10).map((variant) => ({ ...variant, unbreakable: variant.unbreakable === true }))
+      : [],
     updatePlaceholders: slot.updatePlaceholders === true,
     clickRequirements: normalizeGuiClickRequirements(slot.clickRequirements),
     clickRequirementMinimums: normalizeGuiClickRequirementMinimums(slot.clickRequirementMinimums),
