@@ -1864,16 +1864,18 @@ function InspectorPanelComponent({
               </select>
             </Field>
             <div className="inspector-tip">%player_name% 같은 PlaceholderAPI 플레이스홀더를 명령어 인수 안에서 먼저 해석하려면 '허용'을 선택하세요. 사용자 입력을 통해 위험한 플레이스홀더가 실행될 수 있으므로 신뢰할 수 있는 사용자에게만 명령어를 공개하고 필요한 경우에만 켜세요. GUI 명령어 인수(args)를 등록했을 때만 YAML에 출력됩니다.</div>
-            <Field label="플레이스홀더 처리 순서 (parse_placeholders_after_arguments)">
-              <select
-                value={document.parsePlaceholdersAfterArguments === true ? "true" : "false"}
-                onChange={(event) => onDocumentChange({ parsePlaceholdersAfterArguments: event.target.value === "true" })}
-              >
-                <option value="false">기본 순서 (보안 권장)</option>
-                <option value="true">인수 처리 후 플레이스홀더 해석 (구 방식)</option>
-              </select>
-            </Field>
-            <div className="inspector-tip">DeluxeMenus 1.14.1에서 보안을 위해 변경된 플레이스홀더와 인수 처리 순서를 이전 방식으로 되돌립니다. 사용자 입력이 플레이스홀더로 다시 해석될 수 있으므로, 신뢰할 수 있는 사용자만 명령어를 사용할 수 있을 때만 켜세요. 기본값은 꺼짐입니다.</div>
+            <div className="inspector-subsection">
+              <h4>명령어 인수 고급 설정</h4>
+              <label className="inspector-checkbox">
+                <input
+                  type="checkbox"
+                  checked={document.parsePlaceholdersAfterArguments === true}
+                  onChange={(event) => onDocumentChange({ parsePlaceholdersAfterArguments: event.target.checked })}
+                />
+                플레이스홀더 처리 순서를 구 방식으로 변경 (parse_placeholders_after_arguments)
+              </label>
+              <div className="inspector-tip">DeluxeMenus 1.14.1에서 보안을 위해 변경된 처리 순서를 이전 방식으로 되돌립니다. 사용자 입력이 플레이스홀더로 다시 해석될 수 있으므로, 신뢰할 수 있는 사용자만 명령어를 사용할 때만 켜세요. 기본값은 꺼짐입니다.</div>
+            </div>
             <Field label="인수 누락 시 안내 메시지 (args_usage_message)">
               <input
                 value={document.argsUsageMessage ?? ""}
