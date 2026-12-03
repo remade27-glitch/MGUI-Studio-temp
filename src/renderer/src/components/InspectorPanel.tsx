@@ -1412,7 +1412,7 @@ function InspectorPanelComponent({
                   <Field label="아이템 Material">
                     <input value={slot.material} placeholder="minecraft:diamond 또는 head-%player_name%" onChange={(event) => onSlotChange({ material: event.target.value })} />
                   </Field>
-                  <div className="inspector-tip">바닐라 Material 외에도 DeluxeMenus 커스텀 형식을 사용할 수 있습니다. 예: head-%player_name%, head-{target}, texture-텍스처ID, hdb-12345, itemsadder-namespace:name, oraxen-item_id, nexo-item_id, mmoitems-type:item_id, executableitems-item_id, placeholder-%player_item_in_hand%, main_hand, off_hand, armor_helmet, armor_chestplate, armor_leggings, armor_boots. 해당 아이템 플러그인과 DeluxeMenus 버전이 형식을 지원해야 합니다.</div>
+                  <div className="inspector-tip">바닐라 Material 외에도 DeluxeMenus 커스텀 형식을 사용할 수 있습니다. 예: head-%player_name%, head-{"{target}"}, texture-텍스처ID, hdb-12345, itemsadder-namespace:name, oraxen-item_id, nexo-item_id, mmoitems-type:item_id, executableitems-item_id, placeholder-%player_item_in_hand%, main_hand, off_hand, armor_helmet, armor_chestplate, armor_leggings, armor_boots. 해당 아이템 플러그인과 DeluxeMenus 버전이 형식을 지원해야 합니다.</div>
                   <div className="inspector-section">
                     <h3>사용자 지정 NBT 태그</h3>
                     <Field label="문자열 태그 (한 줄에 하나 · 키:값)">
