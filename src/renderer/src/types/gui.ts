@@ -148,8 +148,6 @@ export interface GuiSlotVariant {
   tooltipStyle?: string;
   /** Vanilla item rarity; affects the item's default name color, not gameplay stats. */
   rarity?: "COMMON" | "UNCOMMON" | "RARE" | "EPIC";
-  /** Vanilla item rarity; affects the item's default name color, not gameplay stats. */
-  rarity?: "COMMON" | "UNCOMMON" | "RARE" | "EPIC";
   /** Legacy numeric CustomModelData ID for older resource packs. */
   customModelData?: number;
   /** Durability damage applied to this alternate item (0 = undamaged). */
@@ -197,6 +195,8 @@ export interface GuiSlot {
   itemModel?: string;
   /** Custom tooltip style namespaced key (Minecraft 1.21.2+). */
   tooltipStyle?: string;
+  /** Vanilla item rarity; affects the item's default name color, not gameplay stats. */
+  rarity?: "COMMON" | "UNCOMMON" | "RARE" | "EPIC";
   /** Legacy numeric CustomModelData ID for older resource packs. */
   customModelData?: number;
   /** Durability damage applied to this item (0 = undamaged). */
@@ -754,6 +754,7 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     dynamicAmount: typeof slot.dynamicAmount === "string" ? slot.dynamicAmount.slice(0, 256) : undefined,
     itemModel: typeof slot.itemModel === "string" ? slot.itemModel.trim().slice(0, 128) : undefined,
     tooltipStyle: typeof slot.tooltipStyle === "string" ? slot.tooltipStyle.trim().slice(0, 128) : undefined,
+    rarity: slot.rarity === "COMMON" || slot.rarity === "UNCOMMON" || slot.rarity === "RARE" || slot.rarity === "EPIC" ? slot.rarity : undefined,
     customModelData: Number.isInteger(Number(slot.customModelData)) && Number(slot.customModelData) >= 0 && Number(slot.customModelData) <= 2147483647
       ? Number(slot.customModelData)
       : undefined,
@@ -766,6 +767,7 @@ export function validateGuiDocument(value: unknown): GuiDocument {
       ? slot.alternateItems.slice(0, 10).map((variant) => ({
           ...variant,
           tooltipStyle: typeof variant.tooltipStyle === "string" ? variant.tooltipStyle.trim().slice(0, 128) : undefined,
+          rarity: variant.rarity === "COMMON" || variant.rarity === "UNCOMMON" || variant.rarity === "RARE" || variant.rarity === "EPIC" ? variant.rarity : undefined,
           customModelData: Number.isInteger(Number(variant.customModelData)) && Number(variant.customModelData) >= 0 && Number(variant.customModelData) <= 2147483647
             ? Number(variant.customModelData)
             : undefined,
