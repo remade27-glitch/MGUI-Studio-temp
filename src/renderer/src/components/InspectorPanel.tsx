@@ -1953,6 +1953,52 @@ function InspectorPanelComponent({
               />
             </Field>
             <div className="inspector-tip">플레이어의 Persistent Data Container(PDC)에 지정한 키와 값이 있어야 GUI를 열 수 있습니다. 숫자 자료형은 설정값 이상인지 검사합니다. 서버 1.14 이상에서 사용할 수 있으며, 플러그인이나 스크립트가 해당 메타데이터를 먼저 저장해야 합니다.</div>
+            <Field label="GUI 열기 기준 월드 (선택)">
+              <input
+                value={document.openRequirementNearWorld ?? ""}
+                maxLength={128}
+                spellCheck={false}
+                placeholder="예: world"
+                onChange={(event) => onDocumentChange({ openRequirementNearWorld: event.target.value })}
+              />
+            </Field>
+            <div className="inspector-grid">
+              <Field label="기준 X 좌표">
+                <input
+                  type="number"
+                  step="any"
+                  value={document.openRequirementNearX ?? ""}
+                  onChange={(event) => onDocumentChange({ openRequirementNearX: event.target.value === "" ? undefined : Number(event.target.value) })}
+                />
+              </Field>
+              <Field label="기준 Y 좌표">
+                <input
+                  type="number"
+                  step="any"
+                  value={document.openRequirementNearY ?? ""}
+                  onChange={(event) => onDocumentChange({ openRequirementNearY: event.target.value === "" ? undefined : Number(event.target.value) })}
+                />
+              </Field>
+              <Field label="기준 Z 좌표">
+                <input
+                  type="number"
+                  step="any"
+                  value={document.openRequirementNearZ ?? ""}
+                  onChange={(event) => onDocumentChange({ openRequirementNearZ: event.target.value === "" ? undefined : Number(event.target.value) })}
+                />
+              </Field>
+            </div>
+            <Field label="허용 거리 (블록)">
+              <input
+                type="number"
+                min={0}
+                max={1000000}
+                step="any"
+                value={document.openRequirementNearDistance ?? ""}
+                onChange={(event) => onDocumentChange({ openRequirementNearDistance: event.target.value === "" ? undefined : Math.max(0, Math.min(1000000, Number(event.target.value) || 0)) })}
+              />
+            </Field>
+            <div className="inspector-tip">플레이어가 지정한 월드의 좌표에서 설정한 블록 거리 이내에 있을 때만 GUI를 열 수 있습니다. 월드와 X·Y·Z 좌표, 거리를 모두 입력해야 적용됩니다.</div>
             <Field label="GUI 열기 플레이스홀더 조건 (선택)">
               <input
                 value={document.openRequirementPlaceholderInput ?? ""}
