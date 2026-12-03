@@ -9,7 +9,7 @@ interface InspectorPanelProps {
   itemTextures: Record<string, string[]>;
   itemRenderNotes: Record<string, string>;
   itemLabels: Record<string, string>;
-  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows" | "openPermission" | "openCommandAliases" | "args" | "argsUsageMessage" | "argumentsSupportPlaceholders" | "parsePlaceholdersAfterArguments" | "registerCommand" | "bypassOpenRequirements" | "updateInterval" | "openCommands" | "closeCommands">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
+  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows" | "openPermission" | "openCommandAliases" | "args" | "argsUsageMessage" | "argumentsSupportPlaceholders" | "parsePlaceholdersAfterArguments" | "registerCommand" | "bypassOpenRequirements" | "updateInterval" | "refresh" | "refreshInterval" | "openCommands" | "closeCommands">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
   onPlayerInventoryToggle: (enabled: boolean) => void;
   onSlotChange: (patch: Partial<GuiSlot>) => void;
   onSlotIndexChange: (nextIndex: number) => void;
@@ -1815,6 +1815,31 @@ function InspectorPanelComponent({
               value={document.updateInterval ?? 10}
               onChange={(value) => onDocumentChange({ updateInterval: value })}
             />
+          <div className="inspector-section">
+            <h3>GUI 자동 새로고침</h3>
+            <label className="inspector-checkbox">
+              <input
+                type="checkbox"
+                checked={document.refresh === true}
+                onChange={(event) => onDocumentChange({ refresh: event.target.checked })}
+              />
+              GUI 자동 새로고침 사용 (refresh)
+            </label>
+            <div className="inspector-tip">켜면 열려 있는 GUI를 주기적으로 다시 계산해 슬롯의 표시 조건(view_requirement)과 우선순위를 재확인합니다. 플레이어의 권한·상태가 바뀌었을 때 표시 아이템을 갱신하는 용도입니다. 기존 '플레이스홀더 갱신'과는 별도 기능입니다.</div>
+            {document.refresh === true && (
+              <Field label="GUI 자동 새로고침 간격 (초) (refresh_interval)">
+                <input
+                  type="number"
+                  min={1}
+                  max={3600}
+                  step={1}
+                  value={document.refreshInterval ?? 10}
+                  onChange={(event) => onDocumentChange({ refreshInterval: Math.max(1, Math.min(3600, Math.round(Number(event.target.value) || 1))) })}
+                />
+              </Field>
+            )}
+            {document.refresh === true && <div className="inspector-tip">서버에서 지정한 초마다 GUI의 표시 조건을 다시 확인합니다. 너무 짧은 간격은 서버 부담을 높일 수 있으므로 기본 10초부터 조정하세요.</div>}
+          </div>
           <div className="inspector-section">
             <h3>GUI 기본 정보</h3>
             <Field label="프로젝트 이름">
