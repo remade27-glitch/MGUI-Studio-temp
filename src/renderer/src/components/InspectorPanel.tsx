@@ -1406,6 +1406,24 @@ function InspectorPanelComponent({
                     />
                   </Field>
                   <div className="inspector-tip">아이템 하나를 여러 칸에 표시합니다. 현재 슬롯 번호를 기준으로 추가할 슬롯 번호나 범위를 쉼표로 구분해 입력하세요. 예: 0-8, 17. YAML 내보내기 시 GUI 크기 밖의 번호와 잘못된 형식은 제외됩니다.</div>
+                  <Field label="아이템 표시 우선순위 (선택)">
+                    <input
+                      type="number"
+                      min={0}
+                      max={2147483647}
+                      step={1}
+                      value={slot.priority ?? ""}
+                      onChange={(event) => {
+                        const raw = event.target.value;
+                        onSlotChange({
+                          priority: raw === ""
+                            ? undefined
+                            : Math.max(0, Math.min(2147483647, Math.round(Number(raw) || 0)))
+                        });
+                      }}
+                    />
+                  </Field>
+                  <div className="inspector-tip">같은 인벤토리 슬롯에 여러 아이템이 겹칠 때 표시 순서를 정합니다. 숫자가 작을수록 먼저 확인하며 0이 가장 높은 우선순위입니다. 값을 비워 두면 DeluxeMenus 기본 동작을 사용합니다.</div>
                 </div>
                 <div className="inspector-section">
                   <h3>아이템 표시</h3>
