@@ -1410,6 +1410,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     }
     const itemModel = itemModels.get(slot.id);
     if (itemModel) lines.push(`    item_model: ${quoteYaml(itemModel)}`);
+    if (slot.unbreakable === true) lines.push("    unbreakable: true");
     if (displayName) lines.push(`    display_name: ${quoteYaml(displayName)}`);
     if (slot.lore.length > 0) {
       lines.push("    lore:");
@@ -1515,6 +1516,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
           lines.push(`    item_model: ${quoteYaml(alternateItemModel)}`);
         }
       }
+      if (variant.unbreakable === true) lines.push("    unbreakable: true");
       if (isPlaceholderUpdateEnabled(slot)) lines.push("    update: true");
       if (variant.amount > 1) lines.push(`    amount: ${Math.max(1, Math.min(64, Math.round(variant.amount)))}`);
       const alternateDisplayName = typeof variant.displayName === "string" ? variant.displayName.trim() : "";
