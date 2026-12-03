@@ -1410,6 +1410,14 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     }
     const itemModel = itemModels.get(slot.id);
     if (itemModel) lines.push(`    item_model: ${quoteYaml(itemModel)}`);
+    if (slot.customModelData !== undefined) {
+      const customModelData = Number(slot.customModelData);
+      if (Number.isInteger(customModelData) && customModelData >= 0 && customModelData <= 2147483647) {
+        lines.push(`    model_data: ${quoteYaml(String(customModelData))}`);
+      } else {
+        warnings.push(`슬롯 ${slot.slotIndex}: CustomModelData는 0~2,147,483,647 사이의 정수여야 하므로 제외했습니다.`);
+      }
+    }
     if (slot.unbreakable === true) lines.push("    unbreakable: true");
     if (displayName) lines.push(`    display_name: ${quoteYaml(displayName)}`);
     if (slot.lore.length > 0) {
@@ -1514,6 +1522,14 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
           warnings.push(`슬롯 ${slot.slotIndex}: ${alternate.index + 1}번 대체 아이템 모델 키가 올바르지 않아 제외했습니다. mypack:diamond_icon 형식으로 입력해 주세요.`);
         } else {
           lines.push(`    item_model: ${quoteYaml(alternateItemModel)}`);
+        }
+      }
+      if (variant.customModelData !== undefined) {
+        const alternateCustomModelData = Number(variant.customModelData);
+        if (Number.isInteger(alternateCustomModelData) && alternateCustomModelData >= 0 && alternateCustomModelData <= 2147483647) {
+          lines.push(`    model_data: ${quoteYaml(String(alternateCustomModelData))}`);
+        } else {
+          warnings.push(`슬롯 ${slot.slotIndex}: ${alternate.index + 1}번 대체 아이템 CustomModelData는 0~2,147,483,647 사이의 정수여야 하므로 제외했습니다.`);
         }
       }
       if (variant.unbreakable === true) lines.push("    unbreakable: true");
