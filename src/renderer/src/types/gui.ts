@@ -486,6 +486,8 @@ export interface GuiDocument {
   openRequirementPlaceholderOutput?: string;
   /** Compare the placeholder result without case sensitivity. */
   openRequirementPlaceholderIgnoreCase?: boolean;
+  /** Check whether the placeholder result contains the expected value. */
+  openRequirementPlaceholderContains?: boolean;
   /** Message shown when GUI open requirements are not met. */
   openRequirementDenyMessage?: string;
   /** Additional aliases accepted by DeluxeMenus open_command. */
