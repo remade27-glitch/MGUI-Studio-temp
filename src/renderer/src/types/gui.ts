@@ -484,6 +484,10 @@ export interface GuiDocument {
   argumentAllowedValues?: Record<string, string[]>;
   /** Message sent when a command argument is not in its allowed-value list. */
   argumentAllowedValuesDenyMessage?: string;
+  /** Java object type validation for individual command arguments. */
+  argumentObjectTypes?: Record<string, "int" | "double" | "uuid" | "player">;
+  /** Message sent when a command argument cannot be parsed as its configured object type. */
+  argumentObjectDenyMessage?: string;
   /** Optional minimum/maximum character counts for individual command arguments. */
   argumentLengthRules?: Record<string, { min?: number; max?: number }>;
   /** Optional numeric minimum/maximum values for individual command arguments. */
