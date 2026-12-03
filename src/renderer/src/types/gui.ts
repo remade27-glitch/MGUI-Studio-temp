@@ -478,6 +478,10 @@ export interface GuiDocument {
   openCommandAliases?: string[];
   /** Positional argument placeholder names for the DeluxeMenus command. */
   args?: string[];
+  /** Optional regular-expression validation for individual command arguments. */
+  argumentRegexes?: Record<string, string>;
+  /** Message sent when a command argument fails its regex validation. */
+  argumentRegexDenyMessage?: string;
   /** Message displayed when required command arguments are missing. */
   argsUsageMessage?: string;
   /** Allow PlaceholderAPI placeholders inside arguments; disabled by default for security. */
@@ -1064,6 +1068,8 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     openPermission: typeof data.openPermission === "string" ? data.openPermission.slice(0, 128) : "",
     openCommandAliases: Array.isArray(data.openCommandAliases) ? data.openCommandAliases.filter((entry): entry is string => typeof entry === "string").slice(0, 31).map((entry) => entry.slice(0, 128)) : [],
     args: Array.isArray(data.args) ? data.args.filter((entry): entry is string => typeof entry === "string").slice(0, 16).map((entry) => entry.trim().slice(0, 32)).filter(Boolean) : [],
+    argumentRegexes: data.argumentRegexes && typeof data.argumentRegexes === "object" ? Object.fromEntries(Object.entries(data.argumentRegexes).filter(([name, pattern]) => /^[A-Za-z0-9_-]{1,32}$/.test(name) && typeof pattern === "string").slice(0, 16).map(([name, pattern]) => [name, pattern.slice(0, 256)])) : {},
+    argumentRegexDenyMessage: typeof data.argumentRegexDenyMessage === "string" ? data.argumentRegexDenyMessage.slice(0, 256) : "",
     argsUsageMessage: typeof data.argsUsageMessage === "string" ? data.argsUsageMessage.slice(0, 256) : "",
     argumentsSupportPlaceholders: data.argumentsSupportPlaceholders === true,
     parsePlaceholdersAfterArguments: data.parsePlaceholdersAfterArguments === true,
