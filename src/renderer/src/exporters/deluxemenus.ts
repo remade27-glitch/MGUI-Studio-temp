@@ -1519,6 +1519,10 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       lines.push("    lore:");
       for (const loreLine of slot.lore) lines.push(`      - ${quoteYaml(loreLine)}`);
     }
+    const loreAppendMode = typeof slot.loreAppendMode === "string" ? slot.loreAppendMode.toUpperCase() : "";
+    if (["IGNORE", "OVERRIDE", "BOTTOM", "TOP"].includes(loreAppendMode)) {
+      lines.push(`    lore_append_mode: ${loreAppendMode}`);
+    }
     const enchantments = [...new Set((slot.enchantments ?? []).filter((entry) => /^[A-Z0-9_]+;[1-9][0-9]{0,2}$/.test(entry.trim())).map((entry) => entry.trim().toUpperCase()))];
     if (enchantments.length > 0) {
       lines.push("    enchantments:");
@@ -1670,6 +1674,10 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       if (alternateLore.length > 0) {
         lines.push("    lore:");
         for (const loreLine of alternateLore) lines.push(`      - ${quoteYaml(String(loreLine))}`);
+      }
+      const alternateLoreAppendMode = typeof variant.loreAppendMode === "string" ? variant.loreAppendMode.toUpperCase() : "";
+      if (["IGNORE", "OVERRIDE", "BOTTOM", "TOP"].includes(alternateLoreAppendMode)) {
+        lines.push(`    lore_append_mode: ${alternateLoreAppendMode}`);
       }
       const alternatePotionEffects = [...new Set((variant.potionEffects ?? []).filter((entry) => /^[A-Z0-9_]+;[1-9][0-9]{0,7};[0-9]{1,3}$/.test(entry.trim())).map((entry) => entry.trim().toUpperCase()))].slice(0, 10);
       if (alternatePotionEffects.length > 0) {
