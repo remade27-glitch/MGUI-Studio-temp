@@ -1727,7 +1727,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     } else {
       openRequirementLines.push(
         "    mgui_open_placeholder:",
-        '      type: "string equals"',
+        '      type: "' + (document.openRequirementPlaceholderIgnoreCase === true ? "string equals ignorecase" : "string equals") + '"',
         "      input: " + quoteYaml(rawOpenPlaceholderInput),
         "      output: " + quoteYaml(rawOpenPlaceholderOutput)
       );
