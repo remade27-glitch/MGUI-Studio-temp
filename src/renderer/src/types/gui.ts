@@ -506,6 +506,8 @@ export interface GuiDocument {
   openRequirementPermissions?: string[];
   /** Minimum number of listed permissions required; omitted means all. */
   openRequirementPermissionMinimum?: number;
+  /** Permissions that block this GUI from opening when the player has them. */
+  openRequirementDeniedPermissions?: string[];
   /** PlaceholderAPI value that must match to open this GUI. */
   openRequirementPlaceholderInput?: string;
   /** Expected value for the GUI open placeholder requirement. */
