@@ -488,6 +488,8 @@ export interface GuiDocument {
   openRequirementPlaceholderIgnoreCase?: boolean;
   /** Check whether the placeholder result contains the expected value. */
   openRequirementPlaceholderContains?: boolean;
+  /** Java regular expression used to validate the placeholder result when configured. */
+  openRequirementPlaceholderRegex?: string;
   /** Message shown when GUI open requirements are not met. */
   openRequirementDenyMessage?: string;
   /** Additional aliases accepted by DeluxeMenus open_command. */
