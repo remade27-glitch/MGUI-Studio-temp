@@ -1758,6 +1758,34 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       );
     }
   }
+  const rawNearWorld = typeof document.openRequirementNearWorld === "string"
+    ? document.openRequirementNearWorld.trim()
+    : "";
+  const nearValues = [
+    document.openRequirementNearX,
+    document.openRequirementNearY,
+    document.openRequirementNearZ,
+    document.openRequirementNearDistance
+  ];
+  const hasAnyNearValue = rawNearWorld.length > 0 || nearValues.some((value) => value !== undefined);
+  if (hasAnyNearValue) {
+    const [nearX, nearY, nearZ, nearDistance] = nearValues.map(Number);
+    const validNearCoordinates = nearValues.every((value) => value !== undefined && Number.isFinite(Number(value))) &&
+      Number.isFinite(nearX) && Number.isFinite(nearY) && Number.isFinite(nearZ) &&
+      Number.isFinite(nearDistance) && nearDistance >= 0 && nearDistance <= 1000000;
+    if (!rawNearWorld || rawNearWorld.length > 128 || /[,\\s]/.test(rawNearWorld)) {
+      warnings.push("GUI 열기 기준 월드는 공백이나 쉼표 없이 128자 이내로 입력해 주세요.");
+    } else if (!validNearCoordinates) {
+      warnings.push("GUI 열기 위치 제한은 X, Y, Z 좌표와 허용 거리를 모두 유효한 숫자로 입력해야 합니다. 거리는 0~1,000,000 블록이어야 합니다.");
+    } else {
+      openRequirementLines.push(
+        "    mgui_open_near:",
+        '      type: "is near"',
+        "      location: " + quoteYaml([rawNearWorld, nearX, nearY, nearZ].join(",")),
+        "      distance: " + String(nearDistance)
+      );
+    }
+  }
   const rawOpenPlaceholderInput = typeof document.openRequirementPlaceholderInput === "string"
     ? document.openRequirementPlaceholderInput.trim()
     : "";
