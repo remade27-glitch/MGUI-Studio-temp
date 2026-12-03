@@ -1125,6 +1125,7 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     openRequirementItemMaterial: typeof data.openRequirementItemMaterial === "string" ? data.openRequirementItemMaterial.slice(0, 128) : "",
     openRequirementItemAmount: Number.isFinite(Number(data.openRequirementItemAmount)) ? Math.max(1, Math.min(64, Math.round(Number(data.openRequirementItemAmount)))) : 1,
     openRequirementDenyMessage: typeof data.openRequirementDenyMessage === "string" ? data.openRequirementDenyMessage.slice(0, 256) : "",
+    openRequirementJavascriptExpression: typeof data.openRequirementJavascriptExpression === "string" ? data.openRequirementJavascriptExpression.slice(0, 1024) : "",
     openCommandAliases: Array.isArray(data.openCommandAliases) ? data.openCommandAliases.filter((entry): entry is string => typeof entry === "string").slice(0, 31).map((entry) => entry.slice(0, 128)) : [],
     args: Array.isArray(data.args) ? data.args.filter((entry): entry is string => typeof entry === "string").slice(0, 16).map((entry) => entry.trim().slice(0, 32)).filter(Boolean) : [],
     argumentRegexes: data.argumentRegexes && typeof data.argumentRegexes === "object" ? Object.fromEntries(Object.entries(data.argumentRegexes).filter(([name, pattern]) => /^[A-Za-z0-9_-]{1,32}$/.test(name) && typeof pattern === "string").slice(0, 16).map(([name, pattern]) => [name, pattern.slice(0, 256)])) : {},
