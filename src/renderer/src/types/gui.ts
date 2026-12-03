@@ -478,6 +478,8 @@ export interface GuiDocument {
   openRequirementItemMaterial?: string;
   /** Minimum amount of the required item. */
   openRequirementItemAmount?: number;
+  /** Minimum Vault balance required to open this GUI. */
+  openRequirementMoneyAmount?: number;
   /** Message shown when GUI open requirements are not met. */
   openRequirementDenyMessage?: string;
   /** Additional aliases accepted by DeluxeMenus open_command. */
