@@ -1221,6 +1221,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
 
   const dynamicAmounts = new Map<string, string>();
   const itemModels = new Map<string, string>();
+  const tooltipStyles = new Map<string, string>();
   for (const slot of validSlots) {
     const rawDynamicAmount = typeof slot.dynamicAmount === "string" ? slot.dynamicAmount.trim() : "";
     if (rawDynamicAmount) {
@@ -1237,6 +1238,14 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
         warnings.push(`슬롯 ${slot.slotIndex}: 아이템 모델 키는 mypack:diamond_icon 형식의 네임스페이스 키여야 하므로 제외했습니다.`);
       } else {
         itemModels.set(slot.id, rawItemModel);
+      }
+    }
+    const rawTooltipStyle = typeof slot.tooltipStyle === "string" ? slot.tooltipStyle.trim() : "";
+    if (rawTooltipStyle) {
+      if (rawTooltipStyle.length > 128 || !/^[a-z0-9._-]+:[a-z0-9/._-]+$/.test(rawTooltipStyle)) {
+        warnings.push(`슬롯 ${slot.slotIndex}: 툴팁 스타일 키는 mypack:custom_tooltip 형식의 네임스페이스 키여야 하므로 제외했습니다.`);
+      } else {
+        tooltipStyles.set(slot.id, rawTooltipStyle);
       }
     }
   }
@@ -1410,6 +1419,8 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     }
     const itemModel = itemModels.get(slot.id);
     if (itemModel) lines.push(`    item_model: ${quoteYaml(itemModel)}`);
+    const tooltipStyle = tooltipStyles.get(slot.id);
+    if (tooltipStyle) lines.push(`    tooltip_style: ${quoteYaml(tooltipStyle)}`);
     if (slot.customModelData !== undefined) {
       const customModelData = Number(slot.customModelData);
       if (Number.isInteger(customModelData) && customModelData >= 0 && customModelData <= 2147483647) {
@@ -1531,6 +1542,14 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
           warnings.push(`슬롯 ${slot.slotIndex}: ${alternate.index + 1}번 대체 아이템 모델 키가 올바르지 않아 제외했습니다. mypack:diamond_icon 형식으로 입력해 주세요.`);
         } else {
           lines.push(`    item_model: ${quoteYaml(alternateItemModel)}`);
+        }
+      }
+      const alternateTooltipStyle = typeof variant.tooltipStyle === "string" ? variant.tooltipStyle.trim() : "";
+      if (alternateTooltipStyle) {
+        if (alternateTooltipStyle.length > 128 || !/^[a-z0-9._-]+:[a-z0-9/._-]+$/.test(alternateTooltipStyle)) {
+          warnings.push(`슬롯 ${slot.slotIndex}: ${alternate.index + 1}번 대체 아이템 툴팁 스타일 키가 올바르지 않아 제외했습니다. mypack:custom_tooltip 형식으로 입력해 주세요.`);
+        } else {
+          lines.push(`    tooltip_style: ${quoteYaml(alternateTooltipStyle)}`);
         }
       }
       if (variant.customModelData !== undefined) {
