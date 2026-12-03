@@ -1660,6 +1660,16 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
   const rawOpenPermission = typeof document.openPermission === "string"
     ? document.openPermission.trim()
     : "";
+  const rawOpenItemMaterial = typeof document.openRequirementItemMaterial === "string"
+    ? document.openRequirementItemMaterial.trim()
+    : "";
+  const rawOpenItemAmount = typeof document.openRequirementItemAmount === "number" &&
+    Number.isInteger(document.openRequirementItemAmount) &&
+    document.openRequirementItemAmount >= 1 &&
+    document.openRequirementItemAmount <= 64
+    ? document.openRequirementItemAmount
+    : 1;
+  const openRequirementLines: string[] = [];
   if (rawOpenPermission) {
     const hasWhitespace = [...rawOpenPermission].some((character) =>
       character === " " || character === "\t" || character === "\r" || character === "\n"
@@ -1667,15 +1677,45 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     if (hasWhitespace || rawOpenPermission.length > 128) {
       warnings.push("GUI 열기 권한은 공백 없이 128자 이내로 입력해 주세요. 잘못된 권한은 내보내지 않았습니다.");
     } else {
-      lines.push("open_requirement:");
-      lines.push("  requirements:");
-      lines.push("    mgui_open_permission:");
-      lines.push('      type: "has permission"');
-      lines.push("      permission: " + quoteYaml(rawOpenPermission));
-      lines.push("  deny_commands:");
-      lines.push("    - " + quoteYaml("[message] &c이 GUI를 열 권한이 없습니다."));
+      openRequirementLines.push(
+        "    mgui_open_permission:",
+        '      type: "has permission"',
+        "      permission: " + quoteYaml(rawOpenPermission)
+      );
     }
   }
+  if (rawOpenItemMaterial) {
+    const normalized = materialForDeluxeMenus(rawOpenItemMaterial);
+    if (!isValidDeluxeMenusMaterial(normalized.value)) {
+      warnings.push("GUI 열기 필요 아이템 재료가 올바르지 않아 아이템 조건을 내보내지 않았습니다.");
+    } else {
+      openRequirementLines.push(
+        "    mgui_open_item:",
+        '      type: "has item"',
+        "      material: " + quoteYaml(normalized.value),
+        "      amount: " + rawOpenItemAmount
+      );
+    }
+  }
+  if (openRequirementLines.length > 0) {
+    lines.push("open_requirement:");
+    lines.push("  requirements:");
+    lines.push(...openRequirementLines);
+    lines.push("  deny_commands:");
+    const rawOpenDenyMessage = typeof document.openRequirementDenyMessage === "string"
+      ? document.openRequirementDenyMessage.trim()
+      : "";
+    const openDenyMessage = rawOpenDenyMessage || "&c이 GUI를 열기 위한 조건을 만족하지 못했습니다.";
+    if (openDenyMessage.length > 256) {
+      warnings.push("GUI 열기 조건 실패 메시지는 256자 이내여야 하므로 기본 메시지를 사용했습니다.");
+      lines.push("    - " + quoteYaml("[message] &c이 GUI를 열기 위한 조건을 만족하지 못했습니다."));
+    } else {
+      lines.push("    - " + quoteYaml("[message] " + openDenyMessage));
+    }
+  } else if (typeof document.openRequirementDenyMessage === "string" && document.openRequirementDenyMessage.trim()) {
+    warnings.push("GUI 열기 조건 실패 메시지는 GUI 열기 권한 또는 필요 아이템 조건을 설정했을 때만 내보냅니다.");
+  }
+
 
   const normalizeMenuEventCommands = (raw: string[] | undefined, label: string): string[] => {
     if (!Array.isArray(raw)) return [];
