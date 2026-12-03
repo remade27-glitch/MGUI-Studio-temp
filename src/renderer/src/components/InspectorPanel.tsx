@@ -425,6 +425,22 @@ function AlternateItemEditor({
               />
             </Field>
             <div className="inspector-tip">리소스팩에 정의된 아이템 모델의 네임스페이스 키를 지정합니다. Minecraft 1.21.2 이상과 이를 지원하는 DeluxeMenus 버전에서 사용할 수 있습니다.</div>
+            <Field label="기존 CustomModelData 숫자 ID (선택)">
+              <input
+                type="number"
+                min={0}
+                max={2147483647}
+                step={1}
+                value={variant.customModelData ?? ""}
+                onChange={(event) => updateVariant(index, {
+                  customModelData: event.target.value === ""
+                    ? undefined
+                    : Math.max(0, Math.min(2147483647, Math.round(Number(event.target.value) || 0)))
+                })}
+                placeholder="예: 1001"
+              />
+            </Field>
+            <div className="inspector-tip">기존 숫자형 CustomModelData 모델을 사용하는 리소스팩용입니다. Minecraft 1.21.4 이상에서 새로 제작하는 리소스팩은 위의 아이템 모델 키 방식을 권장합니다.</div>
             <label className="inspector-checkbox">
               <input
                 type="checkbox"
@@ -1273,6 +1289,22 @@ function InspectorPanelComponent({
                     />
                   </Field>
                   <div className="inspector-tip">리소스팩에 정의된 아이템 모델의 네임스페이스 키를 지정합니다. Minecraft 1.21.2 이상과 이를 지원하는 DeluxeMenus 버전에서 사용할 수 있습니다.</div>
+                  <Field label="기존 CustomModelData 숫자 ID (선택)">
+                    <input
+                      type="number"
+                      min={0}
+                      max={2147483647}
+                      step={1}
+                      value={slot.customModelData ?? ""}
+                      onChange={(event) => onSlotChange({
+                        customModelData: event.target.value === ""
+                          ? undefined
+                          : Math.max(0, Math.min(2147483647, Math.round(Number(event.target.value) || 0)))
+                      })}
+                      placeholder="예: 1001"
+                    />
+                  </Field>
+                  <div className="inspector-tip">기존 숫자형 CustomModelData 모델을 사용하는 리소스팩용입니다. Minecraft 1.21.4 이상에서 새로 제작하는 리소스팩은 위의 아이템 모델 키 방식을 권장합니다.</div>
                   <label className="inspector-checkbox">
                     <input
                       type="checkbox"
