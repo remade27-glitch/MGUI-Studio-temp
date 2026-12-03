@@ -2124,6 +2124,19 @@ function InspectorPanelComponent({
               <strong>포함하지 않음 검사: 결과에 일치 값이 없을 때 통과</strong>
             </label>
             <div className="inspector-tip">체크하면 플레이스홀더 결과 문자열에 위의 일치 값이 포함되지 않을 때 조건을 통과합니다. 예: 결과 survival_world, 일치 값 nether.</div>
+            <label className="inspector-checkbox">
+              <input
+                type="checkbox"
+                checked={document.openRequirementPlaceholderNotEquals === true}
+                onChange={(event) => onDocumentChange({
+                  openRequirementPlaceholderNotEquals: event.target.checked,
+                  openRequirementPlaceholderContains: event.target.checked ? false : document.openRequirementPlaceholderContains,
+                  openRequirementPlaceholderNotContains: event.target.checked ? false : document.openRequirementPlaceholderNotContains
+                })}
+              />
+              <strong>일치하지 않음 검사: 결과가 일치 값과 다를 때 통과</strong>
+            </label>
+            <div className="inspector-tip">체크하면 플레이스홀더 결과가 위의 일치 값과 정확히 같지 않을 때 조건을 통과합니다. 대소문자 무시 옵션과 함께 사용할 수 있습니다.</div>
             <Field label="플레이스홀더 정규식 패턴 (선택)">
               <input
                 value={document.openRequirementPlaceholderRegex ?? ""}
