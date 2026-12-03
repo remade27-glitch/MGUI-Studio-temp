@@ -480,6 +480,10 @@ export interface GuiDocument {
   args?: string[];
   /** Optional regular-expression validation for individual command arguments. */
   argumentRegexes?: Record<string, string>;
+  /** Explicit allowed values for individual command arguments. */
+  argumentAllowedValues?: Record<string, string[]>;
+  /** Message sent when a command argument is not in its allowed-value list. */
+  argumentAllowedValuesDenyMessage?: string;
   /** Optional minimum/maximum character counts for individual command arguments. */
   argumentLengthRules?: Record<string, { min?: number; max?: number }>;
   /** Optional numeric minimum/maximum values for individual command arguments. */
@@ -1078,6 +1082,21 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     args: Array.isArray(data.args) ? data.args.filter((entry): entry is string => typeof entry === "string").slice(0, 16).map((entry) => entry.trim().slice(0, 32)).filter(Boolean) : [],
     argumentRegexes: data.argumentRegexes && typeof data.argumentRegexes === "object" ? Object.fromEntries(Object.entries(data.argumentRegexes).filter(([name, pattern]) => /^[A-Za-z0-9_-]{1,32}$/.test(name) && typeof pattern === "string").slice(0, 16).map(([name, pattern]) => [name, pattern.slice(0, 256)])) : {},
     argumentRegexDenyMessage: typeof data.argumentRegexDenyMessage === "string" ? data.argumentRegexDenyMessage.slice(0, 256) : "",
+    argumentAllowedValues: data.argumentAllowedValues && typeof data.argumentAllowedValues === "object"
+      ? Object.fromEntries(Object.entries(data.argumentAllowedValues)
+          .filter(([name, values]) => /^[A-Za-z0-9_-]{1,32}$/.test(name) && Array.isArray(values))
+          .slice(0, 16)
+          .map(([name, values]) => [
+            name,
+            values
+              .filter((entry): entry is string => typeof entry === "string")
+              .map((entry) => entry.trim().slice(0, 64))
+              .filter(Boolean)
+              .slice(0, 32)
+          ])
+          .filter(([, values]) => values.length > 0))
+      : {},
+    argumentAllowedValuesDenyMessage: typeof data.argumentAllowedValuesDenyMessage === "string" ? data.argumentAllowedValuesDenyMessage.slice(0, 256) : "",
     argumentLengthRules: data.argumentLengthRules && typeof data.argumentLengthRules === "object"
       ? Object.fromEntries(Object.entries(data.argumentLengthRules)
           .filter(([name, rule]) => /^[A-Za-z0-9_-]{1,32}$/.test(name) && rule !== null && typeof rule === "object")
