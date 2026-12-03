@@ -146,6 +146,10 @@ export interface GuiSlotVariant {
   itemModel?: string;
   /** Custom tooltip style namespaced key (Minecraft 1.21.2+). */
   tooltipStyle?: string;
+  /** Vanilla item rarity; affects the item's default name color, not gameplay stats. */
+  rarity?: "COMMON" | "UNCOMMON" | "RARE" | "EPIC";
+  /** Vanilla item rarity; affects the item's default name color, not gameplay stats. */
+  rarity?: "COMMON" | "UNCOMMON" | "RARE" | "EPIC";
   /** Legacy numeric CustomModelData ID for older resource packs. */
   customModelData?: number;
   /** Durability damage applied to this alternate item (0 = undamaged). */
