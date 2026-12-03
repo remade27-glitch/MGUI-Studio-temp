@@ -1418,6 +1418,14 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
         warnings.push(`슬롯 ${slot.slotIndex}: CustomModelData는 0~2,147,483,647 사이의 정수여야 하므로 제외했습니다.`);
       }
     }
+    if (slot.damage !== undefined) {
+      const damage = Number(slot.damage);
+      if (Number.isInteger(damage) && damage >= 0 && damage <= 2147483647) {
+        lines.push(`    damage: ${damage}`);
+      } else {
+        warnings.push(`슬롯 ${slot.slotIndex}: 손상도는 0 이상의 정수여야 하므로 제외했습니다.`);
+      }
+    }
     if (slot.unbreakable === true) lines.push("    unbreakable: true");
     if (displayName) lines.push(`    display_name: ${quoteYaml(displayName)}`);
     if (slot.lore.length > 0) {
@@ -1530,6 +1538,14 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
           lines.push(`    model_data: ${quoteYaml(String(alternateCustomModelData))}`);
         } else {
           warnings.push(`슬롯 ${slot.slotIndex}: ${alternate.index + 1}번 대체 아이템 CustomModelData는 0~2,147,483,647 사이의 정수여야 하므로 제외했습니다.`);
+        }
+      }
+      if (variant.damage !== undefined) {
+        const alternateDamage = Number(variant.damage);
+        if (Number.isInteger(alternateDamage) && alternateDamage >= 0 && alternateDamage <= 2147483647) {
+          lines.push(`    damage: ${alternateDamage}`);
+        } else {
+          warnings.push(`슬롯 ${slot.slotIndex}: ${alternate.index + 1}번 대체 아이템 손상도는 0 이상의 정수여야 하므로 제외했습니다.`);
         }
       }
       if (variant.unbreakable === true) lines.push("    unbreakable: true");
