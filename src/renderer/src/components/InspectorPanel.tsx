@@ -603,7 +603,7 @@ function AlternateItemEditor({
               <Field label="바이트 태그 (키:값)">
                 <textarea rows={2} value={(variant.nbtBytes ?? []).join("\n")} onChange={(event) => updateVariant(index, { nbtBytes: event.target.value.split(/\r?\n/).slice(0, 20) })} placeholder={"CustomEnabled:1"} />
               </Field>
-              <div className="inspector-tip">대체 아이템에만 적용됩니다. 각 줄은 키:값 형식이며, 문자열은 임의 텍스트, 정수는 32비트, 짧은 정수는 -32768~32767, 바이트는 -128~127 범위입니다. DeluxeMenus NBT 설정으로 내보냅니다.</div>
+              <div className="inspector-tip">대체 아이템에만 적용됩니다. 각 줄은 키:값 형식이며, 문자열은 임의 텍스트, 정수는 32비트, 짧은 정수는 -32768~32767, 바이트는 -128~127 범위입니다. CustomModelData 용도로 NBT를 사용하지 말고 Minecraft 1.21.4 이상에서는 model_data_component를 사용하세요.</div>
             </div>
             <div className="inspector-item-enchantments alternate-item-flags">
               <h4>대체 아이템 툴팁 정보 숨기기</h4>
@@ -1692,7 +1692,7 @@ function InspectorPanelComponent({
                 <Field label="바이트 태그 (키:값)">
                   <textarea rows={3} value={(slot.nbtBytes ?? []).join("\n")} onChange={(event) => onSlotChange({ nbtBytes: event.target.value.split(/\r?\n/).slice(0, 20) })} placeholder={"CustomEnabled:1"} />
                 </Field>
-                <div className="inspector-tip">각 줄에 키:값을 입력합니다. 정수는 32비트, 짧은 정수는 -32768~32767, 바이트는 -128~127 범위입니다. 항목별 최대 20개까지 설정할 수 있습니다. DeluxeMenus의 NBT 설정으로 내보냅니다.</div>
+                <div className="inspector-tip">각 줄에 키:값을 입력합니다. 정수는 32비트, 짧은 정수는 -32768~32767, 바이트는 -128~127 범위입니다. 항목별 최대 20개까지 설정할 수 있습니다. CustomModelData 용도로 NBT를 사용하지 마세요. Minecraft 1.21.4 이상에서는 위의 model_data_component를 사용해야 합니다.</div>
               </div>
               <div className="inspector-section">
                 <h3>{document.kind === "shop" ? "상점 속성" : `${document.kind} 추가 속성`}</h3>
