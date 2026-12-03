@@ -1,4 +1,4 @@
-import { memo, useRef, useState, type ReactNode } from "react";
+import { memo, useEffect, useRef, useState, type ReactNode } from "react";
 import { createId, GUI_BANNER_DYE_COLORS, GUI_ITEM_FLAGS, getCustomFontFamilyName, getGuiFontOptions, type ActionType, type GuiClickRequirement, type GuiClickRequirementComparator, type GuiClickRequirementSide, type GuiClickRequirementType, type GuiCustomFont, type GuiDocument, type GuiDesignObject, type GuiItemFlag, type GuiSlot, type GuiSlotVariant, type GuiTextElement, type SlotExtra, type GuiFontFamily, type GuiVerticalAlign } from "../types/gui";
 
 interface InspectorPanelProps {
@@ -1084,6 +1084,10 @@ function InspectorPanelComponent({
   const fontInputRef = useRef<HTMLInputElement>(null);
   const fontOptions = getGuiFontOptions(document.customFonts ?? []);
   const [activeTab, setActiveTab] = useState<"basic" | "actions" | "advanced">("basic");
+  // When the user selects another item, always open its Basic Info tab first.
+  useEffect(() => {
+    if (slot) setActiveTab("basic");
+  }, [slot?.id]);
   const updateExtra = (extra: SlotExtra) => onSlotChange({ extra });
   const otherButtonSlotIndices = new Set<number>(document.designObjects.flatMap((object) =>
     object.kind === "button" && object.id !== designObject?.id ? object.slotIndices : []
