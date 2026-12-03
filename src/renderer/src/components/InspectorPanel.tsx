@@ -1567,6 +1567,26 @@ function InspectorPanelComponent({
                     아이템 툴팁 전체 숨기기 (1.20.5+)
                   </label>
                   <div className="inspector-tip">활성화하면 마우스를 올려도 이름·설명·속성 등 툴팁 전체가 표시되지 않습니다.</div>
+                  <div className="inspector-section">
+                    <h3>개별 툴팁 정보 숨기기 (DeluxeMenus)</h3>
+                    <label className="inspector-checkbox">
+                      <input type="checkbox" checked={slot.hideAttributes === true} onChange={(event) => onSlotChange({ hideAttributes: event.target.checked })} />
+                      공격력·방어력 등 아이템 속성 숨기기
+                    </label>
+                    <label className="inspector-checkbox">
+                      <input type="checkbox" checked={slot.hideEnchantments === true} onChange={(event) => onSlotChange({ hideEnchantments: event.target.checked })} />
+                      인챈트 이름·레벨 숨기기
+                    </label>
+                    <label className="inspector-checkbox">
+                      <input type="checkbox" checked={slot.hideEffects === true} onChange={(event) => onSlotChange({ hideEffects: event.target.checked })} />
+                      물약·효과 정보 숨기기
+                    </label>
+                    <label className="inspector-checkbox">
+                      <input type="checkbox" checked={slot.hideUnbreakable === true} onChange={(event) => onSlotChange({ hideUnbreakable: event.target.checked })} />
+                      파괴 불가 문구 숨기기
+                    </label>
+                    <div className="inspector-tip">아이템 툴팁 전체를 숨기지 않고 선택한 정보만 감춥니다. 아이템 자체의 능력이나 효과는 변경하지 않습니다.</div>
+                  </div>
                   <Field label="표시 이름">
                     <input value={slot.displayName} placeholder="&b다이아몬드" onChange={(event) => onSlotChange({ displayName: event.target.value })} />
                   </Field>
