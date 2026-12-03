@@ -1927,8 +1927,9 @@ function InspectorPanelComponent({
                 checked={document.openRequirementPlaceholderContains === true}
                 onChange={(event) => onDocumentChange({ openRequirementPlaceholderContains: event.target.checked })}
               />
-              플레이스홀더 결과에 일치 값이 포함되어 있는지 검사
+              <strong>포함 검사 사용: 결과에 일치 값이 들어 있는지 확인</strong>
             </label>
+            <div className="inspector-tip">체크하면 전체 결과가 일치할 필요 없이, 플레이스홀더 결과 문자열 안에 위의 일치 값이 포함되기만 해도 통과합니다. 예: 결과 survival_world, 일치 값 world.</div>
             <div className="inspector-tip">기본은 정확히 일치 비교입니다. 대소문자 무시는 완전 일치 비교에 적용됩니다. 포함 검사를 켜면 플레이스홀더 결과 안에 일치 값이 들어 있는지 확인하며, 이 검사는 대소문자를 구분합니다. PlaceholderAPI와 해당 플레이스홀더 확장 기능이 필요합니다.</div>
             <Field label="GUI 열기 조건 실패 안내 메시지 (선택)">
               <input
