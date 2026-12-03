@@ -1421,6 +1421,14 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     if (itemModel) lines.push(`    item_model: ${quoteYaml(itemModel)}`);
     const tooltipStyle = tooltipStyles.get(slot.id);
     if (tooltipStyle) lines.push(`    tooltip_style: ${quoteYaml(tooltipStyle)}`);
+    const rarity = typeof slot.rarity === "string" ? slot.rarity.trim().toUpperCase() : "";
+    if (rarity) {
+      if (["COMMON", "UNCOMMON", "RARE", "EPIC"].includes(rarity)) {
+        lines.push(`    rarity: ${rarity}`);
+      } else {
+        warnings.push(`슬롯 ${slot.slotIndex}: 아이템 희귀도는 COMMON, UNCOMMON, RARE, EPIC 중 하나여야 하므로 제외했습니다.`);
+      }
+    }
     if (slot.customModelData !== undefined) {
       const customModelData = Number(slot.customModelData);
       if (Number.isInteger(customModelData) && customModelData >= 0 && customModelData <= 2147483647) {
@@ -1550,6 +1558,14 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
           warnings.push(`슬롯 ${slot.slotIndex}: ${alternate.index + 1}번 대체 아이템 툴팁 스타일 키가 올바르지 않아 제외했습니다. mypack:custom_tooltip 형식으로 입력해 주세요.`);
         } else {
           lines.push(`    tooltip_style: ${quoteYaml(alternateTooltipStyle)}`);
+        }
+      }
+      const alternateRarity = typeof variant.rarity === "string" ? variant.rarity.trim().toUpperCase() : "";
+      if (alternateRarity) {
+        if (["COMMON", "UNCOMMON", "RARE", "EPIC"].includes(alternateRarity)) {
+          lines.push(`    rarity: ${alternateRarity}`);
+        } else {
+          warnings.push(`슬롯 ${slot.slotIndex}: ${alternate.index + 1}번 대체 아이템 희귀도는 COMMON, UNCOMMON, RARE, EPIC 중 하나여야 하므로 제외했습니다.`);
         }
       }
       if (variant.customModelData !== undefined) {
