@@ -41,6 +41,7 @@ export function createDefaultDocument(kind: GuiKind): GuiDocument {
     title: DEFAULT_TITLES[kind],
     openRequirementJavascriptExpression: "",
     openRequirementPermissions: [],
+    openRequirementDeniedPermissions: [],
     rows,
     canvas: {
       width: 256,
