@@ -1469,14 +1469,14 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       warnings.push(`슬롯 ${slot.slotIndex}: 방어구 장식은 재료와 문양을 모두 입력해야 적용되므로 제외했습니다.`);
     }
     const bannerBaseColor = typeof slot.bannerBaseColor === "string" ? slot.bannerBaseColor.trim().toUpperCase() : "";
+    const bannerMeta = normalizeBannerMetaEntries(slot.bannerMeta).filter((entry) => !entry.endsWith(";BASE"));
     if (bannerBaseColor) {
-      if ((GUI_BANNER_DYE_COLORS as readonly string[]).includes(bannerBaseColor)) lines.push(`    base_color: ${bannerBaseColor}`);
+      if ((GUI_BANNER_DYE_COLORS as readonly string[]).includes(bannerBaseColor)) bannerMeta.unshift(`${bannerBaseColor};BASE`);
       else warnings.push(`슬롯 ${slot.slotIndex}: 배너·방패 바탕색은 표준 DyeColor 16종 중 하나여야 하므로 제외했습니다.`);
     }
-    const bannerMeta = normalizeBannerMetaEntries(slot.bannerMeta);
     if (bannerMeta.length > 0) {
       lines.push("    banner_meta:");
-      for (const pattern of bannerMeta) lines.push(`      - ${quoteYaml(pattern)}`);
+      for (const pattern of bannerMeta.slice(0, 20)) lines.push(`      - ${quoteYaml(pattern)}`);
     } else if (Array.isArray(slot.bannerMeta) && slot.bannerMeta.some((entry) => typeof entry === "string" && entry.trim())) {
       warnings.push(`슬롯 ${slot.slotIndex}: 배너 문양 형식은 WHITE;CREEPER처럼 색상;문양이어야 합니다. 유효하지 않은 항목은 제외했습니다.`);
     }
@@ -1681,14 +1681,14 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
         warnings.push(`슬롯 ${slot.slotIndex}: ${alternate.index + 1}번 대체 아이템 방어구 장식은 재료와 문양을 모두 입력해야 적용되므로 제외했습니다.`);
       }
       const alternateBannerBaseColor = typeof variant.bannerBaseColor === "string" ? variant.bannerBaseColor.trim().toUpperCase() : "";
+      const alternateBannerMeta = normalizeBannerMetaEntries(variant.bannerMeta).filter((entry) => !entry.endsWith(";BASE"));
       if (alternateBannerBaseColor) {
-        if ((GUI_BANNER_DYE_COLORS as readonly string[]).includes(alternateBannerBaseColor)) lines.push(`    base_color: ${alternateBannerBaseColor}`);
+        if ((GUI_BANNER_DYE_COLORS as readonly string[]).includes(alternateBannerBaseColor)) alternateBannerMeta.unshift(`${alternateBannerBaseColor};BASE`);
         else warnings.push(`슬롯 ${slot.slotIndex}: ${alternate.index + 1}번 대체 아이템 배너·방패 바탕색이 올바르지 않아 제외했습니다.`);
       }
-      const alternateBannerMeta = normalizeBannerMetaEntries(variant.bannerMeta);
       if (alternateBannerMeta.length > 0) {
         lines.push("    banner_meta:");
-        for (const pattern of alternateBannerMeta) lines.push(`      - ${quoteYaml(pattern)}`);
+        for (const pattern of alternateBannerMeta.slice(0, 20)) lines.push(`      - ${quoteYaml(pattern)}`);
       } else if (Array.isArray(variant.bannerMeta) && variant.bannerMeta.some((entry) => typeof entry === "string" && entry.trim())) {
         warnings.push(`슬롯 ${slot.slotIndex}: ${alternate.index + 1}번 대체 아이템 배너 문양 형식은 WHITE;CREEPER처럼 색상;문양이어야 합니다. 유효하지 않은 항목은 제외했습니다.`);
       }
