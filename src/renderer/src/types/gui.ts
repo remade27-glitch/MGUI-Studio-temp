@@ -142,6 +142,8 @@ export interface GuiSlotVariant {
   unbreakable?: boolean;
   /** Minecraft item model namespaced key (1.21.2+), e.g. mypack:diamond_icon. */
   itemModel?: string;
+  /** Legacy numeric CustomModelData ID for older resource packs. */
+  customModelData?: number;
   /** Conditions that must pass for this alternate item to be shown. */
   viewRequirements: GuiClickRequirement[];
   /** Number of alternate view requirements that must pass; defaults to all. */
@@ -183,6 +185,8 @@ export interface GuiSlot {
   dynamicAmount?: string;
   /** Minecraft item model namespaced key (1.21.2+), e.g. mypack:diamond_icon. */
   itemModel?: string;
+  /** Legacy numeric CustomModelData ID for older resource packs. */
+  customModelData?: number;
   /** Prevents this item from showing durability damage. */
   unbreakable?: boolean;
   displayName: string;
@@ -733,9 +737,18 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     amount: Math.max(1, Math.min(64, Math.round(Number(slot.amount) || 1))),
     dynamicAmount: typeof slot.dynamicAmount === "string" ? slot.dynamicAmount.slice(0, 256) : undefined,
     itemModel: typeof slot.itemModel === "string" ? slot.itemModel.trim().slice(0, 128) : undefined,
+    customModelData: Number.isInteger(Number(slot.customModelData)) && Number(slot.customModelData) >= 0 && Number(slot.customModelData) <= 2147483647
+      ? Number(slot.customModelData)
+      : undefined,
     unbreakable: slot.unbreakable === true,
     alternateItems: Array.isArray(slot.alternateItems)
-      ? slot.alternateItems.slice(0, 10).map((variant) => ({ ...variant, unbreakable: variant.unbreakable === true }))
+      ? slot.alternateItems.slice(0, 10).map((variant) => ({
+          ...variant,
+          customModelData: Number.isInteger(Number(variant.customModelData)) && Number(variant.customModelData) >= 0 && Number(variant.customModelData) <= 2147483647
+            ? Number(variant.customModelData)
+            : undefined,
+          unbreakable: variant.unbreakable === true
+        }))
       : [],
     updatePlaceholders: slot.updatePlaceholders === true,
     clickRequirements: normalizeGuiClickRequirements(slot.clickRequirements),
