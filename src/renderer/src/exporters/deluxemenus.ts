@@ -1786,6 +1786,20 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       );
     }
   }
+  const rawOpenJavascriptExpression = typeof document.openRequirementJavascriptExpression === "string"
+    ? document.openRequirementJavascriptExpression.trim()
+    : "";
+  if (rawOpenJavascriptExpression) {
+    if (rawOpenJavascriptExpression.length > 1024) {
+      warnings.push("GUI 열기 JavaScript 조건은 1,024자 이내로 입력해 주세요. 초과한 조건은 내보내지 않았습니다.");
+    } else {
+      openRequirementLines.push(
+        "    mgui_open_javascript:",
+        '      type: "javascript"',
+        "      expression: " + quoteYaml(rawOpenJavascriptExpression)
+      );
+    }
+  }
   const rawOpenPlaceholderInput = typeof document.openRequirementPlaceholderInput === "string"
     ? document.openRequirementPlaceholderInput.trim()
     : "";
