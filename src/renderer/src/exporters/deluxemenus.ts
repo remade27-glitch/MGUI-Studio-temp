@@ -1410,6 +1410,21 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     }
     argumentAllowedValuePatterns.set(argumentName, allowPattern);
   }
+  const rawArgumentObjectTypes = document.argumentObjectTypes && typeof document.argumentObjectTypes === "object"
+    ? document.argumentObjectTypes
+    : {};
+  const argumentObjectTypes = new Map<string, "int" | "double" | "uuid" | "player">();
+  for (const [argumentName, rawObjectType] of Object.entries(rawArgumentObjectTypes).slice(0, 16)) {
+    if (!seenArguments.has(argumentName)) {
+      warnings.push(`명령어 인수 객체 유형 규칙 '${argumentName}'은(는) args에 등록되지 않아 제외했습니다.`);
+      continue;
+    }
+    if (rawObjectType === "int" || rawObjectType === "double" || rawObjectType === "uuid" || rawObjectType === "player") {
+      argumentObjectTypes.set(argumentName, rawObjectType);
+    } else {
+      warnings.push(`명령어 인수 '${argumentName}'의 객체 유형이 올바르지 않아 제외했습니다.`);
+    }
+  }
   const rawArgumentLengthRules = document.argumentLengthRules && typeof document.argumentLengthRules === "object"
     ? document.argumentLengthRules
     : {};
@@ -1472,6 +1487,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
   const hasArgumentLengthRules = argumentLengthRules.size > 0;
   const hasArgumentNumberRules = argumentNumberRules.size > 0;
   const hasArgumentAllowedValues = argumentAllowedValuePatterns.size > 0;
+  const hasArgumentObjectTypes = argumentObjectTypes.size > 0;
   if (hasCommandArguments) {
     lines.push("args:");
     for (const argument of commandArguments) {
@@ -1479,16 +1495,17 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       const lengthRule = argumentLengthRules.get(argument);
       const numberRule = argumentNumberRules.get(argument);
       const allowedValuesPattern = argumentAllowedValuePatterns.get(argument);
-      if (!hasArgumentRegexes && !hasArgumentLengthRules && !hasArgumentNumberRules && !hasArgumentAllowedValues) {
+      const objectType = argumentObjectTypes.get(argument);
+      if (!hasArgumentRegexes && !hasArgumentLengthRules && !hasArgumentNumberRules && !hasArgumentAllowedValues && !hasArgumentObjectTypes) {
         lines.push("  - " + quoteYaml(argument));
         continue;
       }
-      if (!pattern && !lengthRule && !numberRule && !allowedValuesPattern) {
+      if (!pattern && !lengthRule && !numberRule && !allowedValuesPattern && !objectType) {
         lines.push("  " + quoteYaml(argument) + ": {}");
         continue;
       }
       lines.push("  " + quoteYaml(argument) + ":");
-      if (pattern || lengthRule || numberRule || allowedValuesPattern) lines.push("    requirements:");
+      if (pattern || lengthRule || numberRule || allowedValuesPattern || objectType) lines.push("    requirements:");
       if (pattern) {
         lines.push("      mgui_argument_regex:");
         lines.push('        type: "regex matches"');
@@ -1554,6 +1571,24 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
           lines.push("        input: " + quoteYaml(`{${argument}}`));
           lines.push("        output: " + quoteYaml(String(numberRule.max)));
           appendNumericDeny();
+        }
+      }
+      if (objectType) {
+        lines.push("      mgui_argument_object_type:");
+        lines.push('        type: "is object"');
+        lines.push("        input: " + quoteYaml(`{${argument}}`));
+        lines.push("        object: " + quoteYaml(objectType));
+        const customObjectDenyMessage = typeof document.argumentObjectDenyMessage === "string"
+          ? document.argumentObjectDenyMessage.trim()
+          : "";
+        const objectDenyMessage = customObjectDenyMessage || "&c입력한 값의 유형이 올바르지 않습니다.";
+        if (objectDenyMessage.length > 256) {
+          warnings.push("객체 유형 검사 실패 메시지는 256자 이내여야 하므로 기본 메시지를 사용했습니다.");
+          lines.push("        deny_commands:");
+          lines.push("          - " + quoteYaml("[message] &c입력한 값의 유형이 올바르지 않습니다."));
+        } else {
+          lines.push("        deny_commands:");
+          lines.push("          - " + quoteYaml("[message] " + objectDenyMessage));
         }
       }
       if (allowedValuesPattern) {
