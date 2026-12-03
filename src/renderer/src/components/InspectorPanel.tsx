@@ -589,6 +589,22 @@ function AlternateItemEditor({
               </label>
               <div className="inspector-tip">실제 인챈트와 반짝임을 이 대체 아이템에만 적용합니다. 반짝임 강제 옵션은 Minecraft 1.20.5+ 환경에서 지원됩니다.</div>
             </div>
+            <div className="inspector-item-enchantments alternate-item-nbt">
+              <h4>대체 아이템 사용자 지정 NBT 태그</h4>
+              <Field label="문자열 태그 (한 줄에 하나 · 키:값)">
+                <textarea rows={2} value={(variant.nbtStrings ?? []).join("\n")} onChange={(event) => updateVariant(index, { nbtStrings: event.target.value.split(/\r?\n/).slice(0, 20) })} placeholder={"CustomName:Legendary"} />
+              </Field>
+              <Field label="정수 태그 (32비트 · 키:값)">
+                <textarea rows={2} value={(variant.nbtInts ?? []).join("\n")} onChange={(event) => updateVariant(index, { nbtInts: event.target.value.split(/\r?\n/).slice(0, 20) })} placeholder={"CustomNumber:100"} />
+              </Field>
+              <Field label="짧은 정수 태그 (키:값)">
+                <textarea rows={2} value={(variant.nbtShorts ?? []).join("\n")} onChange={(event) => updateVariant(index, { nbtShorts: event.target.value.split(/\r?\n/).slice(0, 20) })} placeholder={"CustomLevel:5"} />
+              </Field>
+              <Field label="바이트 태그 (키:값)">
+                <textarea rows={2} value={(variant.nbtBytes ?? []).join("\n")} onChange={(event) => updateVariant(index, { nbtBytes: event.target.value.split(/\r?\n/).slice(0, 20) })} placeholder={"CustomEnabled:1"} />
+              </Field>
+              <div className="inspector-tip">대체 아이템에만 적용됩니다. 각 줄은 키:값 형식이며, 문자열은 임의 텍스트, 정수는 32비트, 짧은 정수는 -32768~32767, 바이트는 -128~127 범위입니다. DeluxeMenus NBT 설정으로 내보냅니다.</div>
+            </div>
             <div className="inspector-item-enchantments alternate-item-flags">
               <h4>대체 아이템 툴팁 정보 숨기기</h4>
               {GUI_ITEM_FLAGS.map((flag: GuiItemFlag) => {
@@ -1661,6 +1677,23 @@ function InspectorPanelComponent({
             )}
 
             {activeTab === "advanced" && (
+              <>
+              <div className="inspector-section">
+                <h3>사용자 지정 NBT 태그</h3>
+                <Field label="문자열 태그 (한 줄에 하나 · 키:값)">
+                  <textarea rows={3} value={(slot.nbtStrings ?? []).join("\n")} onChange={(event) => onSlotChange({ nbtStrings: event.target.value.split(/\r?\n/).slice(0, 20) })} placeholder={"CustomName:Legendary"} />
+                </Field>
+                <Field label="정수 태그 (32비트 · 키:값)">
+                  <textarea rows={3} value={(slot.nbtInts ?? []).join("\n")} onChange={(event) => onSlotChange({ nbtInts: event.target.value.split(/\r?\n/).slice(0, 20) })} placeholder={"CustomNumber:100"} />
+                </Field>
+                <Field label="짧은 정수 태그 (키:값)">
+                  <textarea rows={3} value={(slot.nbtShorts ?? []).join("\n")} onChange={(event) => onSlotChange({ nbtShorts: event.target.value.split(/\r?\n/).slice(0, 20) })} placeholder={"CustomLevel:5"} />
+                </Field>
+                <Field label="바이트 태그 (키:값)">
+                  <textarea rows={3} value={(slot.nbtBytes ?? []).join("\n")} onChange={(event) => onSlotChange({ nbtBytes: event.target.value.split(/\r?\n/).slice(0, 20) })} placeholder={"CustomEnabled:1"} />
+                </Field>
+                <div className="inspector-tip">각 줄에 키:값을 입력합니다. 정수는 32비트, 짧은 정수는 -32768~32767, 바이트는 -128~127 범위입니다. 항목별 최대 20개까지 설정할 수 있습니다. DeluxeMenus의 NBT 설정으로 내보냅니다.</div>
+              </div>
               <div className="inspector-section">
                 <h3>{document.kind === "shop" ? "상점 속성" : `${document.kind} 추가 속성`}</h3>
                 <div className="inspector-subsection">
@@ -1722,6 +1755,7 @@ function InspectorPanelComponent({
                 />
                 {specificFields(document.kind, slot.extra, updateExtra) ?? <p className="muted-copy">이 GUI 종류에는 별도 고급 속성이 없습니다.</p>}
               </div>
+              </>
             )}
           </div>
         </>
