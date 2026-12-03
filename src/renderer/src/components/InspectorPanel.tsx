@@ -9,7 +9,7 @@ interface InspectorPanelProps {
   itemTextures: Record<string, string[]>;
   itemRenderNotes: Record<string, string>;
   itemLabels: Record<string, string>;
-  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows" | "openPermission" | "openCommandAliases" | "args" | "argumentRegexes" | "argumentRegexDenyMessage" | "argumentLengthRules" | "argumentLengthDenyMessage" | "argumentNumberRules" | "argumentNumberDenyMessage" | "argsUsageMessage" | "argumentsSupportPlaceholders" | "parsePlaceholdersAfterArguments" | "registerCommand" | "bypassOpenRequirements" | "updateInterval" | "refresh" | "refreshInterval" | "openCommands" | "closeCommands">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
+  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows" | "openPermission" | "openCommandAliases" | "args" | "argumentRegexes" | "argumentRegexDenyMessage" | "argumentAllowedValues" | "argumentAllowedValuesDenyMessage" | "argumentLengthRules" | "argumentLengthDenyMessage" | "argumentNumberRules" | "argumentNumberDenyMessage" | "argsUsageMessage" | "argumentsSupportPlaceholders" | "parsePlaceholdersAfterArguments" | "registerCommand" | "bypassOpenRequirements" | "updateInterval" | "refresh" | "refreshInterval" | "openCommands" | "closeCommands">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
   onPlayerInventoryToggle: (enabled: boolean) => void;
   onSlotChange: (patch: Partial<GuiSlot>) => void;
   onSlotIndexChange: (nextIndex: number) => void;
@@ -1908,6 +1908,37 @@ function InspectorPanelComponent({
               />
             </Field>
             <div className="inspector-tip">정규식 검사가 실패했을 때 [message] 액션으로 보여줄 공통 안내 문구입니다. 비워 두면 기본 안내 메시지를 사용합니다.</div>
+            <Field label="명령어 인수 허용 값 목록 (쉼표 구분)">
+              <textarea
+                rows={3}
+                value={Object.entries(document.argumentAllowedValues ?? {}).map(([name, values]) => `${name}=${values.join(",")}`).join("\n")}
+                onChange={(event) => {
+                  const next: Record<string, string[]> = {};
+                  for (const line of event.target.value.split("\n")) {
+                    const separator = line.indexOf("=");
+                    if (separator <= 0) continue;
+                    const name = line.slice(0, separator).trim();
+                    const values = [...new Set(line.slice(separator + 1).split(",").map((entry) => entry.trim()).filter(Boolean))].slice(0, 32);
+                    if (/^[A-Za-z0-9_-]{1,32}$/.test(name) && values.length > 0 && values.every((entry) => entry.length <= 64)) {
+                      next[name] = values;
+                    }
+                  }
+                  onDocumentChange({ argumentAllowedValues: next });
+                }}
+                placeholder={"page=1,2,3\ncategory=weapon,armor,block"}
+                spellCheck={false}
+              />
+            </Field>
+            <div className="inspector-tip">인수이름=허용값1,허용값2 형식으로 입력합니다. 예: page=1,2,3이면 1·2·3만 허용됩니다. 값 비교는 대소문자를 구분하며, 쉼표가 포함된 값은 사용할 수 없습니다. 기존 정규식·글자 수·숫자 범위 검사와 함께 적용됩니다.</div>
+            <Field label="허용 값 목록과 일치하지 않을 때 안내 메시지 (선택)">
+              <input
+                value={document.argumentAllowedValuesDenyMessage ?? ""}
+                maxLength={256}
+                onChange={(event) => onDocumentChange({ argumentAllowedValuesDenyMessage: event.target.value })}
+                placeholder="선택할 수 없는 값입니다."
+              />
+            </Field>
+            <div className="inspector-tip">허용 목록에 없는 값을 입력했을 때 보여줄 메시지입니다. 비워 두면 기본 안내 메시지를 사용합니다.</div>
             <Field label="명령어 인수 글자 수 검사 (최소,최대)">
               <textarea
                 rows={3}
