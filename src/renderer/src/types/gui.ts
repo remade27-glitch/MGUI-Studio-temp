@@ -67,6 +67,14 @@ export type GuiItemFlag = (typeof GUI_ITEM_FLAGS)[number];
 export type GuiItemRarity = "COMMON" | "UNCOMMON" | "RARE" | "EPIC";
 export type GuiLoreAppendMode = "IGNORE" | "OVERRIDE" | "BOTTOM" | "TOP";
 
+/** Minecraft 1.21.4+ custom_model_data component values. */
+export interface GuiCustomModelDataComponent {
+  strings?: string[];
+  floats?: string[];
+  flags?: string[];
+  colors?: string[];
+}
+
 export const GUI_BANNER_DYE_COLORS = [
   "WHITE", "ORANGE", "MAGENTA", "LIGHT_BLUE", "YELLOW", "LIME", "PINK", "GRAY",
   "LIGHT_GRAY", "CYAN", "PURPLE", "BLUE", "BROWN", "GREEN", "RED", "BLACK"
@@ -144,6 +152,8 @@ export interface GuiSlotVariant {
   lore: string[];
   /** How editor lore combines with lore already supplied by a custom item. */
   loreAppendMode?: GuiLoreAppendMode;
+  /** Modern CustomModelData component values (Minecraft 1.21.4+). */
+  modelDataComponent?: GuiCustomModelDataComponent;
   /** Potion effects in POTION;DURATION_TICKS;AMPLIFIER format. */
   potionEffects?: string[];
   /** Light block emission level (DeluxeMenus LIGHT material only, 1-15). */
@@ -237,6 +247,8 @@ export interface GuiSlot {
   lore: string[];
   /** How editor lore combines with lore already supplied by a custom item. */
   loreAppendMode?: GuiLoreAppendMode;
+  /** Modern CustomModelData component values (Minecraft 1.21.4+). */
+  modelDataComponent?: GuiCustomModelDataComponent;
   /** Re-resolve placeholders in this item on the menu update interval. */
   updatePlaceholders?: boolean;
   /** Potion effects in POTION;DURATION_TICKS;AMPLIFIER format. */
@@ -649,6 +661,46 @@ function normalizeVerticalAlign(value: unknown, fallback: GuiVerticalAlign = "to
   return value === "middle" || value === "bottom" || value === "top" ? value : fallback;
 }
 
+function normalizeGuiCustomModelDataComponent(value: unknown): GuiCustomModelDataComponent | undefined {
+  if (!value || typeof value !== "object") return undefined;
+  const raw = value as Record<string, unknown>;
+
+  const strings = Array.isArray(raw.strings)
+    ? raw.strings.filter((entry): entry is string => typeof entry === "string" && entry.trim().length > 0).slice(0, 20)
+    : [];
+  const floats = Array.isArray(raw.floats)
+    ? raw.floats
+        .filter((entry): entry is string => typeof entry === "string")
+        .map((entry) => entry.trim())
+        .filter((entry) => entry.length > 0 && Number.isFinite(Number(entry)))
+        .slice(0, 20)
+    : [];
+  const flags = Array.isArray(raw.flags)
+    ? raw.flags
+        .filter((entry): entry is string => typeof entry === "string")
+        .map((entry) => entry.trim().toLowerCase())
+        .filter((entry) => entry === "true" || entry === "false")
+        .slice(0, 20)
+    : [];
+  const colors = Array.isArray(raw.colors)
+    ? raw.colors
+        .filter((entry): entry is string => typeof entry === "string")
+        .map((entry) => {
+          const channels = entry.split(",").map((part) => part.trim());
+          if (channels.length !== 3 || channels.some((part) => part.length === 0)) return null;
+          const numbers = channels.map(Number);
+          return numbers.every((channel) => Number.isInteger(channel) && channel >= 0 && channel <= 255)
+            ? numbers.join(", ")
+            : null;
+        })
+        .filter((entry): entry is string => entry !== null)
+        .slice(0, 20)
+    : [];
+
+  if (strings.length + floats.length + flags.length + colors.length === 0) return undefined;
+  return { strings, floats, flags, colors };
+}
+
 function normalizeGuiClickRequirementMinimums(value: unknown): GuiSlot["clickRequirementMinimums"] {
   if (!value || typeof value !== "object") return {};
   const raw = value as Record<string, unknown>;
@@ -816,6 +868,7 @@ export function validateGuiDocument(value: unknown): GuiDocument {
       ? slot.alternateItems.slice(0, 10).map((variant) => ({
           ...variant,
           loreAppendMode: ["IGNORE", "OVERRIDE", "BOTTOM", "TOP"].includes(String(variant.loreAppendMode ?? "BOTTOM").toUpperCase()) ? String(variant.loreAppendMode ?? "BOTTOM").toUpperCase() as GuiLoreAppendMode : "BOTTOM",
+          modelDataComponent: normalizeGuiCustomModelDataComponent(variant.modelDataComponent),
           tooltipStyle: typeof variant.tooltipStyle === "string" ? variant.tooltipStyle.trim().slice(0, 128) : undefined,
           rgb: typeof variant.rgb === "string" && /^#[0-9a-fA-F]{6}$/.test(variant.rgb) ? variant.rgb.toUpperCase() : undefined,
           rarity: variant.rarity === "COMMON" || variant.rarity === "UNCOMMON" || variant.rarity === "RARE" || variant.rarity === "EPIC" ? variant.rarity : undefined,
@@ -841,6 +894,7 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     displayName: typeof slot.displayName === "string" ? slot.displayName : "",
     lore: Array.isArray(slot.lore) ? slot.lore.filter((line): line is string => typeof line === "string") : [],
     loreAppendMode: ["IGNORE", "OVERRIDE", "BOTTOM", "TOP"].includes(String(slot.loreAppendMode ?? "BOTTOM").toUpperCase()) ? String(slot.loreAppendMode ?? "BOTTOM").toUpperCase() as GuiLoreAppendMode : "BOTTOM",
+    modelDataComponent: normalizeGuiCustomModelDataComponent(slot.modelDataComponent),
     enchantments: Array.isArray(slot.enchantments)
       ? slot.enchantments.filter((entry): entry is string => typeof entry === "string" && /^[A-Z0-9_]+;[1-9][0-9]{0,2}$/.test(entry.trim())).map((entry) => entry.trim().toUpperCase()).slice(0, 16)
       : [],
