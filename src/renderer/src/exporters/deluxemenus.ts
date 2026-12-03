@@ -1519,7 +1519,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       lines.push("    lore:");
       for (const loreLine of slot.lore) lines.push(`      - ${quoteYaml(loreLine)}`);
     }
-    const loreAppendMode = typeof slot.loreAppendMode === "string" ? slot.loreAppendMode.toUpperCase() : "";
+    const loreAppendMode = typeof slot.loreAppendMode === "string" ? slot.loreAppendMode.toUpperCase() : "BOTTOM";
     if (["IGNORE", "OVERRIDE", "BOTTOM", "TOP"].includes(loreAppendMode)) {
       lines.push(`    lore_append_mode: ${loreAppendMode}`);
     }
@@ -1675,7 +1675,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
         lines.push("    lore:");
         for (const loreLine of alternateLore) lines.push(`      - ${quoteYaml(String(loreLine))}`);
       }
-      const alternateLoreAppendMode = typeof variant.loreAppendMode === "string" ? variant.loreAppendMode.toUpperCase() : "";
+      const alternateLoreAppendMode = typeof variant.loreAppendMode === "string" ? variant.loreAppendMode.toUpperCase() : "BOTTOM";
       if (["IGNORE", "OVERRIDE", "BOTTOM", "TOP"].includes(alternateLoreAppendMode)) {
         lines.push(`    lore_append_mode: ${alternateLoreAppendMode}`);
       }
