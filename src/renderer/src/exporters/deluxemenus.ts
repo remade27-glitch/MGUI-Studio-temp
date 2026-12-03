@@ -1701,7 +1701,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     : [];
   const rawOpenPermissionMinimum = document.openRequirementPermissionMinimum;
   if (rawOpenPermissions.length > 0) {
-    const invalidPermission = rawOpenPermissions.some((permission) => permission.length > 128 || /\\s/.test(permission));
+    const invalidPermission = rawOpenPermissions.some((permission) => permission.length > 128 || /\s/.test(permission));
     const invalidMinimum = rawOpenPermissionMinimum !== undefined &&
       (!Number.isInteger(rawOpenPermissionMinimum) || rawOpenPermissionMinimum < 1 || rawOpenPermissionMinimum > rawOpenPermissions.length);
     if (rawOpenPermissions.length > 32 || invalidPermission) {
