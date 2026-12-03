@@ -1854,16 +1854,16 @@ function InspectorPanelComponent({
               />
             </Field>
             <div className="inspector-tip">명령어 뒤에 전달할 값을 한 줄에 하나씩 이름으로 등록합니다. 예: /shop Steve 2 에서 player와 page를 등록하면 메뉴 설정과 아이템 텍스트·명령어 등에서 {"{player}"} 및 {"{page}"}로 사용할 수 있습니다. 인수를 입력하면 필수 옵션인 register_command가 자동으로 켜집니다.</div>
-            <label className="inspector-checkbox">
-              <input
-                type="checkbox"
-                checked={document.argumentsSupportPlaceholders === true}
-                disabled={!(document.args ?? []).some((entry) => entry.trim().length > 0)}
-                onChange={(event) => onDocumentChange({ argumentsSupportPlaceholders: event.target.checked })}
-              />
-              명령어 인수 안의 PlaceholderAPI 플레이스홀더 허용 (arguments_support_placeholders)
-            </label>
-            <div className="inspector-tip">켜면 인수 값 안의 %player_name% 같은 PlaceholderAPI 플레이스홀더를 먼저 해석한 뒤 메뉴에서 사용할 수 있습니다. 사용자 입력을 통해 위험한 플레이스홀더가 처리되지 않도록 신뢰할 수 있는 플레이어에게만 명령어를 공개하고, 필요한 경우에만 켜세요. GUI 명령어 인수를 하나 이상 등록해야 사용할 수 있습니다.</div>
+            <Field label="명령어 인수 안의 PlaceholderAPI 플레이스홀더 (arguments_support_placeholders)">
+              <select
+                value={document.argumentsSupportPlaceholders === true ? "true" : "false"}
+                onChange={(event) => onDocumentChange({ argumentsSupportPlaceholders: event.target.value === "true" })}
+              >
+                <option value="false">사용 안 함 (기본값 · 권장)</option>
+                <option value="true">허용</option>
+              </select>
+            </Field>
+            <div className="inspector-tip">%player_name% 같은 PlaceholderAPI 플레이스홀더를 명령어 인수 안에서 먼저 해석하려면 '허용'을 선택하세요. 사용자 입력을 통해 위험한 플레이스홀더가 실행될 수 있으므로 신뢰할 수 있는 사용자에게만 명령어를 공개하고 필요한 경우에만 켜세요. GUI 명령어 인수(args)를 등록했을 때만 YAML에 출력됩니다.</div>
             <Field label="인수 누락 시 안내 메시지 (args_usage_message)">
               <input
                 value={document.argsUsageMessage ?? ""}
