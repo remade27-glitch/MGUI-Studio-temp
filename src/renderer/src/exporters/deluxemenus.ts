@@ -515,11 +515,25 @@ function quoteCommand(prefix: string, value: string): string {
 
 function materialForDeluxeMenus(material: string): { value: string; customNamespace: boolean } {
   const normalized = material.trim();
-  if (normalized.toLowerCase().startsWith("minecraft:")) {
+  const lower = normalized.toLowerCase();
+  // DeluxeMenus special head materials are identifiers, not Bukkit Materials.
+  // Preserve their required lowercase prefixes and user-provided payloads.
+  if (lower.startsWith("head-") || lower.startsWith("basehead-") || lower.startsWith("hdb-")) {
+    const prefixEnd = normalized.indexOf("-");
+    return { value: normalized.slice(0, prefixEnd).toLowerCase() + normalized.slice(prefixEnd), customNamespace: false };
+  }
+  if (lower.startsWith("minecraft:")) {
     return { value: normalized.slice("minecraft:".length).toUpperCase(), customNamespace: false };
   }
   if (normalized.includes(":")) return { value: normalized, customNamespace: true };
   return { value: normalized.toUpperCase(), customNamespace: false };
+}
+
+function isValidDeluxeMenusMaterial(value: string): boolean {
+  if (/^head-[A-Za-z0-9_%.-]+$/.test(value)) return true;
+  if (/^basehead-[A-Za-z0-9+/=_-]+$/.test(value)) return true;
+  if (/^hdb-\d+$/.test(value)) return true;
+  return /^[A-Z0-9_]+$/.test(value) || /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(value);
 }
 
 function getActionForSide(
@@ -1345,7 +1359,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
   let exportedItemCount = 0;
   for (const slot of validSlots) {
     const material = materialForDeluxeMenus(slot.material);
-    if (!material.value || !/^[a-zA-Z0-9_:-]+$/.test(material.value)) {
+    if (!material.value || !isValidDeluxeMenusMaterial(material.value)) {
       warnings.push(`슬롯 ${slot.slotIndex}: Material '${slot.material}' 형식이 올바르지 않아 제외했습니다.`);
       continue;
     }
@@ -1443,7 +1457,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     }
     configuredAlternates.forEach((variant, variantIndex) => {
       const alternateMaterial = materialForDeluxeMenus(variant.material);
-      if (!alternateMaterial.value || !/^[a-zA-Z0-9_:-]+$/.test(alternateMaterial.value)) {
+      if (!alternateMaterial.value || !isValidDeluxeMenusMaterial(alternateMaterial.value)) {
         warnings.push(`슬롯 ${slot.slotIndex}: ${variantIndex + 1}번 대체 아이템 Material 형식이 올바르지 않아 제외했습니다.`);
         return;
       }
