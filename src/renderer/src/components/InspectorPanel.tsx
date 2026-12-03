@@ -1922,6 +1922,101 @@ function InspectorPanelComponent({
                 onChange={(event) => onDocumentChange({ openRequirementItemAmount: Math.max(1, Math.min(64, Math.round(Number(event.target.value) || 1))) })}
               />
             </Field>
+            <Field label="필요 아이템 데이터 값 (선택)">
+              <input
+                type="number"
+                min={0}
+                max={32767}
+                step={1}
+                value={document.openRequirementItemData ?? ""}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  onDocumentChange({ openRequirementItemData: value === "" ? undefined : Math.max(0, Math.min(32767, Math.floor(Number(value) || 0))) });
+                }}
+              />
+            </Field>
+            <Field label="필요 아이템 CustomModelData (선택)">
+              <input
+                type="number"
+                min={0}
+                max={2147483647}
+                step={1}
+                value={document.openRequirementItemModelData ?? ""}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  onDocumentChange({ openRequirementItemModelData: value === "" ? undefined : Math.max(0, Math.min(2147483647, Math.floor(Number(value) || 0))) });
+                }}
+              />
+            </Field>
+            <Field label="필요 아이템 이름 (선택)">
+              <input
+                value={document.openRequirementItemName ?? ""}
+                maxLength={256}
+                placeholder="예: &b도감 열쇠"
+                onChange={(event) => onDocumentChange({ openRequirementItemName: event.target.value })}
+              />
+            </Field>
+            <label className="inspector-checkbox">
+              <input
+                type="checkbox"
+                checked={document.openRequirementItemNameContains === true}
+                onChange={(event) => onDocumentChange({ openRequirementItemNameContains: event.target.checked })}
+              />
+              아이템 이름에 입력한 문구가 포함되어 있으면 통과
+            </label>
+            <label className="inspector-checkbox">
+              <input
+                type="checkbox"
+                checked={document.openRequirementItemNameIgnoreCase === true}
+                onChange={(event) => onDocumentChange({ openRequirementItemNameIgnoreCase: event.target.checked })}
+              />
+              아이템 이름 대소문자 무시
+            </label>
+            <Field label="필요 아이템 설명 (선택, 한 줄에 한 항목)">
+              <textarea
+                rows={3}
+                value={(document.openRequirementItemLore ?? []).join("\n")}
+                maxLength={4096}
+                placeholder={"&7도감 전용 열쇠\n&e우클릭하여 사용"}
+                onChange={(event) => {
+                  const lore = event.target.value.split(/[\r\n]+/).map((line) => line.slice(0, 256)).slice(0, 20);
+                  onDocumentChange({ openRequirementItemLore: lore.length > 0 && lore.some((line) => line.trim()) ? lore : undefined });
+                }}
+              />
+            </Field>
+            <label className="inspector-checkbox">
+              <input
+                type="checkbox"
+                checked={document.openRequirementItemLoreContains === true}
+                onChange={(event) => onDocumentChange({ openRequirementItemLoreContains: event.target.checked })}
+              />
+              설명에 입력한 문구가 포함되어 있으면 통과
+            </label>
+            <label className="inspector-checkbox">
+              <input
+                type="checkbox"
+                checked={document.openRequirementItemStrict === true}
+                onChange={(event) => onDocumentChange({ openRequirementItemStrict: event.target.checked })}
+              />
+              커스텀 모델 데이터·이름·설명이 없는 아이템만 허용
+            </label>
+            <label className="inspector-checkbox">
+              <input
+                type="checkbox"
+                checked={document.openRequirementItemArmor === true}
+                onChange={(event) => onDocumentChange({ openRequirementItemArmor: event.target.checked })}
+              />
+              방어구 슬롯도 검사
+            </label>
+            <label className="inspector-checkbox">
+              <input
+                type="checkbox"
+                checked={document.openRequirementItemOffhand === true}
+                onChange={(event) => onDocumentChange({ openRequirementItemOffhand: event.target.checked })}
+              />
+              보조 손 슬롯도 검사
+            </label>
+            <div className="inspector-tip">아이템 세부 조건은 위의 재료·수량과 함께 검사합니다. 이름·설명은 입력하지 않으면 검사하지 않습니다. 이름 포함 검사는 부분 일치, 대소문자 무시는 이름 비교에만 적용됩니다.</div>
             <Field label="GUI 열기 필요 금액 (Vault, 선택)">
               <input
                 type="number"
