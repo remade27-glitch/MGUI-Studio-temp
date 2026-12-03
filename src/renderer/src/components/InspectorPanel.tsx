@@ -426,6 +426,16 @@ function AlternateItemEditor({
               </Field>
               <div className="inspector-tip">물약·투척용 물약·잔류형 물약·효과 화살에 적용됩니다. 지속시간은 틱(20틱 = 1초), 증폭값은 0부터 시작합니다.</div>
             </div>
+            <div className="inspector-item-enchantments">
+              <h4>대체 아이템 방어구 장식</h4>
+              <Field label="장식 재료 (선택)">
+                <input value={variant.trimMaterial ?? ""} maxLength={128} spellCheck={false} onChange={(event) => updateVariant(index, { trimMaterial: event.target.value })} placeholder="예: QUARTZ 또는 minecraft:quartz" />
+              </Field>
+              <Field label="장식 문양 (선택)">
+                <input value={variant.trimPattern ?? ""} maxLength={128} spellCheck={false} onChange={(event) => updateVariant(index, { trimPattern: event.target.value })} placeholder="예: SILENCE 또는 minecraft:silence" />
+              </Field>
+              <div className="inspector-tip">두 값을 모두 입력해야 적용됩니다. 예: 재료 QUARTZ + 문양 SILENCE. Minecraft 1.19.4 이상에서 지원되며, 데이터팩의 사용자 정의 키도 입력할 수 있습니다.</div>
+            </div>
             <Field label="대체 아이템 희귀도 (선택)">
               <select value={variant.rarity ?? ""} onChange={(event) => updateVariant(index, { rarity: event.target.value ? event.target.value as GuiSlotVariant["rarity"] : undefined })}>
                 <option value="">기본값 사용</option>
@@ -1424,6 +1434,16 @@ function InspectorPanelComponent({
                       <textarea rows={3} value={(slot.potionEffects ?? []).join("\n")} onChange={(event) => onSlotChange({ potionEffects: event.target.value.split("\n").map((line) => line.trim().toUpperCase()).filter(Boolean).slice(0, 10) })} placeholder={"SPEED;1200;1\nREGENERATION;600;0"} />
                     </Field>
                     <div className="inspector-tip">물약·투척용 물약·잔류형 물약·효과 화살에 적용됩니다. 지속시간은 틱(20틱 = 1초), 증폭값은 0부터 시작합니다. RGB 색상과 함께 사용하면 물약 색상도 지정할 수 있습니다.</div>
+                  </div>
+                  <div className="inspector-item-enchantments">
+                    <h4>방어구 장식</h4>
+                    <Field label="장식 재료 (선택)">
+                      <input value={slot.trimMaterial ?? ""} maxLength={128} spellCheck={false} onChange={(event) => onSlotChange({ trimMaterial: event.target.value })} placeholder="예: QUARTZ 또는 minecraft:quartz" />
+                    </Field>
+                    <Field label="장식 문양 (선택)">
+                      <input value={slot.trimPattern ?? ""} maxLength={128} spellCheck={false} onChange={(event) => onSlotChange({ trimPattern: event.target.value })} placeholder="예: SILENCE 또는 minecraft:silence" />
+                    </Field>
+                    <div className="inspector-tip">두 값을 모두 입력해야 적용됩니다. 예: 재료 QUARTZ + 문양 SILENCE. Minecraft 1.19.4 이상에서 지원되며, 데이터팩의 사용자 정의 키도 입력할 수 있습니다.</div>
                   </div>
                   <div className="inspector-item-enchantments">
                     <h4>인챈트 설정</h4>
