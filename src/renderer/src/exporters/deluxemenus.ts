@@ -1479,6 +1479,12 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     const updateInterval = Number.isFinite(rawInterval) ? Math.max(1, Math.min(3600, Math.round(rawInterval))) : 10;
     lines.push(`update_interval: ${updateInterval}`);
   }
+  if (document.refresh === true) {
+    const rawRefreshInterval = Number(document.refreshInterval ?? 10);
+    const refreshInterval = Number.isFinite(rawRefreshInterval) ? Math.max(1, Math.min(3600, Math.round(rawRefreshInterval))) : 10;
+    lines.push("refresh: true");
+    lines.push(`refresh_interval: ${refreshInterval}`);
+  }
 
   lines.push("items:");
 
