@@ -518,6 +518,9 @@ export interface GuiDocument {
   openRequirementPlaceholderContains?: boolean;
   /** Java regular expression used to validate the placeholder result when configured. */
   openRequirementPlaceholderRegex?: string;
+  /** Minimum and maximum character count for the GUI-open placeholder result. */
+  openRequirementPlaceholderMinLength?: number;
+  openRequirementPlaceholderMaxLength?: number;
   /** Message shown when GUI open requirements are not met. */
   openRequirementDenyMessage?: string;
   /** Additional aliases accepted by DeluxeMenus open_command. */
@@ -1130,6 +1133,8 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     openPermission: typeof data.openPermission === "string" ? data.openPermission.slice(0, 128) : "",
     openRequirementItemMaterial: typeof data.openRequirementItemMaterial === "string" ? data.openRequirementItemMaterial.slice(0, 128) : "",
     openRequirementItemAmount: Number.isFinite(Number(data.openRequirementItemAmount)) ? Math.max(1, Math.min(64, Math.round(Number(data.openRequirementItemAmount)))) : 1,
+    openRequirementPlaceholderMinLength: Number.isInteger(data.openRequirementPlaceholderMinLength) && Number(data.openRequirementPlaceholderMinLength) >= 0 && Number(data.openRequirementPlaceholderMinLength) <= 1024 ? Number(data.openRequirementPlaceholderMinLength) : undefined,
+    openRequirementPlaceholderMaxLength: Number.isInteger(data.openRequirementPlaceholderMaxLength) && Number(data.openRequirementPlaceholderMaxLength) >= 0 && Number(data.openRequirementPlaceholderMaxLength) <= 1024 ? Number(data.openRequirementPlaceholderMaxLength) : undefined,
     openRequirementDenyMessage: typeof data.openRequirementDenyMessage === "string" ? data.openRequirementDenyMessage.slice(0, 256) : "",
     openRequirementJavascriptExpression: typeof data.openRequirementJavascriptExpression === "string" ? data.openRequirementJavascriptExpression.slice(0, 1024) : "",
     openRequirementPermissions: Array.isArray(data.openRequirementPermissions)
