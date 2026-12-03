@@ -140,6 +140,8 @@ export interface GuiSlotVariant {
   itemFlags?: GuiItemFlag[];
   /** Prevents this alternate item from showing durability damage. */
   unbreakable?: boolean;
+  /** Hides the complete item tooltip (Minecraft 1.20.5+). */
+  hideTooltip?: boolean;
   /** Minecraft item model namespaced key (1.21.2+), e.g. mypack:diamond_icon. */
   itemModel?: string;
   /** Legacy numeric CustomModelData ID for older resource packs. */
@@ -193,6 +195,8 @@ export interface GuiSlot {
   damage?: number;
   /** Prevents this item from showing durability damage. */
   unbreakable?: boolean;
+  /** Hides the complete item tooltip (Minecraft 1.20.5+). */
+  hideTooltip?: boolean;
   displayName: string;
   lore: string[];
   /** Re-resolve placeholders in this item on the menu update interval. */
@@ -748,6 +752,7 @@ export function validateGuiDocument(value: unknown): GuiDocument {
       ? Number(slot.damage)
       : undefined,
     unbreakable: slot.unbreakable === true,
+    hideTooltip: slot.hideTooltip === true,
     alternateItems: Array.isArray(slot.alternateItems)
       ? slot.alternateItems.slice(0, 10).map((variant) => ({
           ...variant,
@@ -757,7 +762,8 @@ export function validateGuiDocument(value: unknown): GuiDocument {
           damage: variant.damage !== undefined && variant.damage !== null && Number.isInteger(Number(variant.damage)) && Number(variant.damage) >= 0 && Number(variant.damage) <= 2147483647
             ? Number(variant.damage)
             : undefined,
-          unbreakable: variant.unbreakable === true
+          unbreakable: variant.unbreakable === true,
+          hideTooltip: variant.hideTooltip === true
         }))
       : [],
     updatePlaceholders: slot.updatePlaceholders === true,
