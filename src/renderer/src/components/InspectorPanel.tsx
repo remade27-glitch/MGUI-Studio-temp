@@ -1858,6 +1858,37 @@ function InspectorPanelComponent({
               />
             </Field>
             <div className="inspector-tip">이 권한을 가진 플레이어만 이 GUI를 열 수 있습니다. 비워 두면 누구나 열 수 있습니다. 아이템 표시 권한 및 클릭 권한과는 별도로 적용되며 DeluxeMenus open_requirement로 내보냅니다.</div>
+            <Field label="GUI 열기 복수 권한 목록 (선택)">
+              <textarea
+                rows={4}
+                value={(document.openRequirementPermissions ?? []).join("\n")}
+                maxLength={4096}
+                spellCheck={false}
+                placeholder={"myserver.vip\nmyserver.shop\nmyserver.event"}
+                onChange={(event) => {
+                  const permissions = [...new Set(event.target.value.split(/\r?\n/).map((entry) => entry.trim()).filter(Boolean))].slice(0, 32);
+                  onDocumentChange({ openRequirementPermissions: permissions });
+                }}
+              />
+            </Field>
+            <Field label="복수 권한 중 필요한 개수 (선택)">
+              <input
+                type="number"
+                min={1}
+                max={32}
+                step={1}
+                value={document.openRequirementPermissionMinimum ?? ""}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  onDocumentChange({
+                    openRequirementPermissionMinimum: value === ""
+                      ? undefined
+                      : Math.max(1, Math.min(32, Math.floor(Number(value) || 1)))
+                  });
+                }}
+              />
+            </Field>
+            <div className="inspector-tip">권한을 한 줄에 하나씩 입력합니다. 필요한 개수를 비워 두면 목록의 모든 권한을 보유해야 통과합니다. 예를 들어 2를 입력하면 목록 중 2개 이상의 권한이 필요합니다. 단일 GUI 열기 권한도 함께 설정하면 두 조건을 모두 만족해야 합니다. 최대 32개까지 입력할 수 있습니다.</div>
             <Field label="GUI 열기 필요 아이템 (선택)">
               <input
                 value={document.openRequirementItemMaterial ?? ""}
