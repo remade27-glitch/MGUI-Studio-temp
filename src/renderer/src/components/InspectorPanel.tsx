@@ -1912,6 +1912,15 @@ function InspectorPanelComponent({
                 onChange={(event) => onDocumentChange({ openRequirementItemMaterial: event.target.value })}
               />
             </Field>
+            <label className="inspector-checkbox">
+              <input
+                type="checkbox"
+                checked={document.openRequirementItemNot === true}
+                onChange={(event) => onDocumentChange({ openRequirementItemNot: event.target.checked })}
+              />
+              이 아이템을 가지고 있지 않아야 GUI 열기 허용
+            </label>
+            <div className="inspector-tip">체크하면 위에 입력한 재료·수량·이름·설명 조건의 아이템이 인벤토리에 없을 때만 GUI를 열 수 있습니다.</div>
             <Field label="필요 아이템 수량">
               <input
                 type="number"
