@@ -441,6 +441,22 @@ function AlternateItemEditor({
               />
             </Field>
             <div className="inspector-tip">기존 숫자형 CustomModelData 모델을 사용하는 리소스팩용입니다. Minecraft 1.21.4 이상에서 새로 제작하는 리소스팩은 위의 아이템 모델 키 방식을 권장합니다.</div>
+            <Field label="대체 아이템 손상도 (Damage)">
+              <input
+                type="number"
+                min={0}
+                max={2147483647}
+                step={1}
+                value={variant.damage ?? ""}
+                onChange={(event) => updateVariant(index, {
+                  damage: event.target.value === ""
+                    ? undefined
+                    : Math.max(0, Math.min(2147483647, Math.round(Number(event.target.value) || 0)))
+                })}
+                placeholder="예: 100"
+              />
+            </Field>
+            <div className="inspector-tip">0은 새 아이템 상태이며 숫자가 클수록 내구도 손상이 커집니다. 검·도구·갑옷처럼 내구도가 있는 아이템에만 적용됩니다.</div>
             <label className="inspector-checkbox">
               <input
                 type="checkbox"
@@ -1305,6 +1321,22 @@ function InspectorPanelComponent({
                     />
                   </Field>
                   <div className="inspector-tip">기존 숫자형 CustomModelData 모델을 사용하는 리소스팩용입니다. Minecraft 1.21.4 이상에서 새로 제작하는 리소스팩은 위의 아이템 모델 키 방식을 권장합니다.</div>
+                  <Field label="아이템 손상도 (Damage)">
+                    <input
+                      type="number"
+                      min={0}
+                      max={2147483647}
+                      step={1}
+                      value={slot.damage ?? ""}
+                      onChange={(event) => onSlotChange({
+                        damage: event.target.value === ""
+                          ? undefined
+                          : Math.max(0, Math.min(2147483647, Math.round(Number(event.target.value) || 0)))
+                      })}
+                      placeholder="예: 100"
+                    />
+                  </Field>
+                  <div className="inspector-tip">0은 새 아이템 상태이며 숫자가 클수록 내구도 손상이 커집니다. 검·도구·갑옷처럼 내구도가 있는 아이템에만 적용됩니다.</div>
                   <label className="inspector-checkbox">
                     <input
                       type="checkbox"
