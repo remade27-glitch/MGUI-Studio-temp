@@ -218,6 +218,8 @@ export interface GuiSlot {
   id: string;
   /** Minecraft inventory index. This is independent from x/y. */
   slotIndex: number;
+  /** Optional DeluxeMenus multi-slot placement, e.g. 0-8, 17. */
+  additionalSlots?: string;
   /** Pixel position in the 256x256 editor canvas. */
   x: number;
   y: number;
