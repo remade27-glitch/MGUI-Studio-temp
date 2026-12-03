@@ -1921,6 +1921,38 @@ function InspectorPanelComponent({
               경험치 포인트가 아닌 레벨로 검사
             </label>
             <div className="inspector-tip">입력한 경험치 포인트 또는 레벨 이상을 보유해야 GUI를 열 수 있습니다. 경험치를 차감하지 않고 보유량만 확인합니다. 체크하면 레벨 기준으로 검사하며, 체크하지 않으면 경험치 포인트 기준입니다.</div>
+            <Field label="GUI 열기 필요 메타데이터 키 (선택)">
+              <input
+                value={document.openRequirementMetaKey ?? ""}
+                maxLength={128}
+                spellCheck={false}
+                placeholder="예: mgui:vip"
+                onChange={(event) => onDocumentChange({ openRequirementMetaKey: event.target.value })}
+              />
+            </Field>
+            <Field label="메타데이터 자료형">
+              <select
+                value={document.openRequirementMetaType ?? "STRING"}
+                onChange={(event) => onDocumentChange({
+                  openRequirementMetaType: event.target.value as "STRING" | "DOUBLE" | "LONG" | "INTEGER"
+                })}
+              >
+                <option value="STRING">STRING (문자열)</option>
+                <option value="DOUBLE">DOUBLE (실수)</option>
+                <option value="LONG">LONG (큰 정수)</option>
+                <option value="INTEGER">INTEGER (정수)</option>
+              </select>
+            </Field>
+            <Field label="필요 메타데이터 값">
+              <input
+                value={document.openRequirementMetaValue ?? ""}
+                maxLength={256}
+                spellCheck={false}
+                placeholder="예: premium"
+                onChange={(event) => onDocumentChange({ openRequirementMetaValue: event.target.value })}
+              />
+            </Field>
+            <div className="inspector-tip">플레이어의 Persistent Data Container(PDC)에 지정한 키와 값이 있어야 GUI를 열 수 있습니다. 숫자 자료형은 설정값 이상인지 검사합니다. 서버 1.14 이상에서 사용할 수 있으며, 플러그인이나 스크립트가 해당 메타데이터를 먼저 저장해야 합니다.</div>
             <Field label="GUI 열기 플레이스홀더 조건 (선택)">
               <input
                 value={document.openRequirementPlaceholderInput ?? ""}
