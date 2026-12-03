@@ -9,7 +9,7 @@ interface InspectorPanelProps {
   itemTextures: Record<string, string[]>;
   itemRenderNotes: Record<string, string>;
   itemLabels: Record<string, string>;
-  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows" | "openPermission" | "openRequirementItemMaterial" | "openRequirementItemAmount" | "openRequirementDenyMessage" | "openCommandAliases" | "args" | "argumentRegexes" | "argumentRegexDenyMessage" | "argumentAllowedValues" | "argumentAllowedValuesDenyMessage" | "argumentObjectTypes" | "argumentObjectDenyMessage" | "argumentLengthRules" | "argumentLengthDenyMessage" | "argumentNumberRules" | "argumentNumberDenyMessage" | "argsUsageMessage" | "argumentsSupportPlaceholders" | "parsePlaceholdersAfterArguments" | "registerCommand" | "bypassOpenRequirements" | "updateInterval" | "refresh" | "refreshInterval" | "openCommands" | "closeCommands">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
+  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows" | "openPermission" | "openRequirementItemMaterial" | "openRequirementItemAmount" | "openRequirementMoneyAmount" | "openRequirementDenyMessage" | "openCommandAliases" | "args" | "argumentRegexes" | "argumentRegexDenyMessage" | "argumentAllowedValues" | "argumentAllowedValuesDenyMessage" | "argumentObjectTypes" | "argumentObjectDenyMessage" | "argumentLengthRules" | "argumentLengthDenyMessage" | "argumentNumberRules" | "argumentNumberDenyMessage" | "argsUsageMessage" | "argumentsSupportPlaceholders" | "parsePlaceholdersAfterArguments" | "registerCommand" | "bypassOpenRequirements" | "updateInterval" | "refresh" | "refreshInterval" | "openCommands" | "closeCommands">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
   onPlayerInventoryToggle: (enabled: boolean) => void;
   onSlotChange: (patch: Partial<GuiSlot>) => void;
   onSlotIndexChange: (nextIndex: number) => void;
@@ -1877,6 +1877,24 @@ function InspectorPanelComponent({
                 onChange={(event) => onDocumentChange({ openRequirementItemAmount: Math.max(1, Math.min(64, Math.round(Number(event.target.value) || 1))) })}
               />
             </Field>
+            <Field label="GUI 열기 필요 금액 (Vault, 선택)">
+              <input
+                type="number"
+                min={0.01}
+                max={1000000000}
+                step="0.01"
+                value={document.openRequirementMoneyAmount ?? ""}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  onDocumentChange({
+                    openRequirementMoneyAmount: value === ""
+                      ? undefined
+                      : Math.max(0.01, Math.min(1000000000, Number(value) || 0.01))
+                  });
+                }}
+              />
+            </Field>
+            <div className="inspector-tip">플레이어의 Vault 잔액이 설정한 금액 이상이어야 GUI를 열 수 있습니다. Vault와 Vault 호환 경제 플러그인이 필요하며, 금액을 차감하지 않고 잔액만 확인합니다. 아이템·권한 조건과 함께 설정하면 모든 조건을 만족해야 합니다.</div>
             <Field label="GUI 열기 조건 실패 안내 메시지 (선택)">
               <input
                 value={document.openRequirementDenyMessage ?? ""}
@@ -1885,7 +1903,7 @@ function InspectorPanelComponent({
                 placeholder="GUI를 열기 위한 아이템이 부족합니다."
               />
             </Field>
-            <div className="inspector-tip">플레이어 인벤토리에 지정한 아이템이 설정 수량 이상 있어야 GUI를 열 수 있습니다. GUI 열기 권한과 함께 설정하면 두 조건을 모두 만족해야 합니다. 아이템은 차감되지 않습니다.</div>
+            <div className="inspector-tip">지정한 아이템 수량이 인벤토리에 있어야 합니다. GUI 열기 권한·필요 금액과 함께 설정하면 모든 조건을 만족해야 합니다. 아이템은 차감되지 않습니다.</div>
             <Field label="추가 GUI 열기 명령어 별칭 (선택)">
               <textarea
                 rows={3}
