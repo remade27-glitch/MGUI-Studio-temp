@@ -2090,7 +2090,7 @@ function InspectorPanelComponent({
                 <option value="<">&lt; (미만)</option>
               </select>
             </Field>
-            <div className="inspector-tip">선택하면 플레이스홀더 결과를 숫자로 변환해 위의 일치 값과 비교합니다. 예: 입력 %player_level%, 비교 >=, 일치 값 10. 숫자 비교를 사용하면 문자열·정규식·길이·자료형 검사보다 우선 적용됩니다.</div>
+            <div className="inspector-tip">선택하면 플레이스홀더 결과를 숫자로 변환해 위의 일치 값과 비교합니다. 예: 입력 %player_level%, 비교 &gt;=, 일치 값 10. 숫자 비교를 사용하면 문자열·정규식·길이·자료형 검사보다 우선 적용됩니다.</div>
             <label className="inspector-checkbox">
               <input
                 type="checkbox"
