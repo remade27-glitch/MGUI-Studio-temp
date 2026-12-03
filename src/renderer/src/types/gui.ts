@@ -146,6 +146,8 @@ export interface GuiSlotVariant {
   itemModel?: string;
   /** Custom tooltip style namespaced key (Minecraft 1.21.2+). */
   tooltipStyle?: string;
+  /** RGB item tint as a six-digit HEX color (exported as DeluxeMenus rgb: R, G, B). */
+  rgb?: string;
   /** Vanilla item rarity; affects the item's default name color, not gameplay stats. */
   rarity?: "COMMON" | "UNCOMMON" | "RARE" | "EPIC";
   /** Legacy numeric CustomModelData ID for older resource packs. */
@@ -195,6 +197,8 @@ export interface GuiSlot {
   itemModel?: string;
   /** Custom tooltip style namespaced key (Minecraft 1.21.2+). */
   tooltipStyle?: string;
+  /** RGB item tint as a six-digit HEX color (exported as DeluxeMenus rgb: R, G, B). */
+  rgb?: string;
   /** Vanilla item rarity; affects the item's default name color, not gameplay stats. */
   rarity?: "COMMON" | "UNCOMMON" | "RARE" | "EPIC";
   /** Legacy numeric CustomModelData ID for older resource packs. */
@@ -754,6 +758,7 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     dynamicAmount: typeof slot.dynamicAmount === "string" ? slot.dynamicAmount.slice(0, 256) : undefined,
     itemModel: typeof slot.itemModel === "string" ? slot.itemModel.trim().slice(0, 128) : undefined,
     tooltipStyle: typeof slot.tooltipStyle === "string" ? slot.tooltipStyle.trim().slice(0, 128) : undefined,
+    rgb: typeof slot.rgb === "string" && /^#[0-9a-fA-F]{6}$/.test(slot.rgb) ? slot.rgb.toUpperCase() : undefined,
     rarity: slot.rarity === "COMMON" || slot.rarity === "UNCOMMON" || slot.rarity === "RARE" || slot.rarity === "EPIC" ? slot.rarity : undefined,
     customModelData: Number.isInteger(Number(slot.customModelData)) && Number(slot.customModelData) >= 0 && Number(slot.customModelData) <= 2147483647
       ? Number(slot.customModelData)
@@ -767,6 +772,7 @@ export function validateGuiDocument(value: unknown): GuiDocument {
       ? slot.alternateItems.slice(0, 10).map((variant) => ({
           ...variant,
           tooltipStyle: typeof variant.tooltipStyle === "string" ? variant.tooltipStyle.trim().slice(0, 128) : undefined,
+          rgb: typeof variant.rgb === "string" && /^#[0-9a-fA-F]{6}$/.test(variant.rgb) ? variant.rgb.toUpperCase() : undefined,
           rarity: variant.rarity === "COMMON" || variant.rarity === "UNCOMMON" || variant.rarity === "RARE" || variant.rarity === "EPIC" ? variant.rarity : undefined,
           customModelData: Number.isInteger(Number(variant.customModelData)) && Number(variant.customModelData) >= 0 && Number(variant.customModelData) <= 2147483647
             ? Number(variant.customModelData)
