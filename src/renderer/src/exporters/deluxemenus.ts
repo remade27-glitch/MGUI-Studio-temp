@@ -1332,7 +1332,45 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     lines.push("open_command:");
     for (const command of openCommands) lines.push(`  - ${quoteYaml(command)}`);
   }
-  if (document.registerCommand === true) lines.push("register_command: true");
+  const commandArguments: string[] = [];
+  const seenArguments = new Set<string>();
+  const rawArguments = Array.isArray(document.args) ? document.args : [];
+  if (rawArguments.length > 16) warnings.push("GUI 명령어 인수는 최대 16개까지 지원합니다. 나머지는 제외합니다.");
+  for (const rawArgument of rawArguments.slice(0, 16)) {
+    const argument = typeof rawArgument === "string" ? rawArgument.trim() : "";
+    if (!argument) continue;
+    if (argument.length > 32 || !/^[A-Za-z0-9_-]+$/.test(argument)) {
+      warnings.push(`GUI 명령어 인수 '${argument}'는 영문, 숫자, 밑줄(_) 및 하이픈(-)으로 된 32자 이내 이름이어야 하므로 제외했습니다.`);
+      continue;
+    }
+    if (seenArguments.has(argument)) {
+      warnings.push(`GUI 명령어 인수 '${argument}'가 중복되어 뒤의 항목은 제외했습니다.`);
+      continue;
+    }
+    seenArguments.add(argument);
+    commandArguments.push(argument);
+  }
+  const hasCommandArguments = commandArguments.length > 0;
+  if (document.registerCommand === true || hasCommandArguments) {
+    lines.push("register_command: true");
+    if (hasCommandArguments && document.registerCommand !== true) {
+      warnings.push("GUI 명령어 인수(args)를 사용하므로 필요한 register_command: true를 자동으로 출력했습니다.");
+    }
+  }
+  if (hasCommandArguments) {
+    lines.push("args:");
+    for (const argument of commandArguments) lines.push("  - " + quoteYaml(argument));
+    const argsUsageMessage = typeof document.argsUsageMessage === "string" ? document.argsUsageMessage.trim() : "";
+    if (argsUsageMessage) {
+      if (argsUsageMessage.length > 256) {
+        warnings.push("인수 누락 안내 메시지는 256자 이내여야 하므로 제외했습니다.");
+      } else {
+        lines.push("args_usage_message: " + quoteYaml(argsUsageMessage));
+      }
+    }
+  } else if (typeof document.argsUsageMessage === "string" && document.argsUsageMessage.trim()) {
+    warnings.push("인수 누락 안내 메시지는 GUI 명령어 인수(args)를 등록했을 때만 내보냅니다.");
+  }
   if (document.bypassOpenRequirements === true) lines.push("enable_open_requirements_bypass_permissions: true");
   lines.push(`size: ${Math.max(1, Math.min(6, document.rows)) * 9}`);
 
