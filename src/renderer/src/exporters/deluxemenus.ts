@@ -1730,6 +1730,34 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       "      level: " + (document.openRequirementExpLevel === true ? "true" : "false")
     );
   }
+  const rawOpenMetaKey = typeof document.openRequirementMetaKey === "string"
+    ? document.openRequirementMetaKey.trim()
+    : "";
+  const rawOpenMetaValue = typeof document.openRequirementMetaValue === "string"
+    ? document.openRequirementMetaValue.trim()
+    : "";
+  const rawOpenMetaType = typeof document.openRequirementMetaType === "string"
+    ? document.openRequirementMetaType.trim().toUpperCase()
+    : "STRING";
+  if (rawOpenMetaKey || rawOpenMetaValue) {
+    if (!rawOpenMetaKey || rawOpenMetaKey.length > 128 || !/^[a-z0-9._-]+:[a-z0-9/._-]+$/.test(rawOpenMetaKey)) {
+      warnings.push("GUI 열기 메타데이터 키는 mgui:vip와 같은 네임스페이스 키 형식이어야 하며 128자 이내여야 합니다.");
+    } else if (!rawOpenMetaValue || rawOpenMetaValue.length > 256) {
+      warnings.push("GUI 열기 메타데이터 값은 1~256자로 입력해 주세요.");
+    } else if (!["STRING", "DOUBLE", "LONG", "INTEGER"].includes(rawOpenMetaType)) {
+      warnings.push("GUI 열기 메타데이터 자료형은 STRING, DOUBLE, LONG, INTEGER 중 하나여야 합니다.");
+    } else if (["DOUBLE", "LONG", "INTEGER"].includes(rawOpenMetaType) && !Number.isFinite(Number(rawOpenMetaValue))) {
+      warnings.push("숫자 메타데이터 값은 유효한 숫자로 입력해 주세요.");
+    } else {
+      openRequirementLines.push(
+        "    mgui_open_meta:",
+        '      type: "has meta"',
+        "      key: " + quoteYaml(rawOpenMetaKey),
+        "      meta_type: " + rawOpenMetaType,
+        "      value: " + quoteYaml(rawOpenMetaValue)
+      );
+    }
+  }
   const rawOpenPlaceholderInput = typeof document.openRequirementPlaceholderInput === "string"
     ? document.openRequirementPlaceholderInput.trim()
     : "";
