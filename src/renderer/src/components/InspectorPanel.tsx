@@ -419,6 +419,13 @@ function AlternateItemEditor({
               <input type="color" value={variant.rgb ?? "#FFFFFF"} onChange={(event) => updateVariant(index, { rgb: event.target.value.toUpperCase() })} />
             </Field>
             <div className="inspector-tip">물약, 효과 화살, 가죽 장비, 폭죽 별 등의 색상을 지정합니다. 기본값은 아이템 종류의 기본 색상입니다.</div>
+            <div className="inspector-item-enchantments">
+              <h4>대체 아이템 포션 효과</h4>
+              <Field label="효과 목록 (한 줄에 하나씩 · 효과명;지속시간;증폭값)">
+                <textarea rows={3} value={(variant.potionEffects ?? []).join("\n")} onChange={(event) => updateVariant(index, { potionEffects: event.target.value.split("\n").map((line) => line.trim().toUpperCase()).filter((line) => /^[A-Z0-9_]+;[1-9][0-9]{0,7};[0-9]{1,3}$/.test(line)).slice(0, 10) })} placeholder={"SPEED;1200;1\nREGENERATION;600;0"} />
+              </Field>
+              <div className="inspector-tip">물약·투척용 물약·잔류형 물약·효과 화살에 적용됩니다. 지속시간은 틱(20틱 = 1초), 증폭값은 0부터 시작합니다.</div>
+            </div>
             <Field label="대체 아이템 희귀도 (선택)">
               <select value={variant.rarity ?? ""} onChange={(event) => updateVariant(index, { rarity: event.target.value ? event.target.value as GuiSlotVariant["rarity"] : undefined })}>
                 <option value="">기본값 사용</option>
@@ -1411,6 +1418,13 @@ function InspectorPanelComponent({
                     플레이스홀더 자동 갱신
                   </label>
                   <div className="inspector-tip">표시 이름과 Lore에 입력한 플레이스홀더 값을 메뉴 갱신 주기에 맞춰 다시 계산합니다. GUI 기본 정보에서 갱신 간격을 설정하세요. PlaceholderAPI 플레이스홀더를 사용한다면 PlaceholderAPI와 해당 확장 플러그인이 필요합니다.</div>
+                  <div className="inspector-item-enchantments">
+                    <h4>포션 효과 설정</h4>
+                    <Field label="효과 목록 (한 줄에 하나씩 · 효과명;지속시간;증폭값)">
+                      <textarea rows={3} value={(slot.potionEffects ?? []).join("\n")} onChange={(event) => onSlotChange({ potionEffects: event.target.value.split("\n").map((line) => line.trim().toUpperCase()).filter((line) => /^[A-Z0-9_]+;[1-9][0-9]{0,7};[0-9]{1,3}$/.test(line)).slice(0, 10) })} placeholder={"SPEED;1200;1\nREGENERATION;600;0"} />
+                    </Field>
+                    <div className="inspector-tip">물약·투척용 물약·잔류형 물약·효과 화살에 적용됩니다. 지속시간은 틱(20틱 = 1초), 증폭값은 0부터 시작합니다. RGB 색상과 함께 사용하면 물약 색상도 지정할 수 있습니다.</div>
+                  </div>
                   <div className="inspector-item-enchantments">
                     <h4>인챈트 설정</h4>
                     <Field label="인챈트 목록 (한 줄에 하나씩 · ENCHANTMENT;LEVEL)">
