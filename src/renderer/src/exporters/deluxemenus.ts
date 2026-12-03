@@ -1461,7 +1461,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       if (Number.isInteger(lightLevel) && lightLevel >= 0 && lightLevel <= 15) {
         lines.push(`    light_level: ${lightLevel}`);
       } else {
-        warnings.push(`슬롯 ${slot.slotIndex}: 광원 밝기는 1~15 사이의 정수여야 하므로 제외했습니다.`);
+        warnings.push(`슬롯 ${slot.slotIndex}: 광원 밝기는 0~15 사이의 정수여야 하므로 제외했습니다.`);
       }
     }
     const trimMaterial = typeof slot.trimMaterial === "string" ? slot.trimMaterial.trim() : "";
@@ -1681,7 +1681,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
         if (Number.isInteger(alternateLightLevel) && alternateLightLevel >= 0 && alternateLightLevel <= 15) {
           lines.push(`    light_level: ${alternateLightLevel}`);
         } else {
-          warnings.push(`슬롯 ${slot.slotIndex}: ${alternate.index + 1}번 대체 아이템 광원 밝기는 1~15 사이의 정수여야 하므로 제외했습니다.`);
+          warnings.push(`슬롯 ${slot.slotIndex}: ${alternate.index + 1}번 대체 아이템 광원 밝기는 0~15 사이의 정수여야 하므로 제외했습니다.`);
         }
       }
       const alternateTrimMaterial = typeof variant.trimMaterial === "string" ? variant.trimMaterial.trim() : "";
