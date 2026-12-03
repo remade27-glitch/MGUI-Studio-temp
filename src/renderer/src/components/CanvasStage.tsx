@@ -297,17 +297,66 @@ function drawRichMinecraftText(
   return visibleTextHeight;
 }
 
-function drawItemIcon(context: CanvasRenderingContext2D, x: number, y: number, textureUrls: string[] | undefined, cache: Map<string, HTMLImageElement>, onImageReady: () => void) {
+function drawItemIcon(
+  context: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  textureUrls: string[] | undefined,
+  tint: string | undefined,
+  cache: Map<string, HTMLImageElement>,
+  tintedCache: Map<string, HTMLCanvasElement>,
+  onImageReady: () => void
+) {
   if (!textureUrls || textureUrls.length === 0) {
     context.save(); context.fillStyle = "#30252a"; context.fillRect(x, y, 16, 16);
     context.strokeStyle = "#b66c79"; context.lineWidth = 1; context.strokeRect(x + 0.5, y + 0.5, 15, 15);
     context.fillStyle = "#f0b4bd"; context.font = `bold 10px ${FONT_STACK}`; context.textAlign = "center"; context.textBaseline = "middle";
     context.fillText("?", x + 8, y + 8); context.restore(); return;
   }
+
+  const normalizedTint = typeof tint === "string" && /^#[0-9a-fA-F]{6}$/.test(tint)
+    ? tint.toUpperCase()
+    : undefined;
+
   for (const textureUrl of textureUrls) {
     let image = cache.get(textureUrl);
-    if (!image) { image = new Image(); cache.set(textureUrl, image); image.onload = onImageReady; image.onerror = onImageReady; image.src = textureUrl; }
-    if (image.complete && image.naturalWidth > 0) { context.imageSmoothingEnabled = false; context.drawImage(image, x, y, 16, 16); }
+    if (!image) {
+      image = new Image();
+      cache.set(textureUrl, image);
+      image.onload = onImageReady;
+      image.onerror = onImageReady;
+      image.src = textureUrl;
+    }
+    if (!image.complete || image.naturalWidth <= 0) continue;
+
+    context.imageSmoothingEnabled = false;
+    if (!normalizedTint) {
+      context.drawImage(image, x, y, 16, 16);
+      continue;
+    }
+
+    // Cache a tinted copy per source texture and RGB value. Multiply preserves
+    // the original pixel shading; destination-in restores the source alpha.
+    const tintKey = `${normalizedTint}|${textureUrl}`;
+    let tintedImage = tintedCache.get(tintKey);
+    if (!tintedImage) {
+      const tintedCanvas = document.createElement("canvas");
+      tintedCanvas.width = 16;
+      tintedCanvas.height = 16;
+      const tintContext = tintedCanvas.getContext("2d");
+      if (tintContext) {
+        tintContext.imageSmoothingEnabled = false;
+        tintContext.drawImage(image, 0, 0, 16, 16);
+        tintContext.globalCompositeOperation = "multiply";
+        tintContext.fillStyle = normalizedTint;
+        tintContext.fillRect(0, 0, 16, 16);
+        tintContext.globalCompositeOperation = "destination-in";
+        tintContext.drawImage(image, 0, 0, 16, 16);
+        tintedCache.set(tintKey, tintedCanvas);
+        tintedImage = tintedCanvas;
+      }
+    }
+    if (tintedImage) context.drawImage(tintedImage, x, y, 16, 16);
   }
 }
 
@@ -493,6 +542,7 @@ function drawCanvas(
   drag: DragState | null,
   hoverSlotId: string | null,
   imageCache: Map<string, HTMLImageElement>,
+  tintedImageCache: Map<string, HTMLCanvasElement>,
   guiImageCache: Map<string, HTMLImageElement>,
   onImageReady: () => void
 ): void {
@@ -608,7 +658,7 @@ function drawCanvas(
     const isDraggedSlot = drag?.kind === "slot" && drag.id === slot.id;
     const isSwapTarget = drag?.kind === "slot" && drag.targetIndex !== null && drag.targetIndex === slot.slotIndex && slot.id !== drag.id;
     const preview = isDraggedSlot ? drag.preview : isSwapTarget && drag?.kind === "slot" ? drag.origin : { x: slot.x, y: slot.y };
-    if (!hiddenSlots.has(slot.slotIndex) && slot.material && slot.material !== "minecraft:air") drawItemIcon(context, preview.x + 1, preview.y + 1, props.itemTextures[slot.material], imageCache, onImageReady);
+    if (!hiddenSlots.has(slot.slotIndex) && slot.material && slot.material !== "minecraft:air") drawItemIcon(context, preview.x + 1, preview.y + 1, props.itemTextures[slot.material], slot.rgb, imageCache, tintedImageCache, onImageReady);
     if (!hiddenSlots.has(slot.slotIndex) && slot.amount > 1) {
       textContext.save(); textContext.font = `bold 8px ${FONT_STACK}`; textContext.textAlign = "right"; textContext.textBaseline = "bottom";
       textContext.lineWidth = 2; textContext.strokeStyle = "#202020"; textContext.strokeText(String(slot.amount), preview.x + 17, preview.y + 17);
@@ -862,6 +912,7 @@ function CanvasStageComponent(props: CanvasStageProps) {
   const frameRef = useRef<number | null>(null);
   const hoverSlotIdRef = useRef<string | null>(null);
   const imageCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
+  const tintedImageCacheRef = useRef<Map<string, HTMLCanvasElement>>(new Map());
   const guiImageCacheRef = useRef<Map<string, HTMLImageElement>>(new Map());
   const renderRef = useRef<() => void>(() => undefined);
   const propsRef = useRef(props); propsRef.current = props;
@@ -873,14 +924,14 @@ function CanvasStageComponent(props: CanvasStageProps) {
     const canvas = canvasRef.current;
     const textCanvas = textCanvasRef.current;
     if (!canvas || !textCanvas) return;
-    drawCanvas(canvas, textCanvas, propsRef.current, dragRef.current, hoverSlotIdRef.current, imageCacheRef.current, guiImageCacheRef.current, scheduleRender);
+    drawCanvas(canvas, textCanvas, propsRef.current, dragRef.current, hoverSlotIdRef.current, imageCacheRef.current, tintedImageCacheRef.current, guiImageCacheRef.current, scheduleRender);
   }, [scheduleRender]);
   renderRef.current = render;
 
   useEffect(() => { render(); }, [props.slots, props.designObjects, props.rows, props.title, props.selectedSlotId, props.selectedTextId, props.selectedObjectId, props.showPixelGrid, props.snapEnabled, props.showAlignmentGuides, props.showSlotNumbers, props.hiddenSlotIndices, props.showHiddenSlotGuides, props.showPlayerInventory, props.background, props.activeTool, props.activeMaterial, props.itemTextures, props.chestTexture, props.itemLabels, props.customFonts, render]);
   useEffect(() => () => {
     if (frameRef.current !== null) window.cancelAnimationFrame(frameRef.current);
-    imageCacheRef.current.clear(); guiImageCacheRef.current.clear();
+    imageCacheRef.current.clear(); tintedImageCacheRef.current.clear(); guiImageCacheRef.current.clear();
   }, []);
 
   const handlePointerDown = (event: PointerEvent<HTMLCanvasElement>) => {
