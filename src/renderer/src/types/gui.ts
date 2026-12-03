@@ -480,6 +480,10 @@ export interface GuiDocument {
   openRequirementItemAmount?: number;
   /** Minimum Vault balance required to open this GUI. */
   openRequirementMoneyAmount?: number;
+  /** Minimum experience points or levels required to open this GUI. */
+  openRequirementExpAmount?: number;
+  /** When true, the experience requirement checks levels instead of points. */
+  openRequirementExpLevel?: boolean;
   /** PlaceholderAPI value that must match to open this GUI. */
   openRequirementPlaceholderInput?: string;
   /** Expected value for the GUI open placeholder requirement. */
