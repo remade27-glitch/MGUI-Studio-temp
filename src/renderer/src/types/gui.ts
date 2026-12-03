@@ -65,6 +65,7 @@ export const GUI_ITEM_FLAGS = [
 export type GuiItemFlag = (typeof GUI_ITEM_FLAGS)[number];
 
 export type GuiItemRarity = "COMMON" | "UNCOMMON" | "RARE" | "EPIC";
+export type GuiLoreAppendMode = "IGNORE" | "OVERRIDE" | "BOTTOM" | "TOP";
 
 export const GUI_BANNER_DYE_COLORS = [
   "WHITE", "ORANGE", "MAGENTA", "LIGHT_BLUE", "YELLOW", "LIME", "PINK", "GRAY",
@@ -141,6 +142,8 @@ export interface GuiSlotVariant {
   amount: number;
   displayName: string;
   lore: string[];
+  /** How editor lore combines with lore already supplied by a custom item. */
+  loreAppendMode?: GuiLoreAppendMode;
   /** Potion effects in POTION;DURATION_TICKS;AMPLIFIER format. */
   potionEffects?: string[];
   /** Light block emission level (DeluxeMenus LIGHT material only, 1-15). */
@@ -232,6 +235,8 @@ export interface GuiSlot {
   hideTooltip?: boolean;
   displayName: string;
   lore: string[];
+  /** How editor lore combines with lore already supplied by a custom item. */
+  loreAppendMode?: GuiLoreAppendMode;
   /** Re-resolve placeholders in this item on the menu update interval. */
   updatePlaceholders?: boolean;
   /** Potion effects in POTION;DURATION_TICKS;AMPLIFIER format. */
@@ -810,6 +815,7 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     alternateItems: Array.isArray(slot.alternateItems)
       ? slot.alternateItems.slice(0, 10).map((variant) => ({
           ...variant,
+          loreAppendMode: ["IGNORE", "OVERRIDE", "BOTTOM", "TOP"].includes(String(variant.loreAppendMode ?? "").toUpperCase()) ? String(variant.loreAppendMode).toUpperCase() as GuiLoreAppendMode : undefined,
           tooltipStyle: typeof variant.tooltipStyle === "string" ? variant.tooltipStyle.trim().slice(0, 128) : undefined,
           rgb: typeof variant.rgb === "string" && /^#[0-9a-fA-F]{6}$/.test(variant.rgb) ? variant.rgb.toUpperCase() : undefined,
           rarity: variant.rarity === "COMMON" || variant.rarity === "UNCOMMON" || variant.rarity === "RARE" || variant.rarity === "EPIC" ? variant.rarity : undefined,
@@ -834,6 +840,7 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     clickRequirementMinimums: normalizeGuiClickRequirementMinimums(slot.clickRequirementMinimums),
     displayName: typeof slot.displayName === "string" ? slot.displayName : "",
     lore: Array.isArray(slot.lore) ? slot.lore.filter((line): line is string => typeof line === "string") : [],
+    loreAppendMode: ["IGNORE", "OVERRIDE", "BOTTOM", "TOP"].includes(String(slot.loreAppendMode ?? "").toUpperCase()) ? String(slot.loreAppendMode).toUpperCase() as GuiLoreAppendMode : undefined,
     enchantments: Array.isArray(slot.enchantments)
       ? slot.enchantments.filter((entry): entry is string => typeof entry === "string" && /^[A-Z0-9_]+;[1-9][0-9]{0,2}$/.test(entry.trim())).map((entry) => entry.trim().toUpperCase()).slice(0, 16)
       : [],
