@@ -144,6 +144,8 @@ export interface GuiSlotVariant {
   itemModel?: string;
   /** Legacy numeric CustomModelData ID for older resource packs. */
   customModelData?: number;
+  /** Durability damage applied to this alternate item (0 = undamaged). */
+  damage?: number;
   /** Conditions that must pass for this alternate item to be shown. */
   viewRequirements: GuiClickRequirement[];
   /** Number of alternate view requirements that must pass; defaults to all. */
@@ -187,6 +189,8 @@ export interface GuiSlot {
   itemModel?: string;
   /** Legacy numeric CustomModelData ID for older resource packs. */
   customModelData?: number;
+  /** Durability damage applied to this item (0 = undamaged). */
+  damage?: number;
   /** Prevents this item from showing durability damage. */
   unbreakable?: boolean;
   displayName: string;
@@ -740,12 +744,18 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     customModelData: Number.isInteger(Number(slot.customModelData)) && Number(slot.customModelData) >= 0 && Number(slot.customModelData) <= 2147483647
       ? Number(slot.customModelData)
       : undefined,
+    damage: slot.damage !== undefined && slot.damage !== null && Number.isInteger(Number(slot.damage)) && Number(slot.damage) >= 0 && Number(slot.damage) <= 2147483647
+      ? Number(slot.damage)
+      : undefined,
     unbreakable: slot.unbreakable === true,
     alternateItems: Array.isArray(slot.alternateItems)
       ? slot.alternateItems.slice(0, 10).map((variant) => ({
           ...variant,
           customModelData: Number.isInteger(Number(variant.customModelData)) && Number(variant.customModelData) >= 0 && Number(variant.customModelData) <= 2147483647
             ? Number(variant.customModelData)
+            : undefined,
+          damage: variant.damage !== undefined && variant.damage !== null && Number.isInteger(Number(variant.damage)) && Number(variant.damage) >= 0 && Number(variant.damage) <= 2147483647
+            ? Number(variant.damage)
             : undefined,
           unbreakable: variant.unbreakable === true
         }))
