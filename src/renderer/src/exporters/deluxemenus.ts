@@ -1502,7 +1502,34 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
 
     lines.push(`  ${quoteYaml("slot_" + slot.slotIndex)}:`);
     lines.push(`    material: ${quoteYaml(material.value)}`);
-    lines.push(`    slot: ${slot.slotIndex}`);
+    const rawAdditionalSlots = typeof slot.additionalSlots === "string" ? slot.additionalSlots.trim() : "";
+    if (rawAdditionalSlots) {
+      const parsedAdditionalSlots: number[] = [];
+      let validAdditionalSlots = true;
+      for (const part of rawAdditionalSlots.split(",")) {
+        const match = part.trim().match(/^(\\d+)(?:\\s*-\\s*(\\d+))?$/);
+        if (!match) { validAdditionalSlots = false; break; }
+        const start = Number(match[1]);
+        const end = match[2] === undefined ? start : Number(match[2]);
+        if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end < start || end >= document.rows * 9 || end - start > 53) {
+          validAdditionalSlots = false;
+          break;
+        }
+        for (let value = start; value <= end; value += 1) parsedAdditionalSlots.push(value);
+      }
+      const uniqueAdditionalSlots = [...new Set(parsedAdditionalSlots)].filter((value) => value !== slot.slotIndex);
+      if (validAdditionalSlots && uniqueAdditionalSlots.length > 0) {
+        const slotSet = [...new Set([slot.slotIndex, ...uniqueAdditionalSlots])].sort((a, b) => a - b);
+        lines.push(`    slots: ${quoteYaml(slotSet.join(", "))}`);
+      } else if (!validAdditionalSlots) {
+        warnings.push(`슬롯 ${slot.slotIndex}: 추가 배치 슬롯은 0~${document.rows * 9 - 1} 범위의 번호 또는 0-8 같은 범위로 입력해야 하므로 제외했습니다.`);
+        lines.push(`    slot: ${slot.slotIndex}`);
+      } else {
+        lines.push(`    slot: ${slot.slotIndex}`);
+      }
+    } else {
+      lines.push(`    slot: ${slot.slotIndex}`);
+    }
     if (alternateExports.length > 0) lines.push("    priority: 2147483647");
     if (isPlaceholderUpdateEnabled(slot)) lines.push("    update: true");
     const dynamicAmount = dynamicAmounts.get(slot.id);
