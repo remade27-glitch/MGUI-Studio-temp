@@ -66,6 +66,13 @@ export type GuiItemFlag = (typeof GUI_ITEM_FLAGS)[number];
 
 export type GuiItemRarity = "COMMON" | "UNCOMMON" | "RARE" | "EPIC";
 
+export const GUI_BANNER_DYE_COLORS = [
+  "WHITE", "ORANGE", "MAGENTA", "LIGHT_BLUE", "YELLOW", "LIME", "PINK", "GRAY",
+  "LIGHT_GRAY", "CYAN", "PURPLE", "BLUE", "BROWN", "GREEN", "RED", "BLACK"
+] as const;
+
+export type GuiBannerDyeColor = (typeof GUI_BANNER_DYE_COLORS)[number];
+
 export type GuiClickRequirementSide = "left" | "right" | "shiftLeft" | "shiftRight";
 export type GuiClickRequirementType =
   | "has_permission"
@@ -140,6 +147,10 @@ export interface GuiSlotVariant {
   trimMaterial?: string;
   /** Armor trim pattern registry key/name (requires trim_material too). */
   trimPattern?: string;
+  /** Banner or shield base dye color. */
+  bannerBaseColor?: GuiBannerDyeColor;
+  /** Banner/shield patterns in DYE_COLOR;PATTERN_TYPE format. */
+  bannerMeta?: string[];
   /** Enchantments applied to this alternate item (ENCHANTMENT;LEVEL). */
   enchantments?: string[];
   /** Force the glint without adding a visible enchantment (Minecraft 1.20.5+). */
@@ -227,6 +238,10 @@ export interface GuiSlot {
   trimMaterial?: string;
   /** Armor trim pattern registry key/name (requires trim_material too). */
   trimPattern?: string;
+  /** Banner or shield base dye color. */
+  bannerBaseColor?: GuiBannerDyeColor;
+  /** Banner/shield patterns in DYE_COLOR;PATTERN_TYPE format. */
+  bannerMeta?: string[];
   /** DeluxeMenus enchantments use Bukkit names with levels, e.g. SHARPNESS;5. */
   enchantments?: string[];
   /** Force the enchanted glint without adding a visible enchantment (1.20.5+). */
@@ -777,6 +792,8 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     potionEffects: Array.isArray(slot.potionEffects) ? slot.potionEffects.filter((entry): entry is string => typeof entry === "string" && /^[A-Z0-9_]+;[1-9][0-9]{0,7};[0-9]{1,3}$/.test(entry.trim())).map((entry) => entry.trim().toUpperCase()).slice(0, 10) : [],
     trimMaterial: typeof slot.trimMaterial === "string" && /^[a-z0-9._-]+:[a-z0-9/._-]+$/.test(slot.trimMaterial.trim().toLowerCase()) ? slot.trimMaterial.trim().toLowerCase() : undefined,
     trimPattern: typeof slot.trimPattern === "string" && /^[a-z0-9._-]+:[a-z0-9/._-]+$/.test(slot.trimPattern.trim().toLowerCase()) ? slot.trimPattern.trim().toLowerCase() : undefined,
+    bannerBaseColor: GUI_BANNER_DYE_COLORS.includes(String(slot.bannerBaseColor ?? "").toUpperCase() as GuiBannerDyeColor) ? String(slot.bannerBaseColor).toUpperCase() as GuiBannerDyeColor : undefined,
+    bannerMeta: Array.isArray(slot.bannerMeta) ? slot.bannerMeta.filter((entry): entry is string => typeof entry === "string" && GUI_BANNER_DYE_COLORS.includes(entry.trim().split(";", 2)[0].toUpperCase() as GuiBannerDyeColor) && /^[A-Z0-9_]+;([A-Z0-9_.-]+|[a-z0-9._-]+:[a-z0-9/._-]+)$/i.test(entry.trim())).map((entry) => { const [color, pattern] = entry.trim().split(";", 2); return `${color.toUpperCase()};${pattern.includes(":") ? pattern.toLowerCase() : pattern.toUpperCase()}`; }).slice(0, 20) : [],
     customModelData: Number.isInteger(Number(slot.customModelData)) && Number(slot.customModelData) >= 0 && Number(slot.customModelData) <= 2147483647
       ? Number(slot.customModelData)
       : undefined,
@@ -794,6 +811,8 @@ export function validateGuiDocument(value: unknown): GuiDocument {
           potionEffects: Array.isArray(variant.potionEffects) ? variant.potionEffects.filter((entry): entry is string => typeof entry === "string" && /^[A-Z0-9_]+;[1-9][0-9]{0,7};[0-9]{1,3}$/.test(entry.trim())).map((entry) => entry.trim().toUpperCase()).slice(0, 10) : [],
           trimMaterial: typeof variant.trimMaterial === "string" && /^[a-z0-9._-]+:[a-z0-9/._-]+$/.test(variant.trimMaterial.trim().toLowerCase()) ? variant.trimMaterial.trim().toLowerCase() : undefined,
           trimPattern: typeof variant.trimPattern === "string" && /^[a-z0-9._-]+:[a-z0-9/._-]+$/.test(variant.trimPattern.trim().toLowerCase()) ? variant.trimPattern.trim().toLowerCase() : undefined,
+          bannerBaseColor: GUI_BANNER_DYE_COLORS.includes(String(variant.bannerBaseColor ?? "").toUpperCase() as GuiBannerDyeColor) ? String(variant.bannerBaseColor).toUpperCase() as GuiBannerDyeColor : undefined,
+          bannerMeta: Array.isArray(variant.bannerMeta) ? variant.bannerMeta.filter((entry): entry is string => typeof entry === "string" && GUI_BANNER_DYE_COLORS.includes(entry.trim().split(";", 2)[0].toUpperCase() as GuiBannerDyeColor) && /^[A-Z0-9_]+;([A-Z0-9_.-]+|[a-z0-9._-]+:[a-z0-9/._-]+)$/i.test(entry.trim())).map((entry) => { const [color, pattern] = entry.trim().split(";", 2); return `${color.toUpperCase()};${pattern.includes(":") ? pattern.toLowerCase() : pattern.toUpperCase()}`; }).slice(0, 20) : [],
           customModelData: Number.isInteger(Number(variant.customModelData)) && Number(variant.customModelData) >= 0 && Number(variant.customModelData) <= 2147483647
             ? Number(variant.customModelData)
             : undefined,
