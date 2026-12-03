@@ -482,6 +482,10 @@ export interface GuiDocument {
   argumentRegexes?: Record<string, string>;
   /** Optional minimum/maximum character counts for individual command arguments. */
   argumentLengthRules?: Record<string, { min?: number; max?: number }>;
+  /** Optional numeric minimum/maximum values for individual command arguments. */
+  argumentNumberRules?: Record<string, { min?: number; max?: number }>;
+  /** Message sent when a command argument fails its numeric range validation. */
+  argumentNumberDenyMessage?: string;
   /** Message sent when a command argument fails its length validation. */
   argumentLengthDenyMessage?: string;
   /** Message sent when a command argument fails its regex validation. */
@@ -1090,6 +1094,22 @@ export function validateGuiDocument(value: unknown): GuiDocument {
           .filter(([, rule]) => Object.keys(rule).length > 0))
       : {},
     argumentLengthDenyMessage: typeof data.argumentLengthDenyMessage === "string" ? data.argumentLengthDenyMessage.slice(0, 256) : "",
+    argumentNumberRules: data.argumentNumberRules && typeof data.argumentNumberRules === "object"
+      ? Object.fromEntries(Object.entries(data.argumentNumberRules)
+          .filter(([name, rule]) => /^[A-Za-z0-9_-]{1,32}$/.test(name) && rule !== null && typeof rule === "object")
+          .slice(0, 16)
+          .map(([name, rule]) => {
+            const min = typeof rule.min === "number" && Number.isFinite(rule.min) && Math.abs(rule.min) <= 1_000_000_000_000
+              ? rule.min
+              : undefined;
+            const max = typeof rule.max === "number" && Number.isFinite(rule.max) && Math.abs(rule.max) <= 1_000_000_000_000
+              ? rule.max
+              : undefined;
+            return [name, { ...(min !== undefined ? { min } : {}), ...(max !== undefined ? { max } : {}) }];
+          })
+          .filter(([, rule]) => Object.keys(rule).length > 0))
+      : {},
+    argumentNumberDenyMessage: typeof data.argumentNumberDenyMessage === "string" ? data.argumentNumberDenyMessage.slice(0, 256) : "",
     argsUsageMessage: typeof data.argsUsageMessage === "string" ? data.argsUsageMessage.slice(0, 256) : "",
     argumentsSupportPlaceholders: data.argumentsSupportPlaceholders === true,
     parsePlaceholdersAfterArguments: data.parsePlaceholdersAfterArguments === true,
