@@ -9,7 +9,7 @@ interface InspectorPanelProps {
   itemTextures: Record<string, string[]>;
   itemRenderNotes: Record<string, string>;
   itemLabels: Record<string, string>;
-  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows" | "openPermission" | "openCommandAliases" | "args" | "argsUsageMessage" | "argumentsSupportPlaceholders" | "parsePlaceholdersAfterArguments" | "registerCommand" | "bypassOpenRequirements" | "updateInterval" | "refresh" | "refreshInterval" | "openCommands" | "closeCommands">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
+  onDocumentChange: (patch: Partial<Pick<GuiDocument, "name" | "title" | "rows" | "openPermission" | "openCommandAliases" | "args" | "argumentRegexes" | "argumentRegexDenyMessage" | "argsUsageMessage" | "argumentsSupportPlaceholders" | "parsePlaceholdersAfterArguments" | "registerCommand" | "bypassOpenRequirements" | "updateInterval" | "refresh" | "refreshInterval" | "openCommands" | "closeCommands">> & { canvas?: Partial<GuiDocument["canvas"]> }) => void;
   onPlayerInventoryToggle: (enabled: boolean) => void;
   onSlotChange: (patch: Partial<GuiSlot>) => void;
   onSlotIndexChange: (nextIndex: number) => void;
@@ -1879,6 +1879,35 @@ function InspectorPanelComponent({
               />
             </Field>
             <div className="inspector-tip">명령어 뒤에 전달할 값을 한 줄에 하나씩 이름으로 등록합니다. 예: /shop Steve 2 에서 player와 page를 등록하면 메뉴 설정과 아이템 텍스트·명령어 등에서 {"{player}"} 및 {"{page}"}로 사용할 수 있습니다. 인수를 입력하면 필수 옵션인 register_command가 자동으로 켜집니다.</div>
+            <Field label="명령어 인수 형식 검사 (정규식)">
+              <textarea
+                rows={3}
+                value={Object.entries(document.argumentRegexes ?? {}).map(([name, pattern]) => `${name}=${pattern}`).join("\n")}
+                onChange={(event) => {
+                  const next: Record<string, string> = {};
+                  for (const line of event.target.value.split("\n")) {
+                    const separator = line.indexOf("=");
+                    if (separator <= 0) continue;
+                    const name = line.slice(0, separator).trim();
+                    const pattern = line.slice(separator + 1).trim();
+                    if (name && pattern) next[name] = pattern;
+                  }
+                  onDocumentChange({ argumentRegexes: next });
+                }}
+                placeholder={"player=^[A-Za-z0-9_]{3,16}$\npage=^[1-9][0-9]*$"}
+                spellCheck={false}
+              />
+            </Field>
+            <div className="inspector-tip">등록한 인수 이름과 일치하는 줄만 검사합니다. 한 줄에 인수이름=정규식 형식으로 입력하세요. 예: player=^[A-Za-z0-9_]{3,16}$ 또는 page=^[1-9][0-9]*$. 비워 두면 해당 인수는 형식 검사를 하지 않습니다.</div>
+            <Field label="인수 형식이 잘못됐을 때 안내 메시지 (선택)">
+              <input
+                value={document.argumentRegexDenyMessage ?? ""}
+                maxLength={256}
+                onChange={(event) => onDocumentChange({ argumentRegexDenyMessage: event.target.value })}
+                placeholder="입력 형식이 올바르지 않습니다."
+              />
+            </Field>
+            <div className="inspector-tip">정규식 검사가 실패했을 때 [message] 액션으로 보여줄 공통 안내 문구입니다. 비워 두면 기본 안내 메시지를 사용합니다.</div>
             <Field label="명령어 인수 안의 PlaceholderAPI 플레이스홀더 (arguments_support_placeholders)">
               <select
                 value={document.argumentsSupportPlaceholders === true ? "true" : "false"}
