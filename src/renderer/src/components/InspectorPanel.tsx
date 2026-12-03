@@ -631,7 +631,8 @@ function AlternateItemEditor({
                       HIDE_POTION_EFFECTS: "물약 효과 정보",
                       HIDE_DYE: "가죽 장비 염색 색상 정보",
                       HIDE_ARMOR_TRIM: "방어구 장식(Armor Trim) 정보",
-                      HIDE_STORED_ENCHANTS: "보관된 인챈트 정보 (인챈트된 책)"
+                      HIDE_STORED_ENCHANTS: "보관된 인챈트 정보 (인챈트된 책)",
+                      HIDE_ITEM_NAME: "아이템 이름 정보 (Minecraft 26.3+)"
                     }[flag]}
                   </label>
                 );
@@ -1671,7 +1672,8 @@ function InspectorPanelComponent({
                             HIDE_POTION_EFFECTS: "물약 효과 정보",
                       HIDE_DYE: "가죽 장비 염색 색상 정보",
                       HIDE_ARMOR_TRIM: "방어구 장식(Armor Trim) 정보",
-                      HIDE_STORED_ENCHANTS: "보관된 인챈트 정보 (인챈트된 책)"
+                      HIDE_STORED_ENCHANTS: "보관된 인챈트 정보 (인챈트된 책)",
+                      HIDE_ITEM_NAME: "아이템 이름 정보 (Minecraft 26.3+)"
                           }[flag]}
                         </label>
                       );
