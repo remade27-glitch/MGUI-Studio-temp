@@ -1895,6 +1895,32 @@ function InspectorPanelComponent({
               />
             </Field>
             <div className="inspector-tip">플레이어의 Vault 잔액이 설정한 금액 이상이어야 GUI를 열 수 있습니다. Vault와 Vault 호환 경제 플러그인이 필요하며, 금액을 차감하지 않고 잔액만 확인합니다. 아이템·권한 조건과 함께 설정하면 모든 조건을 만족해야 합니다.</div>
+            <Field label="GUI 열기 필요 경험치 (선택)">
+              <input
+                type="number"
+                min={1}
+                max={2147483647}
+                step={1}
+                value={document.openRequirementExpAmount ?? ""}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  onDocumentChange({
+                    openRequirementExpAmount: value === ""
+                      ? undefined
+                      : Math.max(1, Math.min(2147483647, Math.floor(Number(value) || 1)))
+                  });
+                }}
+              />
+            </Field>
+            <label className="inspector-checkbox">
+              <input
+                type="checkbox"
+                checked={document.openRequirementExpLevel === true}
+                onChange={(event) => onDocumentChange({ openRequirementExpLevel: event.target.checked })}
+              />
+              경험치 포인트가 아닌 레벨로 검사
+            </label>
+            <div className="inspector-tip">입력한 경험치 포인트 또는 레벨 이상을 보유해야 GUI를 열 수 있습니다. 경험치를 차감하지 않고 보유량만 확인합니다. 체크하면 레벨 기준으로 검사하며, 체크하지 않으면 경험치 포인트 기준입니다.</div>
             <Field label="GUI 열기 플레이스홀더 조건 (선택)">
               <input
                 value={document.openRequirementPlaceholderInput ?? ""}
