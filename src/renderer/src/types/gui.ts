@@ -476,6 +476,8 @@ export interface GuiDocument {
   openPermission?: string;
   /** Item required in the player inventory to open this GUI. */
   openRequirementItemMaterial?: string;
+  /** When true, pass only if the player does not have the configured item. */
+  openRequirementItemNot?: boolean;
   /** Minimum amount of the required item. */
   openRequirementItemAmount?: number;
   /** Optional legacy item durability/data value required by the GUI-open item check. */
