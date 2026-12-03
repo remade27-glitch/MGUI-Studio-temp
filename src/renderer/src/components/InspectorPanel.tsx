@@ -1898,7 +1898,7 @@ function InspectorPanelComponent({
                 spellCheck={false}
               />
             </Field>
-            <div className="inspector-tip">등록한 인수 이름과 일치하는 줄만 검사합니다. 한 줄에 인수이름=정규식 형식으로 입력하세요. 예: player=^[A-Za-z0-9_]{3,16}$ 또는 page=^[1-9][0-9]*$. 비워 두면 해당 인수는 형식 검사를 하지 않습니다.</div>
+            <div className="inspector-tip">{"등록한 인수 이름과 일치하는 줄만 검사합니다. 한 줄에 인수이름=정규식 형식으로 입력하세요. 예: player=^[A-Za-z0-9_]{3,16}$ 또는 page=^[1-9][0-9]*$. 비워 두면 해당 인수는 형식 검사를 하지 않습니다."}</div>
             <Field label="인수 형식이 잘못됐을 때 안내 메시지 (선택)">
               <input
                 value={document.argumentRegexDenyMessage ?? ""}
