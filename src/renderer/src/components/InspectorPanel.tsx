@@ -1895,6 +1895,25 @@ function InspectorPanelComponent({
               />
             </Field>
             <div className="inspector-tip">플레이어의 Vault 잔액이 설정한 금액 이상이어야 GUI를 열 수 있습니다. Vault와 Vault 호환 경제 플러그인이 필요하며, 금액을 차감하지 않고 잔액만 확인합니다. 아이템·권한 조건과 함께 설정하면 모든 조건을 만족해야 합니다.</div>
+            <Field label="GUI 열기 플레이스홀더 조건 (선택)">
+              <input
+                value={document.openRequirementPlaceholderInput ?? ""}
+                maxLength={256}
+                spellCheck={false}
+                placeholder="예: %player_world%"
+                onChange={(event) => onDocumentChange({ openRequirementPlaceholderInput: event.target.value })}
+              />
+            </Field>
+            <Field label="플레이스홀더 일치 값">
+              <input
+                value={document.openRequirementPlaceholderOutput ?? ""}
+                maxLength={256}
+                spellCheck={false}
+                placeholder="예: world"
+                onChange={(event) => onDocumentChange({ openRequirementPlaceholderOutput: event.target.value })}
+              />
+            </Field>
+            <div className="inspector-tip">PlaceholderAPI 플레이스홀더 결과가 입력한 값과 정확히 일치해야 GUI가 열립니다. 예: %player_world% = world. PlaceholderAPI와 해당 플레이스홀더 확장 기능이 필요합니다. 기존 열기 조건과 함께 설정하면 모든 조건을 만족해야 합니다.</div>
             <Field label="GUI 열기 조건 실패 안내 메시지 (선택)">
               <input
                 value={document.openRequirementDenyMessage ?? ""}
