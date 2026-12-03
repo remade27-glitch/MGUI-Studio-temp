@@ -474,6 +474,12 @@ export interface GuiDocument {
   title: string;
   /** Optional permission required to open this entire DeluxeMenus GUI. */
   openPermission?: string;
+  /** Item required in the player inventory to open this GUI. */
+  openRequirementItemMaterial?: string;
+  /** Minimum amount of the required item. */
+  openRequirementItemAmount?: number;
+  /** Message shown when GUI open requirements are not met. */
+  openRequirementDenyMessage?: string;
   /** Additional aliases accepted by DeluxeMenus open_command. */
   openCommandAliases?: string[];
   /** Positional argument placeholder names for the DeluxeMenus command. */
@@ -1082,6 +1088,9 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     schemaVersion: 4,
     customFonts,
     openPermission: typeof data.openPermission === "string" ? data.openPermission.slice(0, 128) : "",
+    openRequirementItemMaterial: typeof data.openRequirementItemMaterial === "string" ? data.openRequirementItemMaterial.slice(0, 128) : "",
+    openRequirementItemAmount: Number.isFinite(Number(data.openRequirementItemAmount)) ? Math.max(1, Math.min(64, Math.round(Number(data.openRequirementItemAmount)))) : 1,
+    openRequirementDenyMessage: typeof data.openRequirementDenyMessage === "string" ? data.openRequirementDenyMessage.slice(0, 256) : "",
     openCommandAliases: Array.isArray(data.openCommandAliases) ? data.openCommandAliases.filter((entry): entry is string => typeof entry === "string").slice(0, 31).map((entry) => entry.slice(0, 128)) : [],
     args: Array.isArray(data.args) ? data.args.filter((entry): entry is string => typeof entry === "string").slice(0, 16).map((entry) => entry.trim().slice(0, 32)).filter(Boolean) : [],
     argumentRegexes: data.argumentRegexes && typeof data.argumentRegexes === "object" ? Object.fromEntries(Object.entries(data.argumentRegexes).filter(([name, pattern]) => /^[A-Za-z0-9_-]{1,32}$/.test(name) && typeof pattern === "string").slice(0, 16).map(([name, pattern]) => [name, pattern.slice(0, 256)])) : {},
