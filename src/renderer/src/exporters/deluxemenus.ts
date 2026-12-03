@@ -1918,7 +1918,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     } else if (rawOpenPlaceholderRegex) {
       openRequirementLines.push(
         "    mgui_open_placeholder:",
-        '      type: "regex matches"',
+        '      type: "' + (document.openRequirementPlaceholderRegexNotMatches === true ? "!regex matches" : "regex matches") + '"',
         "      input: " + quoteYaml(rawOpenPlaceholderInput),
         "      regex: " + quoteYaml(rawOpenPlaceholderRegex)
       );
