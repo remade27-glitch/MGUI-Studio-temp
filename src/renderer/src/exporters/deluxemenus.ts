@@ -1669,6 +1669,12 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     document.openRequirementItemAmount <= 64
     ? document.openRequirementItemAmount
     : 1;
+  const rawOpenItemData = document.openRequirementItemData;
+  const rawOpenItemModelData = document.openRequirementItemModelData;
+  const rawOpenItemName = typeof document.openRequirementItemName === "string" ? document.openRequirementItemName.trim() : "";
+  const rawOpenItemLore = Array.isArray(document.openRequirementItemLore)
+    ? document.openRequirementItemLore.filter((line): line is string => typeof line === "string").map((line) => line.trim()).filter(Boolean).slice(0, 20)
+    : [];
   const rawOpenMoneyAmount = typeof document.openRequirementMoneyAmount === "number" &&
     Number.isFinite(document.openRequirementMoneyAmount) &&
     document.openRequirementMoneyAmount > 0 &&
@@ -1751,12 +1757,33 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     if (!isValidDeluxeMenusMaterial(normalized.value)) {
       warnings.push("GUI 열기 필요 아이템 재료가 올바르지 않아 아이템 조건을 내보내지 않았습니다.");
     } else {
+      const validItemData = rawOpenItemData === undefined || (Number.isInteger(rawOpenItemData) && rawOpenItemData >= 0 && rawOpenItemData <= 32767);
+      const validItemModelData = rawOpenItemModelData === undefined || (Number.isInteger(rawOpenItemModelData) && rawOpenItemModelData >= 0 && rawOpenItemModelData <= 2147483647);
+      if (!validItemData) warnings.push("GUI 열기 필요 아이템 데이터 값은 0~32,767 사이의 정수여야 합니다. 데이터 값은 제외했습니다.");
+      if (!validItemModelData) warnings.push("GUI 열기 필요 아이템 CustomModelData는 0~2,147,483,647 사이의 정수여야 합니다. CustomModelData는 제외했습니다.");
+      if (rawOpenItemName.length > 256) warnings.push("GUI 열기 필요 아이템 이름은 256자 이내로 입력해 주세요. 이름은 제외했습니다.");
+      if (rawOpenItemLore.some((line) => line.length > 256)) warnings.push("GUI 열기 필요 아이템 설명은 각 줄을 256자 이내로 입력해 주세요. 설명은 제외했습니다.");
       openRequirementLines.push(
         "    mgui_open_item:",
         '      type: "has item"',
         "      material: " + quoteYaml(normalized.value),
         "      amount: " + rawOpenItemAmount
       );
+      if (validItemData && rawOpenItemData !== undefined) openRequirementLines.push("      data: " + rawOpenItemData);
+      if (validItemModelData && rawOpenItemModelData !== undefined) openRequirementLines.push("      modeldata: " + rawOpenItemModelData);
+      if (rawOpenItemName && rawOpenItemName.length <= 256) {
+        openRequirementLines.push("      name: " + quoteYaml(rawOpenItemName));
+      }
+      if (rawOpenItemLore.length > 0 && !rawOpenItemLore.some((line) => line.length > 256)) {
+        openRequirementLines.push("      lore:");
+        for (const loreLine of rawOpenItemLore) openRequirementLines.push("        - " + quoteYaml(loreLine));
+      }
+      if (document.openRequirementItemNameContains === true) openRequirementLines.push("      name_contains: true");
+      if (document.openRequirementItemNameIgnoreCase === true) openRequirementLines.push("      name_ignorecase: true");
+      if (document.openRequirementItemLoreContains === true) openRequirementLines.push("      lore_contains: true");
+      if (document.openRequirementItemStrict === true) openRequirementLines.push("      strict: true");
+      if (document.openRequirementItemArmor === true) openRequirementLines.push("      armor: true");
+      if (document.openRequirementItemOffhand === true) openRequirementLines.push("      offhand: true");
     }
   }
   if (rawOpenMoneyAmount !== undefined) {
