@@ -98,12 +98,12 @@ function appendCustomNbtTags(
       }
       const key = entry.slice(0, separator).trim();
       const value = entry.slice(separator + 1).trim();
-      if (!key || key.length > 128 || /[\\r\\n\\t]/.test(key) || value.length > 512 || /[\\r\\n]/.test(value)) {
+      if (!key || key.length > 128 || /[\r\n\t]/.test(key) || value.length > 512 || /[\r\n]/.test(value)) {
         warnings.push(`${label}: NBT 태그 키는 1~128자, 값은 512자 이내 한 줄이어야 합니다. 잘못된 항목을 제외했습니다.`);
         continue;
       }
       if (definition.kind !== "string") {
-        if (!/^-?\\d+$/.test(value)) {
+        if (!/^-?\d+$/.test(value)) {
           warnings.push(`${label}: ${definition.yamlKey} 값은 정수여야 합니다. '${entry}'을(를) 제외했습니다.`);
           continue;
         }
