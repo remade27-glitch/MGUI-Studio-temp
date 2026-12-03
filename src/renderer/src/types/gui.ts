@@ -250,6 +250,14 @@ export interface GuiSlot {
   damage?: number;
   /** Prevents this item from showing durability damage. */
   unbreakable?: boolean;
+  /** Hides vanilla item attributes in the tooltip (DeluxeMenus legacy option). */
+  hideAttributes?: boolean;
+  /** Hides enchantment details in the tooltip. */
+  hideEnchantments?: boolean;
+  /** Hides potion/effect details in the tooltip. */
+  hideEffects?: boolean;
+  /** Hides the unbreakable status line in the tooltip. */
+  hideUnbreakable?: boolean;
   /** Hides the complete item tooltip (Minecraft 1.20.5+). */
   hideTooltip?: boolean;
   displayName: string;
