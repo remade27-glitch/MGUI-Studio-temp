@@ -466,6 +466,11 @@ function AlternateItemEditor({
               대체 아이템 파괴 불가
             </label>
             <div className="inspector-tip">체크하면 이 대체 아이템은 파괴 불가 속성이 적용되어 내구도 손상이 표시되지 않습니다. 툴팁 문구를 숨기려면 HIDE_UNBREAKABLE도 별도로 선택하세요.</div>
+            <label className="inspector-checkbox">
+              <input type="checkbox" checked={variant.hideTooltip === true} onChange={(event) => updateVariant(index, { hideTooltip: event.target.checked })} />
+              대체 아이템 툴팁 전체 숨기기 (1.20.5+)
+            </label>
+            <div className="inspector-tip">활성화하면 마우스를 올려도 이름·설명·속성 등 툴팁 전체가 표시되지 않습니다.</div>
             <Field label="대체 아이템 수량">
               <input type="number" min={1} max={64} step={1} value={variant.amount} onChange={(event) => updateVariant(index, { amount: Math.max(1, Math.min(64, Math.round(Number(event.target.value) || 1))) })} />
             </Field>
@@ -1346,6 +1351,11 @@ function InspectorPanelComponent({
                     아이템 파괴 불가
                   </label>
                   <div className="inspector-tip">체크하면 아이템에 파괴 불가 속성이 적용되어 내구도 손상이 표시되지 않습니다. 툴팁 문구를 숨기려면 HIDE_UNBREAKABLE도 별도로 선택하세요.</div>
+                  <label className="inspector-checkbox">
+                    <input type="checkbox" checked={slot.hideTooltip === true} onChange={(event) => onSlotChange({ hideTooltip: event.target.checked })} />
+                    아이템 툴팁 전체 숨기기 (1.20.5+)
+                  </label>
+                  <div className="inspector-tip">활성화하면 마우스를 올려도 이름·설명·속성 등 툴팁 전체가 표시되지 않습니다.</div>
                   <Field label="표시 이름">
                     <input value={slot.displayName} placeholder="&b다이아몬드" onChange={(event) => onSlotChange({ displayName: event.target.value })} />
                   </Field>
