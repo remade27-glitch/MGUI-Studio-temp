@@ -1693,6 +1693,37 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       );
     }
   }
+  const rawOpenPermissions = Array.isArray(document.openRequirementPermissions)
+    ? [...new Set(document.openRequirementPermissions
+        .filter((permission): permission is string => typeof permission === "string")
+        .map((permission) => permission.trim())
+        .filter(Boolean))]
+    : [];
+  const rawOpenPermissionMinimum = document.openRequirementPermissionMinimum;
+  if (rawOpenPermissions.length > 0) {
+    const invalidPermission = rawOpenPermissions.some((permission) => permission.length > 128 || /\\s/.test(permission));
+    const invalidMinimum = rawOpenPermissionMinimum !== undefined &&
+      (!Number.isInteger(rawOpenPermissionMinimum) || rawOpenPermissionMinimum < 1 || rawOpenPermissionMinimum > rawOpenPermissions.length);
+    if (rawOpenPermissions.length > 32 || invalidPermission) {
+      warnings.push("GUI 열기 복수 권한은 공백 없이 각각 128자 이내, 최대 32개까지 입력해 주세요. 잘못된 권한 목록은 내보내지 않았습니다.");
+    } else if (invalidMinimum) {
+      warnings.push("복수 권한 중 필요한 개수는 1 이상이며 입력한 권한 개수 이하여야 합니다. 복수 권한 조건은 내보내지 않았습니다.");
+    } else {
+      openRequirementLines.push(
+        "    mgui_open_permissions:",
+        '      type: "has permissions"'
+      );
+      if (rawOpenPermissionMinimum !== undefined) {
+        openRequirementLines.push("      minimum: " + String(rawOpenPermissionMinimum));
+      }
+      openRequirementLines.push("      permissions:");
+      for (const permission of rawOpenPermissions) {
+        openRequirementLines.push("        - " + quoteYaml(permission));
+      }
+    }
+  } else if (rawOpenPermissionMinimum !== undefined) {
+    warnings.push("복수 권한 중 필요한 개수를 설정하려면 먼저 권한 목록을 입력해 주세요.");
+  }
   if (rawOpenItemMaterial) {
     const normalized = materialForDeluxeMenus(rawOpenItemMaterial);
     if (!isValidDeluxeMenusMaterial(normalized.value)) {
