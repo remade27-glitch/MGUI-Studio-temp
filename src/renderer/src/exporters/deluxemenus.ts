@@ -1719,11 +1719,23 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
   const rawOpenPlaceholderOutput = typeof document.openRequirementPlaceholderOutput === "string"
     ? document.openRequirementPlaceholderOutput.trim()
     : "";
-  if (rawOpenPlaceholderInput || rawOpenPlaceholderOutput) {
-    if (!rawOpenPlaceholderInput || !rawOpenPlaceholderOutput) {
-      warnings.push("GUI 열기 플레이스홀더 조건은 플레이스홀더와 일치 값을 모두 입력해야 내보냅니다.");
-    } else if (rawOpenPlaceholderInput.length > 256 || rawOpenPlaceholderOutput.length > 256) {
-      warnings.push("GUI 열기 플레이스홀더와 일치 값은 각각 256자 이내여야 합니다.");
+  const rawOpenPlaceholderRegex = typeof document.openRequirementPlaceholderRegex === "string"
+    ? document.openRequirementPlaceholderRegex.trim()
+    : "";
+  if (rawOpenPlaceholderInput || rawOpenPlaceholderOutput || rawOpenPlaceholderRegex) {
+    if (!rawOpenPlaceholderInput) {
+      warnings.push("GUI 열기 플레이스홀더 조건에는 플레이스홀더 입력이 필요합니다.");
+    } else if (rawOpenPlaceholderInput.length > 256 || rawOpenPlaceholderOutput.length > 256 || rawOpenPlaceholderRegex.length > 256) {
+      warnings.push("GUI 열기 플레이스홀더 입력·일치 값·정규식은 각각 256자 이내여야 합니다.");
+    } else if (rawOpenPlaceholderRegex) {
+      openRequirementLines.push(
+        "    mgui_open_placeholder:",
+        '      type: "regex matches"',
+        "      input: " + quoteYaml(rawOpenPlaceholderInput),
+        "      regex: " + quoteYaml(rawOpenPlaceholderRegex)
+      );
+    } else if (!rawOpenPlaceholderOutput) {
+      warnings.push("GUI 열기 플레이스홀더 조건은 정규식 또는 일치 값을 입력해야 합니다.");
     } else {
       openRequirementLines.push(
         "    mgui_open_placeholder:",
