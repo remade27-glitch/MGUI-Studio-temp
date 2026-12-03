@@ -1724,6 +1724,27 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
   } else if (rawOpenPermissionMinimum !== undefined) {
     warnings.push("복수 권한 중 필요한 개수를 설정하려면 먼저 권한 목록을 입력해 주세요.");
   }
+  const rawOpenDeniedPermissions = Array.isArray(document.openRequirementDeniedPermissions)
+    ? [...new Set(document.openRequirementDeniedPermissions
+        .filter((permission): permission is string => typeof permission === "string")
+        .map((permission) => permission.trim())
+        .filter(Boolean))]
+    : [];
+  if (rawOpenDeniedPermissions.length > 0) {
+    const invalidDeniedPermission = rawOpenDeniedPermissions.some((permission) => permission.length > 128 || /\\s/.test(permission));
+    if (rawOpenDeniedPermissions.length > 32 || invalidDeniedPermission) {
+      warnings.push("GUI 열기 차단 권한은 공백 없이 각각 128자 이내, 최대 32개까지 입력해 주세요. 잘못된 차단 권한 목록은 내보내지 않았습니다.");
+    } else {
+      openRequirementLines.push(
+        "    mgui_open_denied_permissions:",
+        '      type: "!has permissions"',
+        "      permissions:"
+      );
+      for (const permission of rawOpenDeniedPermissions) {
+        openRequirementLines.push("        - " + quoteYaml(permission));
+      }
+    }
+  }
   if (rawOpenItemMaterial) {
     const normalized = materialForDeluxeMenus(rawOpenItemMaterial);
     if (!isValidDeluxeMenusMaterial(normalized.value)) {
