@@ -1,5 +1,5 @@
 import { memo, useRef, useState, type ReactNode } from "react";
-import { createId, GUI_ITEM_FLAGS, getCustomFontFamilyName, getGuiFontOptions, type ActionType, type GuiClickRequirement, type GuiClickRequirementComparator, type GuiClickRequirementSide, type GuiClickRequirementType, type GuiCustomFont, type GuiDocument, type GuiDesignObject, type GuiItemFlag, type GuiSlot, type GuiSlotVariant, type GuiTextElement, type SlotExtra, type GuiFontFamily, type GuiVerticalAlign } from "../types/gui";
+import { createId, GUI_BANNER_DYE_COLORS, GUI_ITEM_FLAGS, getCustomFontFamilyName, getGuiFontOptions, type ActionType, type GuiClickRequirement, type GuiClickRequirementComparator, type GuiClickRequirementSide, type GuiClickRequirementType, type GuiCustomFont, type GuiDocument, type GuiDesignObject, type GuiItemFlag, type GuiSlot, type GuiSlotVariant, type GuiTextElement, type SlotExtra, type GuiFontFamily, type GuiVerticalAlign } from "../types/gui";
 
 interface InspectorPanelProps {
   document: GuiDocument;
@@ -435,6 +435,19 @@ function AlternateItemEditor({
                 <input value={variant.trimPattern ?? ""} maxLength={128} spellCheck={false} onChange={(event) => updateVariant(index, { trimPattern: event.target.value.toLowerCase() })} placeholder="예: minecraft:silence" />
               </Field>
               <div className="inspector-tip">두 값을 모두 입력해야 적용됩니다. 예: 재료 minecraft:quartz + 문양 minecraft:silence. Minecraft 1.19.4 이상에서 지원되며, 데이터팩의 사용자 정의 키도 입력할 수 있습니다.</div>
+            </div>
+            <div className="inspector-item-enchantments">
+              <h4>대체 아이템 배너·방패 외형</h4>
+              <Field label="바탕색 (선택 · base_color)">
+                <select value={variant.bannerBaseColor ?? ""} onChange={(event) => updateVariant(index, { bannerBaseColor: event.target.value ? event.target.value as GuiSlotVariant["bannerBaseColor"] : undefined })}>
+                  <option value="">기본값 사용</option>
+                  {GUI_BANNER_DYE_COLORS.map((color) => <option key={color} value={color}>{color}</option>)}
+                </select>
+              </Field>
+              <Field label="문양 목록 (한 줄에 하나씩 · 색상;문양)">
+                <textarea rows={3} value={(variant.bannerMeta ?? []).join("\n")} onChange={(event) => updateVariant(index, { bannerMeta: event.target.value.split(/\r?\n/).map((line) => line.trim().toUpperCase()).filter(Boolean).slice(0, 20) })} placeholder={"WHITE;CREEPER\nBLACK;BORDER"} />
+              </Field>
+              <div className="inspector-tip">배너와 방패에 문양을 추가합니다. 예: WHITE;CREEPER. 최대 20개까지 입력할 수 있습니다.</div>
             </div>
             <Field label="대체 아이템 희귀도 (선택)">
               <select value={variant.rarity ?? ""} onChange={(event) => updateVariant(index, { rarity: event.target.value ? event.target.value as GuiSlotVariant["rarity"] : undefined })}>
@@ -1344,6 +1357,19 @@ function InspectorPanelComponent({
                       <input value={slot.trimPattern ?? ""} maxLength={128} spellCheck={false} onChange={(event) => onSlotChange({ trimPattern: event.target.value.toLowerCase() })} placeholder="예: minecraft:silence" />
                     </Field>
                     <div className="inspector-tip">갑옷 아이템에 장식 문양을 입힙니다. 재료와 문양을 모두 입력해야 적용됩니다. 예: minecraft:quartz + minecraft:silence. Minecraft 1.19.4 이상에서 지원됩니다.</div>
+                  </div>
+                  <div className="inspector-section">
+                    <h3>배너·방패 외형</h3>
+                    <Field label="바탕색 (선택 · base_color)">
+                      <select value={slot.bannerBaseColor ?? ""} onChange={(event) => onSlotChange({ bannerBaseColor: event.target.value ? event.target.value as GuiSlot["bannerBaseColor"] : undefined })}>
+                        <option value="">기본값 사용</option>
+                        {GUI_BANNER_DYE_COLORS.map((color) => <option key={color} value={color}>{color}</option>)}
+                      </select>
+                    </Field>
+                    <Field label="문양 목록 (한 줄에 하나씩 · 색상;문양)">
+                      <textarea rows={4} value={(slot.bannerMeta ?? []).join("\n")} onChange={(event) => onSlotChange({ bannerMeta: event.target.value.split(/\r?\n/).map((line) => line.trim().toUpperCase()).filter(Boolean).slice(0, 20) })} placeholder={"WHITE;CREEPER\nBLACK;BORDER"} />
+                    </Field>
+                    <div className="inspector-tip">배너와 방패에 문양을 추가합니다. 예: WHITE;CREEPER. 최대 20개까지 입력할 수 있습니다. 바탕색은 shield와 banner 아이템에 적용됩니다.</div>
                   </div>
                   <Field label="아이템 RGB 색상 (선택)">
                     <input type="color" value={slot.rgb ?? "#FFFFFF"} onChange={(event) => onSlotChange({ rgb: event.target.value.toUpperCase() })} />
