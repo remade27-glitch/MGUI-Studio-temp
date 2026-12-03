@@ -134,6 +134,8 @@ export interface GuiSlotVariant {
   amount: number;
   displayName: string;
   lore: string[];
+  /** Potion effects in POTION;DURATION_TICKS;AMPLIFIER format. */
+  potionEffects?: string[];
   /** Enchantments applied to this alternate item (ENCHANTMENT;LEVEL). */
   enchantments?: string[];
   /** Force the glint without adding a visible enchantment (Minecraft 1.20.5+). */
@@ -215,6 +217,8 @@ export interface GuiSlot {
   lore: string[];
   /** Re-resolve placeholders in this item on the menu update interval. */
   updatePlaceholders?: boolean;
+  /** Potion effects in POTION;DURATION_TICKS;AMPLIFIER format. */
+  potionEffects?: string[];
   /** DeluxeMenus enchantments use Bukkit names with levels, e.g. SHARPNESS;5. */
   enchantments?: string[];
   /** Force the enchanted glint without adding a visible enchantment (1.20.5+). */
@@ -762,6 +766,7 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     tooltipStyle: typeof slot.tooltipStyle === "string" ? slot.tooltipStyle.trim().slice(0, 128) : undefined,
     rgb: typeof slot.rgb === "string" && /^#[0-9a-fA-F]{6}$/.test(slot.rgb) ? slot.rgb.toUpperCase() : undefined,
     rarity: slot.rarity === "COMMON" || slot.rarity === "UNCOMMON" || slot.rarity === "RARE" || slot.rarity === "EPIC" ? slot.rarity : undefined,
+    potionEffects: Array.isArray(slot.potionEffects) ? slot.potionEffects.filter((entry): entry is string => typeof entry === "string" && /^[A-Z0-9_]+;[1-9][0-9]{0,7};[0-9]{1,3}$/.test(entry.trim())).map((entry) => entry.trim().toUpperCase()).slice(0, 10) : [],
     customModelData: Number.isInteger(Number(slot.customModelData)) && Number(slot.customModelData) >= 0 && Number(slot.customModelData) <= 2147483647
       ? Number(slot.customModelData)
       : undefined,
@@ -776,6 +781,7 @@ export function validateGuiDocument(value: unknown): GuiDocument {
           tooltipStyle: typeof variant.tooltipStyle === "string" ? variant.tooltipStyle.trim().slice(0, 128) : undefined,
           rgb: typeof variant.rgb === "string" && /^#[0-9a-fA-F]{6}$/.test(variant.rgb) ? variant.rgb.toUpperCase() : undefined,
           rarity: variant.rarity === "COMMON" || variant.rarity === "UNCOMMON" || variant.rarity === "RARE" || variant.rarity === "EPIC" ? variant.rarity : undefined,
+          potionEffects: Array.isArray(variant.potionEffects) ? variant.potionEffects.filter((entry): entry is string => typeof entry === "string" && /^[A-Z0-9_]+;[1-9][0-9]{0,7};[0-9]{1,3}$/.test(entry.trim())).map((entry) => entry.trim().toUpperCase()).slice(0, 10) : [],
           customModelData: Number.isInteger(Number(variant.customModelData)) && Number(variant.customModelData) >= 0 && Number(variant.customModelData) <= 2147483647
             ? Number(variant.customModelData)
             : undefined,
