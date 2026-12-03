@@ -447,7 +447,7 @@ function AlternateItemEditor({
               <Field label="문양 목록 (한 줄에 하나씩 · 색상;문양)">
                 <textarea rows={3} value={(variant.bannerMeta ?? []).join("\n")} onChange={(event) => updateVariant(index, { bannerMeta: event.target.value.split(/\r?\n/).map((line) => line.trim().toUpperCase()).filter(Boolean).slice(0, 20) })} placeholder={"WHITE;CREEPER\nBLACK;BORDER"} />
               </Field>
-              <div className="inspector-tip">배너와 방패에 문양을 추가합니다. 예: WHITE;CREEPER. 최대 20개까지 입력할 수 있습니다.</div>
+              <div className="inspector-tip">배너와 방패에 문양을 추가합니다. 예: WHITE;CREEPER. 바탕색을 선택하면 RED;BASE처럼 banner_meta 목록에 함께 출력됩니다. 최대 20개까지 입력할 수 있습니다.</div>
             </div>
             <Field label="대체 아이템 희귀도 (선택)">
               <select value={variant.rarity ?? ""} onChange={(event) => updateVariant(index, { rarity: event.target.value ? event.target.value as GuiSlotVariant["rarity"] : undefined })}>
@@ -1369,7 +1369,7 @@ function InspectorPanelComponent({
                     <Field label="문양 목록 (한 줄에 하나씩 · 색상;문양)">
                       <textarea rows={4} value={(slot.bannerMeta ?? []).join("\n")} onChange={(event) => onSlotChange({ bannerMeta: event.target.value.split(/\r?\n/).map((line) => line.trim().toUpperCase()).filter(Boolean).slice(0, 20) })} placeholder={"WHITE;CREEPER\nBLACK;BORDER"} />
                     </Field>
-                    <div className="inspector-tip">배너와 방패에 문양을 추가합니다. 예: WHITE;CREEPER. 최대 20개까지 입력할 수 있습니다. 바탕색은 shield와 banner 아이템에 적용됩니다.</div>
+                    <div className="inspector-tip">배너와 방패에 문양을 추가합니다. 예: WHITE;CREEPER. 바탕색을 선택하면 RED;BASE처럼 banner_meta 목록에 함께 출력됩니다. 최대 20개까지 입력할 수 있습니다.</div>
                   </div>
                   <Field label="아이템 RGB 색상 (선택)">
                     <input type="color" value={slot.rgb ?? "#FFFFFF"} onChange={(event) => onSlotChange({ rgb: event.target.value.toUpperCase() })} />
