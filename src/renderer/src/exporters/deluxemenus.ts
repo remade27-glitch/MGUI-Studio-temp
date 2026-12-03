@@ -1713,6 +1713,26 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       "      amount: " + String(rawOpenMoneyAmount)
     );
   }
+  const rawOpenPlaceholderInput = typeof document.openRequirementPlaceholderInput === "string"
+    ? document.openRequirementPlaceholderInput.trim()
+    : "";
+  const rawOpenPlaceholderOutput = typeof document.openRequirementPlaceholderOutput === "string"
+    ? document.openRequirementPlaceholderOutput.trim()
+    : "";
+  if (rawOpenPlaceholderInput || rawOpenPlaceholderOutput) {
+    if (!rawOpenPlaceholderInput || !rawOpenPlaceholderOutput) {
+      warnings.push("GUI 열기 플레이스홀더 조건은 플레이스홀더와 일치 값을 모두 입력해야 내보냅니다.");
+    } else if (rawOpenPlaceholderInput.length > 256 || rawOpenPlaceholderOutput.length > 256) {
+      warnings.push("GUI 열기 플레이스홀더와 일치 값은 각각 256자 이내여야 합니다.");
+    } else {
+      openRequirementLines.push(
+        "    mgui_open_placeholder:",
+        '      type: "string equals"',
+        "      input: " + quoteYaml(rawOpenPlaceholderInput),
+        "      output: " + quoteYaml(rawOpenPlaceholderOutput)
+      );
+    }
+  }
   if (openRequirementLines.length > 0) {
     lines.push("open_requirement:");
     lines.push("  requirements:");
@@ -1729,7 +1749,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       lines.push("    - " + quoteYaml("[message] " + openDenyMessage));
     }
   } else if (typeof document.openRequirementDenyMessage === "string" && document.openRequirementDenyMessage.trim()) {
-    warnings.push("GUI 열기 조건 실패 메시지는 GUI 열기 권한, 필요 아이템 또는 필요 금액을 설정했을 때만 내보냅니다.");
+    warnings.push("GUI 열기 조건 실패 메시지는 GUI 열기 조건을 하나 이상 설정했을 때만 내보냅니다.");
   }
 
 
