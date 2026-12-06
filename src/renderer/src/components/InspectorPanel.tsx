@@ -1319,7 +1319,9 @@ function InspectorPanelComponent({
           <div className="inspector-search-results">
             <p>
               {settingsSearchCount === 0
-                ? "일치하는 설정을 찾지 못했습니다. 다른 표현이나 영문 키워드로 검색해 보세요."
+                ? slot && document.kind === "collection" && /가격|price|구매|판매/i.test(settingsSearch)
+                  ? "아이템 도감 유형에는 가격 설정이 없습니다. 가격은 상점 또는 강화 GUI에서 사용할 수 있습니다."
+                  : "일치하는 설정을 찾지 못했습니다. 현재 GUI 종류에서 지원하지 않는 설정일 수 있습니다."
                 : `전체 ${settingsSearchCount ?? 0}곳에서 검색 결과를 찾았습니다.`}
             </p>
             {slot && settingsSearchCount !== 0 && (
