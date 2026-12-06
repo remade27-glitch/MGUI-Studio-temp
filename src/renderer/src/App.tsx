@@ -1484,6 +1484,24 @@ function App() {
                   <button type="button" onClick={clearBulkSlotSelection} disabled={bulkSelectedSlotIds.length === 0}>선택 해제</button>
                 </div>
               </div>
+              <div className="slot-bulk-material">
+                <div className="slot-bulk-material-heading">
+                  <strong>아이템 종류 일괄 변경</strong>
+                  <span>{activeMaterial ? getItemLabel(activeMaterial) : "아이템 미선택"}</span>
+                </div>
+                <button
+                  type="button"
+                  className="toolbar-button block slot-bulk-apply"
+                  onClick={applyMaterialToBulkSelectedSlots}
+                  disabled={bulkSelectedSlotIds.length === 0 || !activeMaterial}
+                  title={activeMaterial ? `현재 선택한 아이템: ${getItemLabel(activeMaterial)}` : "아이템 탭에서 먼저 아이템을 선택하세요."}
+                >
+                  {activeMaterial
+                    ? `선택 슬롯 ${bulkSelectedSlotIds.length}개에 ${getItemLabel(activeMaterial)} 적용`
+                    : "아이템 탭에서 아이템을 선택하세요"}
+                </button>
+                <span className="slot-bulk-material-note">왼쪽 아이템 탭에서 아이템을 고른 뒤 적용하세요. 다른 슬롯 설정은 유지됩니다.</span>
+              </div>
               <div className="slot-list">
                 {document.slots.length === 0 ? (
                   <div className="empty-list">아직 배치된 슬롯이 없습니다.<br />아이템 탭에서 아이템을 선택하거나<br />캔버스의 빈 칸을 클릭하세요.</div>
@@ -1523,16 +1541,6 @@ function App() {
                   onClick={duplicateBulkSelectedSlots}
                   disabled={bulkSelectedSlotIds.length === 0}
                 >선택한 슬롯 {bulkSelectedSlotIds.length}개 복제</button>
-                <button
-                  className="toolbar-button block"
-                  onClick={applyMaterialToBulkSelectedSlots}
-                  disabled={bulkSelectedSlotIds.length === 0 || !activeMaterial}
-                  title={activeMaterial ? `현재 선택한 아이템: ${getItemLabel(activeMaterial)}` : "왼쪽 아이템 탭에서 먼저 아이템을 선택하세요."}
-                >
-                  {activeMaterial
-                    ? `선택 슬롯 ${bulkSelectedSlotIds.length}개에 ${getItemLabel(activeMaterial)} 적용`
-                    : "아이템 선택 후 일괄 변경"}
-                </button>
                 <div className="slot-bulk-move">
                   <span>선택 슬롯 함께 이동</span>
                   <div>
