@@ -262,6 +262,7 @@ function App() {
   const [document, setDocument] = useState<GuiDocument>(() => createDefaultDocument("collection"));
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
   const [bulkSelectedSlotIds, setBulkSelectedSlotIds] = useState<string[]>([]);
+  const bulkSelectionAnchorIdRef = useRef<string | null>(null);
   const [slotListSearch, setSlotListSearch] = useState("");
   const [selectedTextId, setSelectedTextId] = useState<string | null>(null);
   const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
@@ -1284,6 +1285,50 @@ function App() {
       .sort((left, right) => left.slotIndex - right.slotIndex);
   }, [document.slots, itemLabels, itemLibrary, slotListSearch]);
 
+  const handleBulkSlotSelectionChange = useCallback((
+    slotId: string,
+    checked: boolean,
+    extendRange: boolean
+  ) => {
+    const clickedIndex = filteredSlotList.findIndex((slot) => slot.id === slotId);
+    const anchorIndex = filteredSlotList.findIndex((slot) => slot.id === bulkSelectionAnchorIdRef.current);
+
+    if (extendRange && clickedIndex >= 0 && anchorIndex >= 0) {
+      const rangeStart = Math.min(anchorIndex, clickedIndex);
+      const rangeEnd = Math.max(anchorIndex, clickedIndex);
+      const rangeIds = filteredSlotList
+        .slice(rangeStart, rangeEnd + 1)
+        .map((slot) => slot.id);
+      const rangeIdSet = new Set(rangeIds);
+
+      setBulkSelectedSlotIds((current) => {
+        const nextIds = new Set(current);
+        for (const id of rangeIds) {
+          if (checked) nextIds.add(id);
+          else nextIds.delete(id);
+        }
+        return Array.from(nextIds);
+      });
+
+      if (checked) {
+        setSelectedTextId(null);
+        setSelectedObjectId(null);
+        setSelectedSlotId(slotId);
+        setNotice(`슬롯 목록 ${rangeIds.length}개를 범위 선택했습니다.`);
+      } else {
+        if (selectedSlotId && rangeIdSet.has(selectedSlotId)) {
+          const remainingFocusId = bulkSelectedSlotIds.find((id) => !rangeIdSet.has(id)) ?? null;
+          setSelectedSlotId(remainingFocusId);
+        }
+        setNotice(`슬롯 목록 ${rangeIds.length}개의 범위 선택을 해제했습니다.`);
+      }
+      return;
+    }
+
+    bulkSelectionAnchorIdRef.current = slotId;
+    toggleBulkSlotSelection(slotId, checked);
+  }, [bulkSelectedSlotIds, filteredSlotList, selectedSlotId, toggleBulkSlotSelection]);
+
   const invertFilteredSlotSelection = useCallback(() => {
     const visibleIds = new Set(filteredSlotList.map((slot) => slot.id));
     const selectedIds = new Set(bulkSelectedSlotIds);
@@ -1748,7 +1793,7 @@ function App() {
                     disabled={bulkSelectedSlotIds.length === 0 && !selectedSlotId && !selectedTextId && !selectedObjectId}
                   >선택 해제</button>
                 </div>
-                <small className="slot-selection-shortcuts">전체 선택은 검색어와 관계없이 모든 슬롯에 적용 · 선택 반전은 현재 표시된 슬롯에 적용</small>
+                <small className="slot-selection-shortcuts">Shift+클릭: 연속 범위 선택 · 전체 선택: 모든 슬롯 · 선택 반전: 표시된 슬롯</small>
               </div>
               <details className="slot-bulk-tools">
                 <summary>
@@ -1989,7 +2034,7 @@ function App() {
                       <input
                         type="checkbox"
                         checked={bulkSelectedSlotIds.includes(slot.id)}
-                        onChange={(event) => toggleBulkSlotSelection(slot.id, event.target.checked)}
+                        onChange={(event) => handleBulkSlotSelectionChange(slot.id, event.target.checked, event.shiftKey)}
                       />
                     </label>
                     <button className={`slot-list-item ${selectedSlotId === slot.id ? "selected" : ""}`} onClick={() => { setSelectedTextId(null); setSelectedObjectId(null); setSelectedSlotId(slot.id); }}>
