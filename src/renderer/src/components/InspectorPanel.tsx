@@ -1899,7 +1899,7 @@ function InspectorPanelComponent({
 
             {activeTab === "advanced" && (
               <>
-                <div className="inspector-section">
+                <div className="inspector-section slot-visibility-settings">
                   <h3>아이템 표시 조건과 추가 설정</h3>
                   <p className="inspector-section-description">아이템을 누구에게 보여줄지 먼저 정하고, 필요할 때만 조건별 대체 아이템이나 GUI 종류별 설정을 추가하세요. 기본 표시 상태로 충분하다면 아래 설정은 비워 두어도 됩니다.</p>
 
