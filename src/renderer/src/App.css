@@ -1635,28 +1635,49 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 /* Multi-select and group operations in the slot explorer */
 .slot-bulk-toolbar {
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  padding: 6px 9px;
+  flex-direction: column;
+  gap: 5px;
+  padding: 7px 9px;
   border-bottom: 1px solid #333d48;
   background: #20262f;
 }
-.slot-bulk-toolbar > span {
+.slot-bulk-toolbar-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.slot-bulk-toolbar-heading strong {
+  color: #d7e1eb;
+  font-size: 9px;
+}
+.slot-bulk-toolbar-heading > span {
   color: #b8c5d2;
   font-size: 9px;
   font-variant-numeric: tabular-nums;
 }
-.slot-bulk-toolbar > div { display: flex; gap: 4px; }
+.slot-bulk-toolbar-actions {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+}
 .slot-bulk-toolbar button {
-  min-height: 23px;
-  padding: 3px 7px;
+  min-width: 0;
+  min-height: 26px;
+  padding: 3px 4px;
   border: 1px solid #46515e;
   border-radius: 4px;
   color: #c7d0d9;
   background: #2a323c;
   font-size: 9px;
+  line-height: 1.2;
+  white-space: nowrap;
   cursor: pointer;
+}
+.slot-bulk-toolbar button:hover:not(:disabled) {
+  color: #f0f6ff;
+  border-color: #7894b0;
+  background: #344454;
 }
 .slot-bulk-toolbar button:disabled { opacity: .4; cursor: default; }
 .slot-list-row {
