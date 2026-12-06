@@ -114,7 +114,7 @@ function collectGuiValidationIssues(gui: GuiDocument): GuiValidationIssue[] {
 
     if (slot.additionalSlots?.trim()) {
       const raw = slot.additionalSlots.trim();
-      const validFormat = /^\\d+(?:\\s*-\\s*\\d+)?(?:\\s*,\\s*\\d+(?:\\s*-\\s*\\d+)?)*$/.test(raw);
+      const validFormat = /^\d+(?:\s*-\s*\d+)?(?:\s*,\s*\d+(?:\s*-\s*\d+)?)*$/.test(raw);
       if (!validFormat) {
         add({ severity: "warning", title: "추가 배치 슬롯 형식을 확인하세요.", detail: "쉼표로 번호를 구분하거나 0-8처럼 범위를 입력하세요.", location, slotId: slot.id });
       } else {
