@@ -2138,7 +2138,6 @@ function InspectorPanelComponent({
                     </div>
                   </details>
                 </div>
-              </>
             </div>
           </div>
         </>
