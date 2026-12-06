@@ -561,6 +561,8 @@ export interface GuiDocument {
   openRequirementPlaceholderComparator?: ">" | ">=" | "==" | "!=" | "<=" | "<";
   /** Message shown when GUI open requirements are not met. */
   openRequirementDenyMessage?: string;
+  /** Additional actions executed when the GUI-open requirement list fails. */
+  openRequirementDenyCommands?: string[];
   /** Actions executed when the GUI-open requirement list succeeds. */
   openRequirementSuccessCommands?: string[];
   /** Minimum number of configured GUI-open requirements that must pass. */
@@ -1246,6 +1248,9 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     updateInterval: Number.isFinite(Number(data.updateInterval)) ? Math.max(1, Math.min(3600, Math.round(Number(data.updateInterval)))) : 10,
     refresh: data.refresh === true,
     refreshInterval: Number.isFinite(Number(data.refreshInterval)) ? Math.max(1, Math.min(3600, Math.round(Number(data.refreshInterval)))) : 10,
+    openRequirementDenyCommands: Array.isArray(data.openRequirementDenyCommands)
+      ? data.openRequirementDenyCommands.filter((entry): entry is string => typeof entry === "string").slice(0, 32).map((entry) => entry.slice(0, 512))
+      : [],
     openRequirementSuccessCommands: Array.isArray(data.openRequirementSuccessCommands)
       ? data.openRequirementSuccessCommands.filter((entry): entry is string => typeof entry === "string").slice(0, 32).map((entry) => entry.slice(0, 512))
       : [],
