@@ -1681,11 +1681,22 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     document.openRequirementMoneyAmount <= 1000000000
     ? document.openRequirementMoneyAmount
     : undefined;
+  const rawOpenMoneyPlaceholder = typeof document.openRequirementMoneyPlaceholder === "string"
+    ? document.openRequirementMoneyPlaceholder.trim()
+    : "";
+  const hasOpenMoneyPlaceholder = rawOpenMoneyPlaceholder.length > 0;
+  const validOpenMoneyPlaceholder = hasOpenMoneyPlaceholder && rawOpenMoneyPlaceholder.length <= 256;
+  const hasValidOpenMoneyThreshold = hasOpenMoneyPlaceholder
+    ? validOpenMoneyPlaceholder
+    : rawOpenMoneyAmount !== undefined;
   if (document.openRequirementMoneyAmount !== undefined && rawOpenMoneyAmount === undefined) {
     warnings.push("GUI 열기 필요 금액은 0보다 크고 1,000,000,000 이하의 숫자로 입력해 주세요. 잘못된 금액은 내보내지 않았습니다.");
   }
-  if (document.openRequirementMoneyNot === true && rawOpenMoneyAmount === undefined) {
-    warnings.push("GUI 열기 금액 반대 조건을 사용하려면 먼저 올바른 필요 금액을 입력해 주세요. 금액 조건은 내보내지 않았습니다.");
+  if (hasOpenMoneyPlaceholder && !validOpenMoneyPlaceholder) {
+    warnings.push("GUI 열기 금액 기준 플레이스홀더는 256자 이내로 입력해 주세요. 금액 조건은 내보내지 않았습니다.");
+  }
+  if (document.openRequirementMoneyNot === true && !hasValidOpenMoneyThreshold) {
+    warnings.push("GUI 열기 금액 반대 조건을 사용하려면 올바른 필요 금액 또는 금액 기준 플레이스홀더를 입력해 주세요. 금액 조건은 내보내지 않았습니다.");
   }
   const openRequirementLines: string[] = [];
   if (rawOpenPermission) {
@@ -1789,7 +1800,13 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       if (document.openRequirementItemOffhand === true) openRequirementLines.push("      offhand: true");
     }
   }
-  if (rawOpenMoneyAmount !== undefined) {
+  if (validOpenMoneyPlaceholder) {
+    openRequirementLines.push(
+      "    mgui_open_money:",
+      "      type: " + quoteYaml(document.openRequirementMoneyNot === true ? "!has money" : "has money"),
+      "      placeholder: " + quoteYaml(rawOpenMoneyPlaceholder)
+    );
+  } else if (!hasOpenMoneyPlaceholder && rawOpenMoneyAmount !== undefined) {
     openRequirementLines.push(
       "    mgui_open_money:",
       "      type: " + quoteYaml(document.openRequirementMoneyNot === true ? "!has money" : "has money"),
