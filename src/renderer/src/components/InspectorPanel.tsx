@@ -2139,15 +2139,6 @@ function InspectorPanelComponent({
               />
             </Field>
             <div className="inspector-tip">거리 조건: 기본은 설정 위치의 일정 거리 안에서 GUI 열기를 허용합니다.</div>
-            <label className="inspector-checkbox">
-              <input
-                type="checkbox"
-                checked={document.openRequirementNearNot === true}
-                onChange={(event) => onDocumentChange({ openRequirementNearNot: event.target.checked })}
-              />
-              거리 조건 반전 — 설정한 거리 밖에서만 통과
-            </label>
-            <div className="inspector-tip">체크하면 플레이어가 지정한 위치에서 설정한 거리보다 멀리 있을 때만 GUI를 열 수 있습니다. 월드·X·Y·Z 좌표와 거리까지 모두 입력해야 적용됩니다.</div>
             <div className="inspector-grid">
               <Field label="기준 X 좌표">
                 <input
@@ -2184,6 +2175,16 @@ function InspectorPanelComponent({
                 onChange={(event) => onDocumentChange({ openRequirementNearDistance: event.target.value === "" ? undefined : Math.max(0, Math.min(1000000, Number(event.target.value) || 0)) })}
               />
             </Field>
+            <div className="inspector-section-title">거리 조건 반전 설정</div>
+            <label className="inspector-checkbox">
+              <input
+                type="checkbox"
+                checked={document.openRequirementNearNot === true}
+                onChange={(event) => onDocumentChange({ openRequirementNearNot: event.target.checked })}
+              />
+              [반대 조건] 기준 위치에서 허용 거리 밖에 있을 때만 GUI 열기
+            </label>
+            <div className="inspector-tip">체크하면 기준 좌표에서 설정한 거리보다 멀리 떨어져 있을 때만 통과합니다. 월드, X·Y·Z 좌표와 허용 거리를 모두 입력해야 적용됩니다.</div>
             <Field label="GUI 열기 JavaScript 조건 (선택)">
               <textarea
                 rows={3}
