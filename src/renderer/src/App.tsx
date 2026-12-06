@@ -609,12 +609,14 @@ function App() {
   }, [bulkSelectedSlotIds, selectedSlotId]);
 
   const selectAllSlotsForBulk = useCallback(() => {
-    setBulkSelectedSlotIds(document.slots.map((slot) => slot.id));
+    const nextIds = document.slots.map((slot) => slot.id);
+    setBulkSelectedSlotIds(nextIds);
     if (document.slots.length > 0) {
       setSelectedTextId(null);
       setSelectedObjectId(null);
       setSelectedSlotId(document.slots[0].id);
     }
+    setNotice(`전체 슬롯 ${nextIds.length}개를 선택했습니다.`);
   }, [document.slots]);
 
   const selectFilteredSlotsForBulk = useCallback(() => {
@@ -653,6 +655,7 @@ function App() {
 
   const clearBulkSlotSelection = useCallback(() => {
     setBulkSelectedSlotIds([]);
+    setNotice("다중 슬롯 선택을 해제했습니다.");
   }, []);
 
   const deleteBulkSelectedSlots = useCallback(() => {
@@ -1715,8 +1718,11 @@ function App() {
                 >지우기</button>
               </div>
               <div className="slot-bulk-toolbar">
-                <span>{bulkSelectedSlotIds.length}개 선택</span>
-                <div>
+                <div className="slot-bulk-toolbar-heading">
+                  <strong>슬롯 선택</strong>
+                  <span>{bulkSelectedSlotIds.length}개 선택</span>
+                </div>
+                <div className="slot-bulk-toolbar-actions">
                   {slotListSearch.trim() ? (
                     <button type="button" onClick={selectFilteredSlotsForBulk} disabled={filteredSlotList.length === 0}>검색 결과 선택</button>
                   ) : (
