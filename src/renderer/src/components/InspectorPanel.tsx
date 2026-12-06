@@ -1491,8 +1491,8 @@ function InspectorPanelComponent({
                 기본은 좌클릭 하나만 설정해도 됩니다. 우클릭이나 Shift 클릭은 별도의 동작이 필요할 때만 펼치세요. 각 클릭 방식 안에서 실행할 동작을 고르고 필요한 값과 조건을 입력합니다.
               </InspectorGuide>
             ) : (
-              <InspectorGuide title="아이템을 누구에게 보여줄지와 특별한 표시 방식을 정합니다.">
-                권한이나 플레이어 상태에 따라 아이템을 숨기거나 표시할 수 있습니다. 조건부 아이템과 종류별 추가 속성도 이곳에서 설정합니다. 처음에는 비워 두어도 됩니다.
+              <InspectorGuide title="아이템을 보여줄 대상과 특별한 표시 방식을 정합니다.">
+                먼저 표시 권한과 세부 조건을 정하고, 필요하면 조건별 다른 아이템이나 현재 GUI 종류의 추가 설정을 펼치세요. 특별한 조건이 없다면 기본 설정 그대로 두면 됩니다.
               </InspectorGuide>
             )}
             <PlaceholderUpdateIntervalSettings
@@ -1899,83 +1899,121 @@ function InspectorPanelComponent({
 
             {activeTab === "advanced" && (
               <>
-              <div className="inspector-section">
-                <h3>아이템 표시 조건과 추가 설정</h3>
-                <p className="inspector-section-description">특정 권한을 가진 플레이어에게만 아이템을 보여주거나, 조건에 따라 다른 아이템을 표시할 수 있습니다. 관련 설정이 없다면 기본값 그대로 두어도 됩니다.</p>
-                <details className="inspector-accordion slot-accordion">
-                  <summary><div className="inspector-accordion-heading"><strong>아이템 외형과 툴팁 스타일</strong><span>리소스팩에서 만든 사용자 지정 툴팁을 연결할 때 사용합니다.</span></div></summary>
-                  <div className="inspector-accordion-body">
-                <div className="inspector-subsection">
-                  <h4>아이템 외형 및 툴팁</h4>
-                  <Field label="아이템 툴팁 스타일 키 (Minecraft 1.21.2+)">
-                    <input
-                      value={slot.tooltipStyle ?? ""}
-                      maxLength={128}
-                      spellCheck={false}
-                      onChange={(event) => onSlotChange({ tooltipStyle: event.target.value })}
-                      placeholder="예: mypack:custom_tooltip"
-                    />
-                  </Field>
-                  <div className="inspector-tip">리소스팩에 정의된 툴팁 스타일의 네임스페이스 키를 입력합니다. 예: mypack:custom_tooltip. 빈칸이면 기본 툴팁 스타일을 사용합니다.</div>
+                <div className="inspector-section">
+                  <h3>아이템 표시 조건과 추가 설정</h3>
+                  <p className="inspector-section-description">아이템을 누구에게 보여줄지 먼저 정하고, 필요할 때만 조건별 대체 아이템이나 GUI 종류별 설정을 추가하세요. 기본 표시 상태로 충분하다면 아래 설정은 비워 두어도 됩니다.</p>
+
+                  <details className="inspector-accordion slot-accordion" open>
+                    <summary>
+                      <div className="inspector-accordion-heading">
+                        <strong>1. 누구에게 이 아이템을 보여줄까요?</strong>
+                        <span>권한 또는 플레이어 상태를 확인해 이 슬롯을 표시하거나 숨깁니다.</span>
+                      </div>
+                    </summary>
+                    <div className="inspector-accordion-body">
+                      <div className="inspector-subsection">
+                        <h4>기본 권한으로 표시 제한</h4>
+                        <p className="inspector-section-description">특정 권한을 가진 사람만 보이게 하거나, 반대로 권한이 없는 사람에게만 보이게 할 수 있습니다.</p>
+                        <Field label="권한 확인 방식">
+                          <select
+                            value={slot.viewPermissionMode ?? "has"}
+                            onChange={(event) => onSlotChange({ viewPermissionMode: event.target.value === "not" ? "not" : "has" })}
+                          >
+                            <option value="has">권한을 가진 플레이어에게 표시</option>
+                            <option value="not">권한이 없는 플레이어에게 표시</option>
+                          </select>
+                        </Field>
+                        <ExtraField
+                          label="권한 노드 (선택)"
+                          value={slot.viewPermission ?? slot.extra?.viewPermission}
+                          onChange={(value) => {
+                            const permission = String(value).trim();
+                            onSlotChange({
+                              viewPermission: permission,
+                              extra: { ...(slot.extra ?? {}), viewPermission: permission }
+                            });
+                          }}
+                        />
+                        <div className="inspector-tip">{(slot.viewPermissionMode ?? "has") === "not" ? "입력한 권한이 없는 플레이어에게만 이 아이템을 표시합니다." : "입력한 권한을 가진 플레이어에게만 이 아이템을 표시합니다."} 예: myserver.shop.vip. 권한을 비워 두면 기본 권한 제한은 적용되지 않습니다.</div>
+                      </div>
+
+                      <div className="inspector-subsection">
+                        <h4>세부 표시 조건</h4>
+                        <p className="inspector-section-description">권한 외에도 돈, 아이템 보유 여부, PlaceholderAPI 값, 레벨 등 여러 조건을 조합할 수 있습니다.</p>
+                        <ClickRequirementEditor
+                          side="left"
+                          context="view"
+                          requirements={slot.viewRequirements ?? []}
+                          minimumRequirements={slot.viewRequirementMinimums ?? (slot.viewRequirements?.length ?? 0)}
+                          onChange={(requirements) => {
+                            const previousCount = slot.viewRequirements?.length ?? 0;
+                            const previousMinimum = slot.viewRequirementMinimums ?? previousCount;
+                            const wasAllRequired = previousCount === 0 || previousMinimum >= previousCount;
+                            const safeMinimum = requirements.length === 0
+                              ? undefined
+                              : wasAllRequired
+                                ? requirements.length
+                                : Math.max(1, Math.min(previousMinimum, requirements.length));
+                            onSlotChange({ viewRequirements: requirements, viewRequirementMinimums: safeMinimum });
+                          }}
+                          onMinimumRequirementsChange={(minimum) => onSlotChange({ viewRequirementMinimums: minimum })}
+                        />
+                        <div className="inspector-tip">기본 권한 제한을 설정했다면 그 조건도 반드시 만족해야 합니다. 세부 조건 여러 개는 모두 만족하거나, 지정한 개수 이상 만족하도록 구성할 수 있습니다. DeluxeMenus의 view_requirement로 내보냅니다.</div>
+                      </div>
+                    </div>
+                  </details>
+
+                  <details className="inspector-accordion slot-accordion">
+                    <summary>
+                      <div className="inspector-accordion-heading">
+                        <strong>2. 조건에 따라 다른 아이템 보여주기</strong>
+                        <span>같은 슬롯에서 플레이어 상태에 따라 아이템 모양이나 동작을 바꿉니다.</span>
+                      </div>
+                    </summary>
+                    <div className="inspector-accordion-body">
+                      <p className="inspector-section-description">예를 들어 아직 보상을 받지 않은 플레이어에게는 보상 아이콘을, 이미 받은 플레이어에게는 완료 아이콘을 표시할 때 사용합니다.</p>
+                      <AlternateItemEditor
+                        slot={slot}
+                        onChange={(alternateItems) => onSlotChange({ alternateItems })}
+                      />
+                    </div>
+                  </details>
+
+                  <details className="inspector-accordion slot-accordion">
+                    <summary>
+                      <div className="inspector-accordion-heading">
+                        <strong>3. 이 GUI 종류에서만 쓰는 설정</strong>
+                        <span>상점 가격, 퀘스트 ID, 도감 항목 등 현재 프로젝트 유형에 맞는 추가 값입니다.</span>
+                      </div>
+                    </summary>
+                    <div className="inspector-accordion-body">
+                      {specificFields(document.kind, slot.extra, updateExtra) ?? (
+                        <p className="muted-copy">현재 GUI 종류에는 별도의 추가 속성이 없습니다.</p>
+                      )}
+                    </div>
+                  </details>
+
+                  <details className="inspector-accordion slot-accordion">
+                    <summary>
+                      <div className="inspector-accordion-heading">
+                        <strong>4. 리소스팩 툴팁 외형 (선택)</strong>
+                        <span>기본 툴팁 대신 리소스팩에 만든 사용자 지정 스타일을 연결합니다.</span>
+                      </div>
+                    </summary>
+                    <div className="inspector-accordion-body">
+                      <Field label="툴팁 스타일 키 (Minecraft 1.21.2+)">
+                        <input
+                          value={slot.tooltipStyle ?? ""}
+                          maxLength={128}
+                          spellCheck={false}
+                          onChange={(event) => onSlotChange({ tooltipStyle: event.target.value })}
+                          placeholder="예: mypack:custom_tooltip"
+                        />
+                      </Field>
+                      <div className="inspector-tip">리소스팩에 미리 정의한 툴팁 스타일의 네임스페이스 키를 입력합니다. 예: mypack:custom_tooltip. 해당 스타일이 리소스팩에 없으면 적용되지 않습니다. 빈칸이면 Minecraft 기본 툴팁을 사용합니다.</div>
+                    </div>
+                  </details>
                 </div>
-                  </div>
-                </details>
-                <details className="inspector-accordion slot-accordion" open>
-                  <summary><div className="inspector-accordion-heading"><strong>누가 이 아이템을 볼 수 있나요?</strong><span>권한이나 조건에 따라 슬롯 아이템을 표시하거나 숨깁니다.</span></div></summary>
-                  <div className="inspector-accordion-body">
-                <Field label="기본 권한 제한 방식">
-                  <select
-                    value={slot.viewPermissionMode ?? "has"}
-                    onChange={(event) => onSlotChange({ viewPermissionMode: event.target.value === "not" ? "not" : "has" })}
-                  >
-                    <option value="has">권한 보유 시 표시</option>
-                    <option value="not">권한 미보유 시 표시</option>
-                  </select>
-                </Field>
-                <ExtraField
-                  label="확인할 권한 노드 (선택)"
-                  value={slot.viewPermission ?? slot.extra?.viewPermission}
-                  onChange={(value) => {
-                    const permission = String(value).trim();
-                    onSlotChange({
-                      viewPermission: permission,
-                      extra: { ...(slot.extra ?? {}), viewPermission: permission }
-                    });
-                  }}
-                />
-                <div className="inspector-tip">{(slot.viewPermissionMode ?? "has") === "not" ? "입력한 권한이 없는 플레이어에게만 이 슬롯의 아이템을 표시합니다." : "입력한 권한을 가진 플레이어에게만 이 슬롯의 아이템을 표시합니다."} 예: myserver.shop.vip 또는 myserver.rank.admin. 권한 노드를 비워 두면 이 기본 권한 제한은 적용되지 않습니다. 아래 추가 표시 조건과 함께 사용할 경우 기본 권한 조건은 항상 충족해야 합니다.</div>
-                <ClickRequirementEditor
-                  side="left"
-                  context="view"
-                  requirements={slot.viewRequirements ?? []}
-                  minimumRequirements={slot.viewRequirementMinimums ?? (slot.viewRequirements?.length ?? 0)}
-                  onChange={(requirements) => {
-                    const previousCount = slot.viewRequirements?.length ?? 0;
-                    const previousMinimum = slot.viewRequirementMinimums ?? previousCount;
-                    const wasAllRequired = previousCount === 0 || previousMinimum >= previousCount;
-                    const safeMinimum = requirements.length === 0
-                      ? undefined
-                      : wasAllRequired
-                        ? requirements.length
-                        : Math.max(1, Math.min(previousMinimum, requirements.length));
-                    onSlotChange({ viewRequirements: requirements, viewRequirementMinimums: safeMinimum });
-                  }}
-                  onMinimumRequirementsChange={(minimum) => onSlotChange({ viewRequirementMinimums: minimum })}
-                />
-                <div className="inspector-tip">추가 표시 조건은 기본 권한 조건과 함께 검사됩니다. 추가 조건 여러 개는 모두 만족하거나, 지정한 개수 이상 만족하도록 설정할 수 있습니다. DeluxeMenus의 view_requirement로 내보냅니다.</div>
-                </div>
-                </details>
-                <details className="inspector-accordion slot-accordion">
-                  <summary><div className="inspector-accordion-heading"><strong>조건에 따라 다른 아이템 표시</strong><span>플레이어 상태에 따라 같은 슬롯에 다른 아이템을 보여주고 싶을 때 사용합니다.</span></div></summary>
-                  <div className="inspector-accordion-body">
-                <AlternateItemEditor
-                  slot={slot}
-                  onChange={(alternateItems) => onSlotChange({ alternateItems })}
-                />
-                {specificFields(document.kind, slot.extra, updateExtra) ?? <p className="muted-copy">이 GUI 종류에는 별도 고급 속성이 없습니다.</p>}
-                  </div>
-                </details>
-              </div>
               </>
             )}
           </div>
