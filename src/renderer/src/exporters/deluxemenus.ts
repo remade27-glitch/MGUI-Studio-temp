@@ -1,4 +1,4 @@
-import { GUI_BANNER_DYE_COLORS, type ActionType, type GuiButtonObject, type GuiClickRequirement, type GuiClickRequirementSide, type GuiCustomModelDataComponent, type GuiDocument, type GuiSlot } from "../types/gui";
+import { GUI_BANNER_DYE_COLORS, GUI_ITEM_FLAGS, type ActionType, type GuiButtonObject, type GuiClickRequirement, type GuiClickRequirementSide, type GuiCustomModelDataComponent, type GuiDocument, type GuiSlot } from "../types/gui";
 
 export interface DeluxeMenusExportResult {
   yaml: string;
@@ -652,6 +652,11 @@ function emptyClickExport(): SlotClickExport {
   return { commands: [], requirementLines: [] };
 }
 
+function warnMiddleClickCompatibility(slotIndex: number, warnings: string[]): void {
+  const message = `슬롯 ${slotIndex}: 가운데 클릭은 Minecraft 1.18 이상에서 게임 조작 방식에서 제거되어 최신 버전에서는 동작하지 않을 수 있습니다.`;
+  if (!warnings.includes(message)) warnings.push(message);
+}
+
 function applyClickPermissionRequirement(
   result: SlotClickExport,
   side: ClickSide,
@@ -661,6 +666,7 @@ function applyClickPermissionRequirement(
 ): SlotClickExport {
   const permission = typeof rawPermission === "string" ? rawPermission.trim() : "";
   if (!permission) return result;
+  if (side === "middle") warnMiddleClickCompatibility(slot.slotIndex, warnings);
   const sideSettings = {
     left: { yamlKey: "left_click_requirement", permissionKey: "left_click", label: "좌클릭" },
     right: { yamlKey: "right_click_requirement", permissionKey: "right_click", label: "우클릭" },
@@ -1132,6 +1138,9 @@ function getSlotClickExport(
   isShop: boolean
 ): SlotClickExport {
   const slotAction = getActionForSide(slot, side);
+  if (side === "middle" && slotAction.type !== "none") {
+    warnMiddleClickCompatibility(slot.slotIndex, warnings);
+  }
   if (slotAction.type !== "none") {
     if (slotAction.legacy) warnings.push(`슬롯 ${slot.slotIndex}: 기존 단일 액션을 좌클릭 액션으로 유지했습니다. 우클릭은 비워 두었습니다.`);
     if (buttonLinks.some((button) => getActionForSide(button, side).type !== "none")) {
@@ -1147,6 +1156,9 @@ function getSlotClickExport(
   const activeButtons = buttonLinks
     .map((button) => ({ button, action: getActionForSide(button, side) }))
     .filter((entry) => entry.action.type !== "none");
+  if (side === "middle" && activeButtons.length > 0) {
+    warnMiddleClickCompatibility(slot.slotIndex, warnings);
+  }
   if (activeButtons.length > 1) {
     warnings.push(`슬롯 ${slot.slotIndex}: 여러 버튼이 같은 ${({ left: "좌클릭", right: "우클릭", shiftLeft: "쉬프트+좌클릭", shiftRight: "쉬프트+우클릭", middle: "중간 클릭" } as const)[side]} 슬롯에 연결되어 버튼 액션을 내보내지 않았습니다.`);
     return emptyClickExport();
@@ -1307,8 +1319,15 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
   }
 
   const buttonLinks = new Map<number, GuiButtonObject[]>();
-  for (const object of document.designObjects) {
-    if (object.kind !== "button") continue;
+  const buttonObjects = document.designObjects.filter((object): object is GuiButtonObject => object.kind === "button");
+  const visualObjects = document.designObjects.filter((object) => object.kind !== "button");
+  if (visualObjects.length > 0) {
+    warnings.push(`헤더·텍스트·이미지·병합 영역 등 디자인 객체 ${visualObjects.length}개는 DeluxeMenus YAML에 포함되지 않습니다. 이 요소의 실제 게임 표시에는 별도 리소스팩/외형 작업이 필요합니다.`);
+  }
+  if (buttonObjects.length > 0) {
+    warnings.push(`디자인 버튼 ${buttonObjects.length}개는 연결 슬롯에 지정한 클릭 동작만 YAML로 변환합니다. 버튼 라벨·색상·테두리 등의 외형은 YAML에 포함되지 않습니다.`);
+  }
+  for (const object of buttonObjects) {
     if (object.actionType !== "none" && object.slotIndices.length === 0) {
       warnings.push(`버튼 '${object.name}': 연결된 인벤토리 슬롯이 없어 DeluxeMenus 아이템으로 내보낼 수 없습니다.`);
     }
@@ -1325,6 +1344,17 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
 
   for (const slot of document.slots) {
     if (slot.slotIndex >= document.rows * 9) warnings.push(`슬롯 ${slot.slotIndex}: 현재 ${document.rows}행 GUI 범위 밖이라 제외했습니다.`);
+  }
+
+  const configuredItems = validSlots.flatMap((slot) => [slot, ...(slot.alternateItems ?? [])]);
+  if (configuredItems.some((item) => Boolean(item.itemModel?.trim() || item.tooltipStyle?.trim()))) {
+    warnings.push("item_model과 tooltip_style은 Minecraft 1.21.2 이상에서만 지원됩니다. 프로젝트에 대상 Minecraft 버전이 지정되어 있지 않아 서버 버전과 직접 대조해야 합니다.");
+  }
+  if (configuredItems.some((item) => Object.values(item.modelDataComponent ?? {}).some((entries) => Array.isArray(entries) && entries.length > 0))) {
+    warnings.push("model_data_component는 Minecraft 1.21.4 이상에서 사용하는 형식입니다. 이전 버전 서버에서는 표시되지 않을 수 있습니다.");
+  }
+  if (configuredItems.some((item) => item.hideTooltip === true || item.enchantmentGlintOverride === true || Boolean(item.rarity))) {
+    warnings.push("hide_tooltip, enchantment_glint_override, rarity 설정은 Minecraft 1.20.5 이상을 기준으로 합니다. 이전 버전 서버에서는 적용되지 않을 수 있습니다.");
   }
 
   const lines: string[] = [
@@ -2328,6 +2358,39 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       warnings.push(`슬롯 ${slot.slotIndex}: 사용자 네임스페이스 Material '${material.value}'은 서버의 해당 아이템 플러그인 형식과 일치하는지 확인해야 합니다.`);
     }
 
+    const extraFieldsNotExported = [
+      ["recipe", "제작 레시피"],
+      ["resultAmount", "제작 결과 수량"],
+      ["collectionKey", "도감 항목 ID"],
+      ["collectionCategory", "도감 카테고리"],
+      ["questId", "퀘스트 ID"],
+      ["progressText", "퀘스트 진행 문구"],
+      ["reward", "보상 정보"],
+      ["targetCount", "목표 수량"],
+      ["successRate", "강화 성공률"],
+      ["upgradeLevel", "강화 단계"],
+      ["destinationPage", "이동 페이지"],
+      ["storagePage", "저장 페이지"]
+    ] as const;
+    const configuredExtraLabels = extraFieldsNotExported
+      .filter(([key]) => {
+        const value = slot.extra?.[key];
+        return value !== undefined && value !== null && String(value).trim().length > 0;
+      })
+      .map(([, label]) => label);
+    if (configuredExtraLabels.length > 0) {
+      warnings.push(`슬롯 ${slot.slotIndex}: ${configuredExtraLabels.join(", ")} 설정은 MGUI 전용 데이터이며 DeluxeMenus YAML에는 자동 변환되지 않습니다.`);
+    }
+
+    const clickTypes = (["left", "right", "shiftLeft", "shiftRight", "middle"] as const)
+      .map((side) => getActionForSide(slot, side).type);
+    if (slot.extra?.price !== undefined && !clickTypes.includes("buy")) {
+      warnings.push(`슬롯 ${slot.slotIndex}: 구매 가격은 클릭 동작을 '구매'로 설정해야 DeluxeMenus 구매 조건/명령어로 변환됩니다.`);
+    }
+    if (slot.extra?.sellPrice !== undefined && !clickTypes.includes("sell")) {
+      warnings.push(`슬롯 ${slot.slotIndex}: 판매 가격은 클릭 동작을 '판매'로 설정해야 DeluxeMenus 판매 조건/명령어로 변환됩니다.`);
+    }
+
     const linkedButtons = buttonLinks.get(slot.slotIndex) ?? [];
     const leftClick = applyClickPermissionRequirement(
       getSlotClickExport(slot, linkedButtons, "left", warnings, document.kind === "shop"),
@@ -2614,7 +2677,11 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     }
     if (slot.enchantmentGlintOverride === true) lines.push("    enchantment_glint_override: true");
     appendCustomNbtTags(lines, slot, `슬롯 ${slot.slotIndex}`, warnings);
-    const itemFlags = [...new Set(slot.itemFlags ?? [])];
+    const rawItemFlags = [...new Set(slot.itemFlags ?? [])];
+    const itemFlags = rawItemFlags.filter((flag) => (GUI_ITEM_FLAGS as readonly string[]).includes(flag));
+    if (itemFlags.length !== rawItemFlags.length) {
+      warnings.push(`슬롯 ${slot.slotIndex}: 지원하지 않는 툴팁 숨김 플래그는 제외했습니다.`);
+    }
     if (itemFlags.length > 0) {
       lines.push("    item_flags:");
       for (const flag of itemFlags) lines.push(`      - ${flag}`);
@@ -2818,8 +2885,12 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
         lines.push("    enchantment_glint_override: true");
       }
       appendCustomNbtTags(lines, variant, `슬롯 ${slot.slotIndex} ${alternate.index + 1}번 대체 아이템`, warnings);
-      const alternateItemFlags = [...new Set(variant.itemFlags ?? [])]
-        .filter((flag) => ["HIDE_ATTRIBUTES", "HIDE_ENCHANTS", "HIDE_UNBREAKABLE", "HIDE_DESTROYS", "HIDE_PLACED_ON", "HIDE_POTION_EFFECTS"].includes(flag));
+      const rawAlternateItemFlags = [...new Set(variant.itemFlags ?? [])];
+      const alternateItemFlags = rawAlternateItemFlags
+        .filter((flag) => (GUI_ITEM_FLAGS as readonly string[]).includes(flag));
+      if (alternateItemFlags.length !== rawAlternateItemFlags.length) {
+        warnings.push(`슬롯 ${slot.slotIndex}: ${alternate.index + 1}번 대체 아이템의 지원하지 않는 툴팁 숨김 플래그는 제외했습니다.`);
+      }
       if (alternateItemFlags.length > 0) {
         lines.push("    item_flags:");
         for (const flag of alternateItemFlags) lines.push(`      - ${flag}`);
