@@ -1240,7 +1240,7 @@ function InspectorPanelComponent({
     advanced: inspectorSearchDefinitions.filter((entry) => entry.tab === "advanced" && matchedSearchGroupIds.has(entry.id)).length
   };
   const settingsSearchCount = normalizedSettingsSearch ? matchedSearchGroupIds.size : null;
-  const isSearchGroupVisible = (id: string) => !normalizedSettingsSearch || matchedSearchGroupIds.has(id);
+  const isSearchGroupVisible = (id: string) => !normalizedSettingsSearch || [...matchedSearchGroupIds].some((matchedId) => matchedId === id);
 
   // When the user selects another item, always open its Basic Info tab first.
   useEffect(() => {
