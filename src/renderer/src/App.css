@@ -300,6 +300,17 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .slot-bulk-tools-body .slot-bulk-permission > .slot-bulk-material-note { grid-column: 1 / -1; }
 .slot-bulk-tools-body .slot-bulk-permission .slot-bulk-action-field { min-width: 0; }
 .slot-bulk-tools-body .slot-bulk-permission > button { grid-column: 2; }
+
+.slot-bulk-tools-body .slot-bulk-condition-copy {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 6px;
+}
+.slot-bulk-tools-body .slot-bulk-condition-copy > .slot-bulk-material-heading,
+.slot-bulk-tools-body .slot-bulk-condition-copy > .slot-bulk-material-note,
+.slot-bulk-tools-body .slot-bulk-condition-copy > button { grid-column: 1 / -1; }
+.slot-bulk-tools-body .slot-bulk-condition-copy .slot-bulk-action-field { min-width: 0; }
 .slot-footer-tools { width: 100%; }
 .slot-footer-tools-body { display: flex; flex-direction: column; gap: 6px; padding: 0 8px 8px; max-height: 190px; overflow-y: auto; }
 .slot-selection-shortcuts {
