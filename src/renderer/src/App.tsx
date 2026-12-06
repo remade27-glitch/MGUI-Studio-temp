@@ -572,22 +572,7 @@ function App() {
   }, [document.slots, itemLabels, itemLibrary, slotListSearch]);
 
 
-  const invertFilteredSlotSelection = useCallback(() => {
-    const visibleIds = new Set(filteredSlotList.map((slot) => slot.id));
-    const selectedIds = new Set(bulkSelectedSlotIds);
-    const retainedIds = bulkSelectedSlotIds.filter((id) => !visibleIds.has(id));
-    const newlySelectedSlots = filteredSlotList.filter((slot) => !selectedIds.has(slot.id));
-    const nextIds = [
-      ...retainedIds,
-      ...newlySelectedSlots.map((slot) => slot.id)
-    ];
 
-    setBulkSelectedSlotIds(nextIds);
-    if (selectedSlotId && visibleIds.has(selectedSlotId) && !nextIds.includes(selectedSlotId)) {
-      setSelectedSlotId(newlySelectedSlots[0]?.id ?? retainedIds[retainedIds.length - 1] ?? null);
-    }
-    setNotice(`현재 표시된 슬롯 선택 상태를 반전했습니다. ${nextIds.length}개 선택`);
-  }, [filteredSlotList, bulkSelectedSlotIds, selectedSlotId]);
 
 
 
@@ -986,6 +971,23 @@ function App() {
       })
       .sort((left, right) => left.slotIndex - right.slotIndex);
   }, [document.slots, itemLabels, itemLibrary, slotListSearch]);
+
+  const invertFilteredSlotSelection = useCallback(() => {
+    const visibleIds = new Set(filteredSlotList.map((slot) => slot.id));
+    const selectedIds = new Set(bulkSelectedSlotIds);
+    const retainedIds = bulkSelectedSlotIds.filter((id) => !visibleIds.has(id));
+    const newlySelectedSlots = filteredSlotList.filter((slot) => !selectedIds.has(slot.id));
+    const nextIds = [
+      ...retainedIds,
+      ...newlySelectedSlots.map((slot) => slot.id)
+    ];
+
+    setBulkSelectedSlotIds(nextIds);
+    if (selectedSlotId && visibleIds.has(selectedSlotId) && !nextIds.includes(selectedSlotId)) {
+      setSelectedSlotId(newlySelectedSlots[0]?.id ?? retainedIds[retainedIds.length - 1] ?? null);
+    }
+    setNotice(`현재 표시된 슬롯 선택 상태를 반전했습니다. ${nextIds.length}개 선택`);
+  }, [filteredSlotList, bulkSelectedSlotIds, selectedSlotId]);
 
 
 
