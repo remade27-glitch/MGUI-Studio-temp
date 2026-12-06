@@ -828,6 +828,19 @@ function applySingleConfiguredClickRequirement(
         `          material: ${quoteYaml(material.value)}`,
         `          amount: ${amount}`
       ];
+      const itemName = typeof requirement.itemName === "string" ? requirement.itemName.trim() : "";
+      const itemLore = Array.isArray(requirement.itemLore) ? requirement.itemLore.filter((line): line is string => typeof line === "string" && line.trim().length > 0) : [];
+      if (itemName.length > 256) warnings.push(`슬롯 ${slot.slotIndex}: ${sideSettings.label} 아이템 이름은 256자 이내로 입력해 주세요.`);
+      else if (itemName) requirementBlock.push(`          name: ${quoteYaml(itemName)}`);
+      if (itemLore.some((line) => line.length > 256)) warnings.push(`슬롯 ${slot.slotIndex}: ${sideSettings.label} 아이템 Lore는 각 줄을 256자 이내로 입력해 주세요.`);
+      else if (itemLore.length > 0) {
+        requirementBlock.push("          lore:");
+        for (const line of itemLore.slice(0, 32)) requirementBlock.push(`            - ${quoteYaml(line)}`);
+      }
+      if (requirement.itemNameContains === true) requirementBlock.push("          name_contains: true");
+      if (requirement.itemNameIgnoreCase === true) requirementBlock.push("          name_ignorecase: true");
+      if (requirement.itemLoreContains === true) requirementBlock.push("          lore_contains: true");
+      if (requirement.itemStrict === true) requirementBlock.push("          strict: true");
       break;
     }
     case "string_equals":
@@ -1204,6 +1217,19 @@ function buildViewRequirementBlock(
         `          material: ${quoteYaml(material.value)}`,
         `          amount: ${amount}`
       );
+      const itemName = typeof requirement.itemName === "string" ? requirement.itemName.trim() : "";
+      const itemLore = Array.isArray(requirement.itemLore) ? requirement.itemLore.filter((line): line is string => typeof line === "string" && line.trim().length > 0) : [];
+      if (itemName.length > 256) return invalid("아이템 이름은 256자 이내로 입력해 주세요.");
+      if (itemName) block.push(`          name: ${quoteYaml(itemName)}`);
+      if (itemLore.some((line) => line.length > 256)) return invalid("아이템 Lore는 각 줄을 256자 이내로 입력해 주세요.");
+      if (itemLore.length > 0) {
+        block.push("          lore:");
+        for (const line of itemLore.slice(0, 32)) block.push(`            - ${quoteYaml(line)}`);
+      }
+      if (requirement.itemNameContains === true) block.push("          name_contains: true");
+      if (requirement.itemNameIgnoreCase === true) block.push("          name_ignorecase: true");
+      if (requirement.itemLoreContains === true) block.push("          lore_contains: true");
+      if (requirement.itemStrict === true) block.push("          strict: true");
       break;
     }
     case "has_exp":
