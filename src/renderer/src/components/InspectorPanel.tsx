@@ -1730,6 +1730,18 @@ function InspectorPanelComponent({
                     <h4>아이템 툴팁 정보 숨기기</h4>
                     {GUI_ITEM_FLAGS.map((flag: GuiItemFlag) => {
                       const selected = (slot.itemFlags ?? []).includes(flag);
+                      const flagLabels: Record<string, string> = {
+                        HIDE_ATTRIBUTES: "공격력·방어력 등 속성 정보",
+                        HIDE_ENCHANTS: "마법 부여 목록",
+                        HIDE_UNBREAKABLE: "파괴 불가 정보",
+                        HIDE_DESTROYS: "파괴 가능한 블록 정보",
+                        HIDE_PLACED_ON: "설치 가능한 블록 정보",
+                        HIDE_POTION_EFFECTS: "물약 효과 정보",
+                        HIDE_DYE: "가죽 장비 염색 색상 정보",
+                        HIDE_ARMOR_TRIM: "방어구 장식(Armor Trim) 정보",
+                        HIDE_STORED_ENCHANTS: "보관된 인챈트 정보 (인챈트된 책)",
+                        HIDE_ITEM_NAME: "아이템 이름 정보 (Minecraft 26.3+)"
+                      };
                       return (
                         <label key={flag} className="inspector-checkbox">
                           <input
@@ -1743,18 +1755,7 @@ function InspectorPanelComponent({
                               onSlotChange({ itemFlags: [...new Set(next)] });
                             }}
                           />
-                          {{
-                            HIDE_ATTRIBUTES: "공격력·방어력 등 속성 정보",
-                            HIDE_ENCHANTS: "마법 부여 목록",
-                            HIDE_UNBREAKABLE: "파괴 불가 정보",
-                            HIDE_DESTROYS: "파괴 가능한 블록 정보",
-                            HIDE_PLACED_ON: "설치 가능한 블록 정보",
-                            HIDE_POTION_EFFECTS: "물약 효과 정보",
-                      HIDE_DYE: "가죽 장비 염색 색상 정보",
-                      HIDE_ARMOR_TRIM: "방어구 장식(Armor Trim) 정보",
-                      HIDE_STORED_ENCHANTS: "보관된 인챈트 정보 (인챈트된 책)",
-                      HIDE_ITEM_NAME: "아이템 이름 정보 (Minecraft 26.3+)"
-                          }[flag]}
+                          {flagLabels[flag] ?? flag}
                         </label>
                       );
                     })}
@@ -1763,6 +1764,8 @@ function InspectorPanelComponent({
                     </div>
                   </details>
                 </div>
+                  </div>
+                </details>
               </>
             )}
 
