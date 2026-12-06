@@ -1603,6 +1603,11 @@ function InspectorPanelComponent({
                   <details className="inspector-accordion slot-accordion">
                     <summary><div className="inspector-accordion-heading"><strong>4. 내구도와 파괴 설정</strong><span>손상도와 파괴 불가 여부를 지정합니다.</span></div></summary>
                     <div className="inspector-accordion-body">
+                    </div>
+                  </details>
+                  <details className="inspector-accordion slot-accordion">
+                    <summary><div className="inspector-accordion-heading"><strong>4. 내구도와 파괴 설정</strong><span>손상도와 파괴 불가 여부를 지정합니다.</span></div></summary>
+                    <div className="inspector-accordion-body">
                   <Field label="아이템 손상도 (Damage)">
                     <input
                       type="number"
