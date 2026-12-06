@@ -2093,6 +2093,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     }
   } else if (
     (typeof document.openRequirementDenyMessage === "string" && document.openRequirementDenyMessage.trim()) ||
+    (Array.isArray(document.openRequirementDenyCommands) && document.openRequirementDenyCommands.some((command) => typeof command === "string" && command.trim())) ||
     (Array.isArray(document.openRequirementSuccessCommands) && document.openRequirementSuccessCommands.some((command) => typeof command === "string" && command.trim()))
   ) {
     warnings.push("GUI 열기 조건 실패·성공 명령어는 GUI 열기 조건을 하나 이상 설정했을 때만 내보냅니다.");
