@@ -1185,3 +1185,45 @@ button:disabled { opacity: .4; cursor: not-allowed; }
   display: none !important;
 }
 
+
+/* v14: cross-tab inspector search result navigation */
+.inspector-search-results {
+  display: grid;
+  gap: 7px;
+}
+.inspector-search-results > p {
+  margin: 0;
+  color: #d0d6dc;
+  font-size: 10px;
+  line-height: 1.55;
+}
+.inspector-search-tab-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.inspector-search-tab-links button {
+  min-height: 27px;
+  padding: 4px 7px;
+  border: 1px solid #56616c;
+  border-radius: 4px;
+  color: #d8dde2;
+  background: #2b333b;
+  font-size: 9px;
+  font-weight: 650;
+  cursor: pointer;
+}
+.inspector-search-tab-links button:hover {
+  border-color: #89959f;
+  background: #37414a;
+}
+.inspector-search-tab-links button.active {
+  border-color: #a7b5be;
+  color: #ffffff;
+  background: #3a454e;
+  box-shadow: inset 0 -2px 0 #a5c8b0;
+}
+.inspector-panel .inspector-search-tab[hidden] {
+  display: none !important;
+}
+
