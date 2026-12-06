@@ -1227,7 +1227,7 @@ function InspectorPanelComponent({
     },
     { id: "tooltip-style", tab: "advanced", keywords: "리소스팩 툴팁 외형 툴팁 스타일 resource pack tooltip style" }
   ] as const;
-  const matchedSearchGroupIds = new Set(
+  const matchedSearchGroupIds = new Set<string>(
     normalizedSettingsSearch
       ? inspectorSearchDefinitions
           .filter((entry) => `${entry.id} ${entry.keywords}`.toLocaleLowerCase().includes(normalizedSettingsSearch))
