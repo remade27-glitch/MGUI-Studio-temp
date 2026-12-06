@@ -572,6 +572,24 @@ function App() {
   }, [document.slots, itemLabels, itemLibrary, slotListSearch]);
 
 
+  const invertFilteredSlotSelection = useCallback(() => {
+    const visibleIds = new Set(filteredSlotList.map((slot) => slot.id));
+    const selectedIds = new Set(bulkSelectedSlotIds);
+    const retainedIds = bulkSelectedSlotIds.filter((id) => !visibleIds.has(id));
+    const newlySelectedSlots = filteredSlotList.filter((slot) => !selectedIds.has(slot.id));
+    const nextIds = [
+      ...retainedIds,
+      ...newlySelectedSlots.map((slot) => slot.id)
+    ];
+
+    setBulkSelectedSlotIds(nextIds);
+    if (selectedSlotId && visibleIds.has(selectedSlotId) && !nextIds.includes(selectedSlotId)) {
+      setSelectedSlotId(newlySelectedSlots[0]?.id ?? retainedIds[retainedIds.length - 1] ?? null);
+    }
+    setNotice(`현재 표시된 슬롯 선택 상태를 반전했습니다. ${nextIds.length}개 선택`);
+  }, [filteredSlotList, bulkSelectedSlotIds, selectedSlotId]);
+
+
 
   const clearBulkSlotSelection = useCallback(() => {
     setBulkSelectedSlotIds([]);
@@ -1368,6 +1386,12 @@ function App() {
                   ) : (
                     <button type="button" onClick={selectAllSlotsForBulk} disabled={document.slots.length === 0}>전체 선택</button>
                   )}
+                  <button
+                    type="button"
+                    onClick={invertFilteredSlotSelection}
+                    disabled={filteredSlotList.length === 0}
+                    title="현재 표시된 슬롯의 선택 상태를 반전합니다."
+                  >선택 반전</button>
                   <button type="button" onClick={clearBulkSlotSelection} disabled={bulkSelectedSlotIds.length === 0}>선택 해제</button>
                 </div>
               </div>
