@@ -602,3 +602,101 @@ button:disabled { opacity: .4; cursor: not-allowed; }
   line-height: 1.6;
 }
 
+/* v11: improve inspector readability and semantic section colors */
+.slot-visibility-settings {
+  --slot-section-title-size: 13px;
+  --slot-section-text-size: 11px;
+}
+.slot-visibility-settings > h3 {
+  margin-bottom: 8px;
+  color: #f1f3f5;
+  font-size: var(--slot-section-title-size);
+  font-weight: 750;
+  line-height: 1.5;
+}
+.slot-visibility-settings > .inspector-section-description {
+  margin: 0 0 14px;
+  color: #c1c8d1;
+  font-size: var(--slot-section-text-size);
+  line-height: 1.75;
+}
+.slot-visibility-settings > .slot-accordion {
+  margin-bottom: 11px;
+  border-color: #505965;
+  background: #1b2027;
+}
+.slot-visibility-settings > .slot-accordion > summary {
+  min-height: 54px;
+  padding: 11px 13px;
+  border-left: 4px solid #89939f;
+  background: #242a32;
+}
+.slot-visibility-settings > .slot-accordion > summary .inspector-accordion-heading {
+  gap: 5px;
+}
+.slot-visibility-settings > .slot-accordion > summary .inspector-accordion-heading strong {
+  color: #f0f2f5;
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1.5;
+}
+.slot-visibility-settings > .slot-accordion > summary .inspector-accordion-heading span {
+  color: #c1c8d1;
+  font-size: 10px;
+  line-height: 1.6;
+}
+.slot-visibility-settings > .slot-accordion:nth-of-type(1) > summary { border-left-color: #65bd83; }
+.slot-visibility-settings > .slot-accordion:nth-of-type(2) > summary { border-left-color: #b18be8; }
+.slot-visibility-settings > .slot-accordion:nth-of-type(3) > summary { border-left-color: #e2ad5b; }
+.slot-visibility-settings > .slot-accordion:nth-of-type(4) > summary { border-left-color: #55b8bd; }
+.slot-visibility-settings > .slot-accordion:nth-of-type(1) > summary .inspector-accordion-heading strong { color: #a9e5bb; }
+.slot-visibility-settings > .slot-accordion:nth-of-type(2) > summary .inspector-accordion-heading strong { color: #d2b8f5; }
+.slot-visibility-settings > .slot-accordion:nth-of-type(3) > summary .inspector-accordion-heading strong { color: #f0ce91; }
+.slot-visibility-settings > .slot-accordion:nth-of-type(4) > summary .inspector-accordion-heading strong { color: #9cdee0; }
+.slot-visibility-settings > .slot-accordion[open] > summary {
+  background: #303740;
+}
+.slot-visibility-settings .inspector-accordion-body {
+  padding: 13px;
+}
+.slot-visibility-settings .inspector-subsection {
+  margin: 0 0 15px;
+  padding: 12px;
+  border: 1px solid #48515d;
+  border-radius: 6px;
+  background: #20262e;
+}
+.slot-visibility-settings .inspector-subsection h4 {
+  margin: 0 0 7px;
+  color: #f0f2f5;
+  font-size: 12px;
+  font-weight: 700;
+}
+.slot-visibility-settings .inspector-subsection .inspector-section-description {
+  margin: 0 0 10px;
+  color: #c1c8d1;
+  font-size: 10px;
+  line-height: 1.7;
+}
+.slot-visibility-settings .inspector-tip {
+  margin: 8px 0 11px;
+  padding: 10px 11px;
+  border-color: #59616c;
+  color: #d0d5dc;
+  background: #252c35;
+  font-size: 10px;
+  line-height: 1.75;
+}
+.slot-visibility-settings .inspector-field label,
+.slot-visibility-settings label {
+  color: #e1e5ea;
+  font-size: 11px;
+  font-weight: 650;
+}
+.slot-visibility-settings input,
+.slot-visibility-settings select,
+.slot-visibility-settings textarea {
+  color: #f0f2f5;
+  font-size: 12px;
+}
+
