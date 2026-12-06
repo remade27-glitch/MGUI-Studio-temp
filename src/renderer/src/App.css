@@ -1508,3 +1508,50 @@ button:disabled { opacity: .4; cursor: not-allowed; }
   opacity: .4;
   cursor: default;
 }
+
+
+/* Slot explorer search */
+.slot-list-search-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 7px 8px;
+  border-bottom: 1px solid #333d48;
+  background: #20262f;
+}
+.slot-list-search {
+  flex: 1;
+  min-width: 0;
+  height: 29px;
+  padding: 5px 8px;
+  border: 1px solid #46515e;
+  border-radius: 4px;
+  outline: none;
+  color: #e2e8ee;
+  background: #171d25;
+  font-size: 10px;
+}
+.slot-list-search:focus {
+  border-color: #8299ad;
+  box-shadow: 0 0 0 1px rgba(130, 153, 173, .16);
+}
+.slot-list-search::placeholder { color: #778492; }
+.slot-list-search-row button {
+  flex: 0 0 auto;
+  min-height: 27px;
+  padding: 4px 7px;
+  border: 1px solid #46515e;
+  border-radius: 4px;
+  color: #c4cdd5;
+  background: #2a323c;
+  font-size: 9px;
+  cursor: pointer;
+}
+.slot-list-search-row button:hover:not(:disabled) {
+  border-color: #82909d;
+  background: #38434e;
+}
+.slot-list-search-row button:disabled {
+  opacity: .4;
+  cursor: default;
+}
