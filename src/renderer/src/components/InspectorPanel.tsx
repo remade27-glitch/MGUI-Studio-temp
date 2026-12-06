@@ -1193,6 +1193,7 @@ function InspectorPanelComponent({
   const [activeTab, setActiveTab] = useState<"basic" | "actions" | "advanced">("basic");
   const [settingsSearch, setSettingsSearch] = useState("");
   const [settingsSearchCount, setSettingsSearchCount] = useState<number | null>(null);
+  const [settingsSearchTabCounts, setSettingsSearchTabCounts] = useState({ basic: 0, actions: 0, advanced: 0 });
   const settingsScrollRef = useRef<HTMLDivElement>(null);
 
   // When the user selects another item, always open its Basic Info tab first.
@@ -1200,7 +1201,7 @@ function InspectorPanelComponent({
     if (slot) setActiveTab("basic");
   }, [slot?.id]);
 
-  // Filter setting groups in the currently visible inspector panel.
+  // Search all mounted slot tabs, then reveal the tab that contains the best match.
   useEffect(() => {
     const root = settingsScrollRef.current;
     if (!root) return;
@@ -1220,6 +1221,7 @@ function InspectorPanelComponent({
     if (!query) {
       groups.forEach((element) => { element.hidden = false; });
       setSettingsSearchCount(null);
+      setSettingsSearchTabCounts({ basic: 0, actions: 0, advanced: 0 });
       return;
     }
 
@@ -1230,6 +1232,7 @@ function InspectorPanelComponent({
       ));
       const searchableText = [
         element.textContent ?? "",
+        element.getAttribute("data-search-keywords") ?? "",
         ...controls.flatMap((control) => [
           control.getAttribute("placeholder") ?? "",
           control.getAttribute("title") ?? "",
@@ -1246,11 +1249,24 @@ function InspectorPanelComponent({
     }
 
     // Count the most specific matching groups to avoid counting every parent twice.
-    const resultCount = Array.from(matchingGroups).filter((element) => {
+    const leafMatches = Array.from(matchingGroups).filter((element) => {
       const descendants = Array.from(element.querySelectorAll<HTMLElement>(selector));
       return !descendants.some((child) => matchingGroups.has(child));
-    }).length;
-    setSettingsSearchCount(resultCount);
+    });
+
+    const tabCounts = { basic: 0, actions: 0, advanced: 0 };
+    for (const element of leafMatches) {
+      const tab = element.closest<HTMLElement>("[data-inspector-search-tab]")?.dataset.inspectorSearchTab;
+      if (tab === "basic" || tab === "actions" || tab === "advanced") tabCounts[tab] += 1;
+    }
+
+    setSettingsSearchCount(leafMatches.length);
+    setSettingsSearchTabCounts(tabCounts);
+
+    if (slot && tabCounts[activeTab] === 0) {
+      const nextTab = (["basic", "actions", "advanced"] as const).find((tab) => tabCounts[tab] > 0);
+      if (nextTab) setActiveTab(nextTab);
+    }
   }, [settingsSearch, activeTab, slot?.id, textElement?.id, designObject?.id]);
   const updateExtra = (extra: SlotExtra) => onSlotChange({ extra });
   const otherButtonSlotIndices = new Set<number>(document.designObjects.flatMap((object) =>
@@ -1315,13 +1331,35 @@ function InspectorPanelComponent({
             지우기
           </button>
         </div>
-        <p>
-          {settingsSearch.trim()
-            ? settingsSearchCount === 0
-              ? "현재 화면에서 일치하는 설정을 찾지 못했습니다. 다른 탭도 확인해 보세요."
-              : `현재 화면에서 관련 설정 ${settingsSearchCount ?? 0}곳을 찾았습니다.`
-            : "설정 이름, 설명, 영문 키워드로 검색할 수 있습니다."}
-        </p>
+        {settingsSearch.trim() ? (
+          <div className="inspector-search-results">
+            <p>
+              {settingsSearchCount === 0
+                ? "일치하는 설정을 찾지 못했습니다. 다른 표현이나 영문 키워드로 검색해 보세요."
+                : `전체 ${settingsSearchCount ?? 0}곳에서 검색 결과를 찾았습니다.`}
+            </p>
+            {slot && settingsSearchCount !== 0 && (
+              <div className="inspector-search-tab-links">
+                {([
+                  ["basic", "아이템 설정"],
+                  ["actions", "클릭 동작"],
+                  ["advanced", "표시 조건"]
+                ] as const).map(([tab, label]) => settingsSearchTabCounts[tab] > 0 ? (
+                  <button
+                    key={tab}
+                    type="button"
+                    className={activeTab === tab ? "active" : ""}
+                    onClick={() => setActiveTab(tab)}
+                  >
+                    {label} · {settingsSearchTabCounts[tab]}
+                  </button>
+                ) : null)}
+              </div>
+            )}
+          </div>
+        ) : (
+          <p>설정 이름, 설명, 영문 키워드로 모든 탭을 검색할 수 있습니다.</p>
+        )}
       </div>
 
       {designObject && !slot && !textElement ? (
@@ -1586,7 +1624,7 @@ function InspectorPanelComponent({
               value={document.updateInterval ?? 10}
               onChange={(value) => onDocumentChange({ updateInterval: value })}
             />
-            {activeTab === "basic" && (
+            <div className="inspector-search-tab" data-inspector-search-tab="basic" hidden={activeTab !== "basic"}>
               <>
                 <details className="inspector-accordion slot-accordion" open>
                   <summary><div className="inspector-accordion-heading"><strong>1. 슬롯 위치와 수량</strong><span>아이템이 표시될 칸과 개수를 정합니다.</span></div></summary>
@@ -1923,9 +1961,9 @@ function InspectorPanelComponent({
                     </div>
                   </details>
               </>
-            )}
+            </div>
 
-            {activeTab === "actions" && (
+            <div className="inspector-search-tab" data-inspector-search-tab="actions" hidden={activeTab !== "actions"}>
               <div className="inspector-section">
                 <h3>클릭 방식별 동작 설정</h3>
                 <p className="inspector-section-description">아래에서 원하는 클릭 방식을 펼친 다음 동작 종류를 선택하세요. 선택한 동작에 따라 명령어·금액·메시지 등을 입력하는 칸이 나타납니다. 권한이나 추가 조건은 해당 클릭 방식 안에서 설정할 수 있습니다. 사용하지 않는 클릭 방식은 비워 두어도 됩니다.</p>
@@ -1982,10 +2020,9 @@ function InspectorPanelComponent({
                           : { middleClickActionType: patch.type, middleClickActionValue: patch.value })}
                 />
               </div>
-            )}
+            </div>
 
-            {activeTab === "advanced" && (
-              <>
+            <div className="inspector-search-tab" data-inspector-search-tab="advanced" hidden={activeTab !== "advanced"}>
                 <div className="inspector-section slot-visibility-settings">
                   <h3>아이템 표시 조건과 추가 설정</h3>
                   <p className="inspector-section-description">아이템을 누구에게 보여줄지 먼저 정하고, 필요할 때만 조건별 대체 아이템이나 GUI 종류별 설정을 추가하세요. 기본 표시 상태로 충분하다면 아래 설정은 비워 두어도 됩니다.</p>
@@ -2102,7 +2139,7 @@ function InspectorPanelComponent({
                   </details>
                 </div>
               </>
-            )}
+            </div>
           </div>
         </>
       ) : (
