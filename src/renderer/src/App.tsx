@@ -63,6 +63,134 @@ function unregisterBrowserFont(face: FontFace): void {
   fontSet.delete(face);
 }
 
+
+type GuiValidationIssue = {
+  severity: "error" | "warning";
+  title: string;
+  detail: string;
+  location: string;
+  slotId?: string;
+  objectId?: string;
+};
+
+function collectGuiValidationIssues(gui: GuiDocument): GuiValidationIssue[] {
+  const issues: GuiValidationIssue[] = [];
+  const add = (issue: GuiValidationIssue) => issues.push(issue);
+  const slotIndices = new Map<number, string>();
+  const requiredValueActions = new Set([
+    "player_command", "console_command", "open_gui", "send_message", "broadcast_message",
+    "give_money", "take_money", "play_sound", "give_item", "give_experience",
+    "give_potion_effect", "teleport_player", "actionbar_message", "broadcast_world_sound",
+    "show_title", "play_particle", "clear_potion_effect", "set_ephemeral_cooldown"
+  ]);
+
+  if (!gui.name.trim()) {
+    add({ severity: "error", title: "프로젝트 이름이 비어 있습니다.", detail: "프로젝트 이름을 입력하세요.", location: "GUI 기본 정보" });
+  }
+  if (!gui.title.trim()) {
+    add({ severity: "warning", title: "게임 내 GUI 제목이 비어 있습니다.", detail: "게임에서 메뉴를 구분하기 쉽도록 제목을 입력하는 것을 권장합니다.", location: "GUI 기본 정보" });
+  }
+  if (gui.slots.length === 0) {
+    add({ severity: "warning", title: "배치된 아이템 슬롯이 없습니다.", detail: "캔버스에 아이템을 배치하거나 슬롯을 추가하세요.", location: "아이템 슬롯" });
+  }
+
+  for (const slot of gui.slots) {
+    const location = "슬롯 " + slot.slotIndex;
+    if (!Number.isInteger(slot.slotIndex) || slot.slotIndex < 0 || slot.slotIndex >= gui.rows * 9) {
+      add({ severity: "error", title: "GUI 범위를 벗어난 슬롯입니다.", detail: location + "은(는) 현재 " + gui.rows + "행 인벤토리 범위에 포함되지 않습니다.", location, slotId: slot.id });
+    }
+    const previousId = slotIndices.get(slot.slotIndex);
+    if (previousId && previousId !== slot.id) {
+      add({ severity: "error", title: "슬롯 번호가 중복됩니다.", detail: location + "에 아이템이 두 개 이상 배치되어 있습니다.", location, slotId: slot.id });
+    } else {
+      slotIndices.set(slot.slotIndex, slot.id);
+    }
+    if (!slot.material.trim()) {
+      add({ severity: "error", title: "아이템 Material이 비어 있습니다.", detail: "아이템 종류를 입력하거나 선택하세요.", location, slotId: slot.id });
+    }
+    if (!Number.isInteger(slot.amount) || slot.amount < 1 || slot.amount > 64) {
+      add({ severity: "error", title: "아이템 수량이 올바르지 않습니다.", detail: "아이템 수량은 1~64 사이의 정수여야 합니다.", location, slotId: slot.id });
+    }
+
+    if (slot.additionalSlots?.trim()) {
+      const raw = slot.additionalSlots.trim();
+      const validFormat = /^\\d+(?:\\s*-\\s*\\d+)?(?:\\s*,\\s*\\d+(?:\\s*-\\s*\\d+)?)*$/.test(raw);
+      if (!validFormat) {
+        add({ severity: "warning", title: "추가 배치 슬롯 형식을 확인하세요.", detail: "쉼표로 번호를 구분하거나 0-8처럼 범위를 입력하세요.", location, slotId: slot.id });
+      } else {
+        const values: number[] = [];
+        for (const part of raw.split(",")) {
+          const [startText, endText] = part.split("-").map(value => value.trim());
+          const start = Number(startText);
+          const end = endText === undefined ? start : Number(endText);
+          if (end < start || start < 0 || end >= gui.rows * 9) {
+            add({ severity: "warning", title: "추가 배치 슬롯이 GUI 범위를 벗어납니다.", detail: "추가 슬롯 번호는 현재 인벤토리의 0~" + (gui.rows * 9 - 1) + " 범위여야 합니다.", location, slotId: slot.id });
+            break;
+          }
+          for (let index = start; index <= end; index += 1) values.push(index);
+        }
+        if (new Set(values).size !== values.length || values.includes(slot.slotIndex)) {
+          add({ severity: "warning", title: "추가 배치 슬롯이 중복됩니다.", detail: "기본 슬롯 또는 추가 슬롯끼리 같은 번호를 사용하고 있습니다.", location, slotId: slot.id });
+        }
+      }
+    }
+
+    const clickActions = [
+      ["좌클릭", slot.leftClickActionType ?? slot.actionType, slot.leftClickActionValue ?? slot.actionValue],
+      ["우클릭", slot.rightClickActionType, slot.rightClickActionValue],
+      ["Shift 좌클릭", slot.shiftLeftClickActionType, slot.shiftLeftClickActionValue],
+      ["Shift 우클릭", slot.shiftRightClickActionType, slot.shiftRightClickActionValue],
+      ["가운데 클릭", slot.middleClickActionType, slot.middleClickActionValue]
+    ] as const;
+    for (const [label, actionType, actionValue] of clickActions) {
+      if (actionType && requiredValueActions.has(actionType) && !actionValue?.trim()) {
+        add({ severity: "warning", title: label + " 실행 값이 비어 있습니다.", detail: "선택한 동작에 필요한 명령어·문구·값을 입력하세요.", location, slotId: slot.id });
+      }
+    }
+
+    for (const [variantIndex, variant] of (slot.alternateItems ?? []).entries()) {
+      if (!variant.material.trim()) {
+        add({ severity: "warning", title: "대체 아이템 Material이 비어 있습니다.", detail: "대체 아이템 " + (variantIndex + 1) + "의 아이템 종류를 입력하세요.", location, slotId: slot.id });
+      }
+    }
+  }
+
+  if (gui.refresh === true && (!Number.isInteger(gui.refreshInterval ?? 10) || (gui.refreshInterval ?? 10) < 1 || (gui.refreshInterval ?? 10) > 3600)) {
+    add({ severity: "warning", title: "GUI 자동 새로고침 간격을 확인하세요.", detail: "새로고침 간격은 1~3600초 사이의 정수여야 합니다.", location: "GUI 자동 새로고침" });
+  }
+
+  const buttonSlotOwners = new Map<number, string>();
+  for (const object of gui.designObjects) {
+    if (object.kind !== "button") continue;
+    const actions = [
+      object.leftClickActionType ?? object.actionType,
+      object.rightClickActionType,
+      object.shiftLeftClickActionType,
+      object.shiftRightClickActionType,
+      object.middleClickActionType
+    ];
+    if (object.slotIndices.length === 0 && actions.some(action => action && action !== "none")) {
+      add({ severity: "warning", title: "클릭 액션이 연결된 슬롯이 없습니다.", detail: "버튼의 클릭 슬롯 연결에서 한 칸 이상 선택하세요.", location: object.name || "버튼 객체", objectId: object.id });
+    }
+    for (const slotIndex of object.slotIndices) {
+      if (slotIndex < 0 || slotIndex >= gui.rows * 9) {
+        add({ severity: "warning", title: "버튼 연결 슬롯이 GUI 범위를 벗어납니다.", detail: "현재 " + gui.rows + "행 인벤토리에는 슬롯 " + slotIndex + "이(가) 없습니다.", location: object.name || "버튼 객체", objectId: object.id });
+      }
+      if (slotIndices.has(slotIndex)) {
+        add({ severity: "warning", title: "버튼과 아이템 슬롯이 겹칩니다.", detail: "슬롯 " + slotIndex + "에 아이템과 버튼 클릭 연결이 함께 있습니다.", location: object.name || "버튼 객체", objectId: object.id, slotId: slotIndices.get(slotIndex) });
+      }
+      const previousOwner = buttonSlotOwners.get(slotIndex);
+      if (previousOwner && previousOwner !== object.id) {
+        add({ severity: "warning", title: "여러 버튼이 같은 슬롯을 사용합니다.", detail: "슬롯 " + slotIndex + "이(가) 둘 이상의 버튼에 연결되어 있습니다.", location: object.name || "버튼 객체", objectId: object.id });
+      } else {
+        buttonSlotOwners.set(slotIndex, object.id);
+      }
+    }
+  }
+
+  return issues;
+}
+
 function App() {
   const [document, setDocument] = useState<GuiDocument>(() => createDefaultDocument("collection"));
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
@@ -76,6 +204,7 @@ function App() {
   const [notice, setNotice] = useState("새 서버 GUI 프로젝트를 시작했습니다.");
   const [busy, setBusy] = useState(false);
   const [showDeluxeMenusExport, setShowDeluxeMenusExport] = useState(false);
+  const [showValidationDialog, setShowValidationDialog] = useState(false);
   const [leftTab, setLeftTab] = useState<LeftTab>("items");
   const [itemSearch, setItemSearch] = useState("");
   const [itemCategory, setItemCategory] = useState<ItemCategory>("전체");
@@ -110,6 +239,9 @@ function App() {
     () => document.designObjects.find((object) => object.id === selectedObjectId && object.kind !== "text") ?? null,
     [document.designObjects, selectedObjectId]
   );
+  const validationIssues = useMemo(() => collectGuiValidationIssues(document), [document]);
+  const validationErrorCount = validationIssues.filter((issue) => issue.severity === "error").length;
+  const validationWarningCount = validationIssues.filter((issue) => issue.severity === "warning").length;
 
   useEffect(() => {
     const availableIds = new Set((document.customFonts ?? []).map((font) => font.id));
@@ -834,6 +966,7 @@ function App() {
         <div className="topbar-actions">
           <button className="toolbar-button" onClick={newDocument} disabled={busy}>새 GUI</button>
           <button className="toolbar-button" onClick={openJson} disabled={busy}>JSON 열기</button>
+          <button className="toolbar-button validation-toolbar-button" onClick={() => setShowValidationDialog(true)} disabled={busy}>설정 검사{validationIssues.length > 0 ? " · " + validationIssues.length : ""}</button>
           <button className="toolbar-button" onClick={() => setShowDeluxeMenusExport(true)} disabled={busy}>DeluxeMenus YAML</button>
           <button className="toolbar-button primary" onClick={saveJson} disabled={busy}>{busy ? "처리 중…" : "JSON 저장"}</button>
         </div>
@@ -1112,6 +1245,95 @@ function App() {
           onFontRemove={removeCustomFont}
         />
       </div>
+
+      {showValidationDialog && (
+        <div
+          className="validation-dialog-backdrop"
+          role="presentation"
+          onMouseDown={(event) => { if (event.target === event.currentTarget) setShowValidationDialog(false); }}
+        >
+          <section className="validation-dialog" role="dialog" aria-modal="true" aria-labelledby="validation-dialog-title">
+            <header className="validation-dialog-header">
+              <div>
+                <h2 id="validation-dialog-title">GUI 설정 검사</h2>
+                <p>{document.name} · {GUI_KIND_LABELS[document.kind]}</p>
+              </div>
+              <button type="button" className="toolbar-button" onClick={() => setShowValidationDialog(false)}>닫기</button>
+            </header>
+            <div className="validation-summary">
+              <div className={validationErrorCount > 0 ? "has-errors" : "is-clear"}>
+                <strong>{validationErrorCount}</strong><span>오류</span>
+              </div>
+              <div className={validationWarningCount > 0 ? "has-warnings" : "is-clear"}>
+                <strong>{validationWarningCount}</strong><span>주의</span>
+              </div>
+              <div className="total-count">
+                <strong>{validationIssues.length}</strong><span>전체 항목</span>
+              </div>
+            </div>
+            <div className="validation-dialog-body">
+              {validationIssues.length === 0 ? (
+                <div className="validation-empty">
+                  <strong>검사 결과 문제가 발견되지 않았습니다.</strong>
+                  <p>현재 편집 데이터에서 기본 설정 오류와 슬롯 충돌을 찾지 못했습니다. 실제 서버 플러그인 및 버전 호환성까지 보장하는 검사는 아닙니다.</p>
+                </div>
+              ) : (
+                <div className="validation-issue-list">
+                  {validationIssues.map((issue, index) => (
+                    <article className={"validation-issue " + issue.severity} key={issue.severity + "-" + index}>
+                      <div className="validation-issue-main">
+                        <div className="validation-issue-heading">
+                          <span className="validation-severity">{issue.severity === "error" ? "오류" : "주의"}</span>
+                          <strong>{issue.title}</strong>
+                        </div>
+                        <p>{issue.detail}</p>
+                        <small>{issue.location}</small>
+                      </div>
+                      {issue.slotId && (
+                        <button
+                          type="button"
+                          className="toolbar-button"
+                          onClick={() => {
+                            setSelectedSlotId(issue.slotId ?? null);
+                            setSelectedTextId(null);
+                            setSelectedObjectId(null);
+                            setActiveTool("select");
+                            setShowValidationDialog(false);
+                          }}
+                        >슬롯 선택</button>
+                      )}
+                      {!issue.slotId && issue.objectId && (
+                        <button
+                          type="button"
+                          className="toolbar-button"
+                          onClick={() => {
+                            setSelectedSlotId(null);
+                            setSelectedTextId(null);
+                            setSelectedObjectId(issue.objectId ?? null);
+                            setActiveTool("select");
+                            setLeftTab("objects");
+                            setShowValidationDialog(false);
+                          }}
+                        >객체 선택</button>
+                      )}
+                    </article>
+                  ))}
+                </div>
+              )}
+            </div>
+            <footer className="validation-dialog-footer">
+              <span>검사는 현재 프로젝트 데이터 기준이며 YAML을 자동 수정하지 않습니다.</span>
+              <div>
+                {validationErrorCount === 0 && (
+                  <button type="button" className="toolbar-button primary" onClick={() => { setShowValidationDialog(false); setShowDeluxeMenusExport(true); }}>YAML 내보내기</button>
+                )}
+                <button type="button" className="toolbar-button" onClick={() => setShowValidationDialog(false)}>확인</button>
+              </div>
+            </footer>
+          </section>
+        </div>
+      )}
+
       {showDeluxeMenusExport && <DeluxeMenusExportDialog document={document} onClose={() => setShowDeluxeMenusExport(false)} />}
     </main>
   );
