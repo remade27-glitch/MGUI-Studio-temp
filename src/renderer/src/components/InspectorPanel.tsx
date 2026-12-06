@@ -12,6 +12,7 @@ interface InspectorPanelProps {
   onDocumentChange: (patch: Partial<GuiDocument>) => void;
   onPlayerInventoryToggle: (enabled: boolean) => void;
   onSlotChange: (patch: Partial<GuiSlot>) => void;
+  onSlotDuplicate: () => void;
   onSlotIndexChange: (nextIndex: number) => void;
   onTextChange: (patch: Partial<GuiTextElement>) => void;
   onTextDelete: () => void;
@@ -1180,6 +1181,7 @@ function InspectorPanelComponent({
   onDocumentChange,
   onPlayerInventoryToggle,
   onSlotChange,
+  onSlotDuplicate,
   onSlotIndexChange,
   onTextChange,
   onTextDelete,
@@ -1598,6 +1600,10 @@ function InspectorPanelComponent({
               <strong>{slot.displayName || itemLabels[slot.material] || slot.material.replace("minecraft:", "")}</strong>
               <span>{slot.material} · 인벤토리 슬롯 {slot.slotIndex}</span>
             </div>
+          </div>
+          <div className="inspector-slot-quick-actions">
+            <button type="button" className="toolbar-button" onClick={onSlotDuplicate}>이 슬롯 복제</button>
+            <span>아이템 속성과 클릭 설정을 복사해 빈 슬롯에 추가합니다.</span>
           </div>
           {itemRenderNotes[slot.material] && <div className="inspector-item-note">{itemRenderNotes[slot.material]}</div>}
           <div className="inspector-tabs" role="tablist" aria-label="슬롯 속성">
