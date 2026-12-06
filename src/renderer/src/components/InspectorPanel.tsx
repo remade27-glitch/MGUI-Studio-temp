@@ -826,6 +826,12 @@ function ClickActionFields({
     { value: "claim_reward", label: "보상 수령 (서버 플러그인 필요)" },
     { value: "upgrade", label: "강화 (서버 플러그인 필요)" }
   ];
+  const actionGroups: Array<{ label: string; values: ActionType[] }> = [
+    { label: "기본 동작", values: ["none", "player_command", "console_command", "open_gui", "close_gui", "refresh_gui", "next_page", "previous_page"] },
+    { label: "메시지 및 화면 연출", values: ["send_message", "broadcast_message", "actionbar_message", "show_title", "clear_title", "play_sound", "broadcast_world_sound", "play_particle"] },
+    { label: "아이템·경제·경험치", values: ["buy", "sell", "give_money", "take_money", "give_item", "give_experience", "give_potion_effect", "clear_potion_effect"] },
+    { label: "이동·쿨타임·플러그인 기능", values: ["teleport_player", "set_ephemeral_cooldown", "craft", "claim_reward", "upgrade"] }
+  ];
   const sideLabels: Record<"left" | "right" | "shiftLeft" | "shiftRight" | "middle", string> = {
     left: "1. 좌클릭",
     right: "2. 우클릭",
@@ -841,20 +847,32 @@ function ClickActionFields({
     middle: "마우스 휠 버튼 클릭 동작입니다. 서버·Minecraft 버전에 따라 제한될 수 있습니다."
   };
   const sideEditor = (side: "left" | "right" | "shiftLeft" | "shiftRight" | "middle", type: ActionType, value: string) => (
-    <details className="inspector-accordion slot-accordion" open={side === "left"}>
-      <summary>
-        <div className="inspector-accordion-heading">
+    <details className="click-action-card" open={side === "left"}>
+      <summary className="click-action-card-summary">
+        <div className="click-action-summary-copy">
           <strong>{sideLabels[side]}</strong>
           <span>{sideDescriptions[side]}</span>
         </div>
+        <span className="click-action-current">{actionOptions.find((option) => option.value === type)?.label ?? "동작 없음"}</span>
       </summary>
-      <div className="inspector-accordion-body">
-        <div className="click-action-side">
-      <Field label="동작 종류">
-        <select value={type} onChange={(event) => onChange(side, { type: event.target.value as ActionType, value })}>
-          {actionOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
-        </select>
-      </Field>
+      <div className="click-action-card-body">
+        <div className="click-action-main">
+          <div className="click-action-step">
+            <b>1</b>
+            <div><strong>실행할 동작 선택</strong><span>명령어, GUI 열기, 메시지 표시 등 클릭했을 때 할 일을 고릅니다.</span></div>
+          </div>
+          <Field label="실행할 동작 종류">
+            <select value={type} onChange={(event) => onChange(side, { type: event.target.value as ActionType, value })}>
+              {actionGroups.map((group) => (
+                <optgroup key={group.label} label={group.label}>
+                  {group.values.map((optionValue) => {
+                    const option = actionOptions.find((entry) => entry.value === optionValue);
+                    return option ? <option key={option.value} value={option.value}>{option.label}</option> : null;
+                  })}
+                </optgroup>
+              ))}
+            </select>
+          </Field>
       {type === "buy" ? (
         <div className="inspector-tip">구매 가격과 통화는 상점 GUI의 슬롯 '고급' 설정에서 지정합니다. 구매할 아이템은 현재 슬롯의 Material과 수량을 사용합니다.</div>
       ) : type === "sell" ? (
@@ -979,47 +997,75 @@ function ClickActionFields({
           </Field>
           <div className="inspector-tip">한 줄씩 입력합니다: 1줄 타이틀(필수), 2줄 서브타이틀(선택), 3줄 페이드 인, 4줄 표시 시간, 5줄 페이드 아웃. 시간 단위는 틱이며 20틱은 1초입니다. 시간은 생략하면 10 / 70 / 20이 적용됩니다. &a, &c 같은 색상 코드도 지원합니다.</div>
         </>
+      ) : type === "player_command" ? (
+        <>
+          <Field label="플레이어가 실행할 명령어">
+            <textarea rows={3} value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: warp spawn" />
+          </Field>
+          <div className="inspector-tip">클릭한 플레이어의 권한으로 명령어를 실행합니다. 앞에 /를 붙이지 말고 명령어만 입력하세요. 플레이어가 해당 명령어를 사용할 권한이 있어야 합니다.</div>
+        </>
+      ) : type === "console_command" ? (
+        <>
+          <Field label="서버 콘솔에서 실행할 명령어">
+            <textarea rows={3} value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: give %player_name% diamond 1" />
+          </Field>
+          <div className="inspector-tip">서버 콘솔 권한으로 실행하므로 플레이어 권한이 필요하지 않습니다. 플레이어 이름이나 상태를 명령어에 넣을 때는 설치된 PlaceholderAPI 확장에 맞는 플레이스홀더를 사용하세요.</div>
+        </>
+      ) : type === "open_gui" ? (
+        <>
+          <Field label="열 GUI 메뉴 이름">
+            <input value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: shop_main" />
+          </Field>
+          <div className="inspector-tip">열려는 DeluxeMenus 메뉴의 파일명 또는 메뉴 ID를 입력합니다. 대상 GUI도 서버에 등록되어 있어야 합니다.</div>
+        </>
+      ) : type === "send_message" ? (
+        <>
+          <Field label="플레이어에게 보낼 메시지">
+            <textarea rows={3} value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: &a상점에 오신 것을 환영합니다!" />
+          </Field>
+          <div className="inspector-tip">클릭한 플레이어에게만 채팅 메시지를 보냅니다. &a, &c 등의 색상 코드를 사용할 수 있습니다.</div>
+        </>
       ) : type !== "none" ? (
-        <Field label="명령어 / 대상 값">
-          <textarea rows={3} value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: warp spawn" />
+        <Field label="동작 입력값">
+          <textarea rows={3} value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="이 동작에 필요한 값을 입력하세요." />
         </Field>
       ) : null}
-      {showClickPermission && (
-        <>
-          <Field label="클릭 권한 (선택)">
-            <input
-              value={
-                side === "left" ? leftPermission
-                  : side === "right" ? rightPermission
-                    : side === "shiftLeft" ? shiftLeftPermission
-                      : side === "shiftRight" ? shiftRightPermission
-                        : middlePermission
-              }
-              onChange={(event) => onPermissionChange?.(side, event.target.value)}
-              placeholder={`예: myserver.shop.${side === "left" ? "use" : side === "right" ? "sell" : side === "shiftLeft" ? "shift_left" : side === "shiftRight" ? "shift_right" : "middle"}`}
-              spellCheck={false}
-            />
-          </Field>
-          <div className="inspector-tip">이 권한이 있는 플레이어만 {{
-            left: "좌클릭",
-            right: "우클릭",
-            shiftLeft: "쉬프트+좌클릭",
-            shiftRight: "쉬프트+우클릭",
-            middle: "가운데 클릭"
-          }[side]} 액션을 실행할 수 있습니다. 권한이 없으면 안내 메시지를 표시합니다. 비워 두면 권한 제한이 없습니다.</div>
-          {side === "middle" && <div className="inspector-tip">가운데 클릭 입력은 Minecraft 1.18 이상에서 게임 자체의 조작 방식 변경으로 동작하지 않을 수 있습니다.</div>}
-        </>
-      )}
-      {showClickPermission && side !== "middle" && (
-        <ClickRequirementEditor
-          side={side}
-          requirements={clickRequirements[side] ?? []}
-          minimumRequirements={clickRequirementMinimums[side] ?? (clickRequirements[side]?.length ?? 0)}
-          onChange={(requirements) => onRequirementChange?.(side, requirements)}
-          onMinimumRequirementsChange={(minimum) => onRequirementMinimumChange?.(side, minimum)}
-        />
-      )}
         </div>
+        {showClickPermission && (
+          <details className="click-action-conditions">
+            <summary>
+              <strong>2. 권한 및 실행 조건 (선택)</strong>
+              <span>특정 권한이 있거나 조건을 만족할 때만 이 동작을 실행하도록 설정합니다.</span>
+            </summary>
+            <div className="click-action-conditions-body">
+              <Field label="클릭 권한 (선택)">
+                <input
+                  value={
+                    side === "left" ? leftPermission
+                      : side === "right" ? rightPermission
+                        : side === "shiftLeft" ? shiftLeftPermission
+                          : side === "shiftRight" ? shiftRightPermission
+                            : middlePermission
+                  }
+                  onChange={(event) => onPermissionChange?.(side, event.target.value)}
+                  placeholder={`예: myserver.shop.${side === "left" ? "use" : side === "right" ? "sell" : side === "shiftLeft" ? "shift_left" : side === "shiftRight" ? "shift_right" : "middle"}`}
+                  spellCheck={false}
+                />
+              </Field>
+              <div className="inspector-tip">이 권한이 있는 플레이어만 이 클릭 동작을 실행할 수 있습니다. 예: myserver.shop.use. 비워 두면 권한 제한이 없습니다.</div>
+              {side === "middle" && <div className="inspector-tip">가운데 클릭은 Minecraft 조작 방식이나 서버 버전에 따라 동작이 제한될 수 있습니다.</div>}
+              {side !== "middle" && (
+                <ClickRequirementEditor
+                  side={side}
+                  requirements={clickRequirements[side] ?? []}
+                  minimumRequirements={clickRequirementMinimums[side] ?? (clickRequirements[side]?.length ?? 0)}
+                  onChange={(requirements) => onRequirementChange?.(side, requirements)}
+                  onMinimumRequirementsChange={(minimum) => onRequirementMinimumChange?.(side, minimum)}
+                />
+              )}
+            </div>
+          </details>
+        )}
       </div>
     </details>
   );
@@ -1030,7 +1076,10 @@ function ClickActionFields({
       {sideEditor("shiftLeft", shiftLeftType, shiftLeftValue)}
       {sideEditor("shiftRight", shiftRightType, shiftRightValue)}
       {sideEditor("middle", middleType, middleValue)}
-      <div className="inspector-tip">좌클릭, 우클릭, 쉬프트 클릭, 마우스 휠 클릭은 각각 독립적으로 저장됩니다. 동작 없음으로 설정한 입력에는 명령어가 생성되지 않습니다.</div>
+      <div className="click-actions-help">
+        <strong>처음 설정한다면</strong>
+        <span>① 좌클릭을 펼칩니다. ② 동작 종류를 고릅니다. ③ 나타나는 입력칸을 채웁니다. ④ 필요할 때만 권한 및 실행 조건을 추가합니다.</span>
+      </div>
     </div>
   );
 }
@@ -1438,8 +1487,8 @@ function InspectorPanelComponent({
                 먼저 슬롯 번호와 아이템 종류(Material)를 정하세요. 그다음 이름과 설명을 꾸미면 기본 설정은 끝납니다. 나머지 항목은 특별한 아이템을 만들 때만 사용해도 됩니다.
               </InspectorGuide>
             ) : activeTab === "actions" ? (
-              <InspectorGuide title="플레이어가 이 아이템을 클릭했을 때 할 일을 정합니다.">
-                좌클릭·우클릭 등 클릭 방식을 고르고 실행할 동작을 선택하세요. 동작에 필요한 명령어나 문구를 입력하고, 특정 조건에서만 실행하려면 아래 조건 설정을 추가합니다.
+              <InspectorGuide title="클릭했을 때 실행할 일을 설정합니다.">
+                기본은 좌클릭 하나만 설정해도 됩니다. 우클릭이나 Shift 클릭은 별도의 동작이 필요할 때만 펼치세요. 각 클릭 방식 안에서 실행할 동작을 고르고 필요한 값과 조건을 입력합니다.
               </InspectorGuide>
             ) : (
               <InspectorGuide title="아이템을 누구에게 보여줄지와 특별한 표시 방식을 정합니다.">
