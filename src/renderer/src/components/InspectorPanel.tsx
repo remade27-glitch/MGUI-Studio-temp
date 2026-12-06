@@ -2338,6 +2338,37 @@ function InspectorPanelComponent({
             </Field>
             <div className="inspector-tip">플레이스홀더 결과가 선택한 자료형으로 변환 가능한지 검사합니다. 예: INT는 정수, DOUBLE은 실수, PLAYER는 플레이어 이름 또는 UUID, UUID는 UUID 형식인지 확인합니다. 자료형 검사를 사용하면 같은 플레이스홀더 입력값으로 is object 조건을 추가합니다.</div>
             <div className="inspector-tip">기본은 정확히 일치 비교입니다. 대소문자 무시는 완전 일치 비교에 적용됩니다. 포함 검사를 켜면 플레이스홀더 결과 안에 일치 값이 들어 있는지 확인하며, 이 검사는 대소문자를 구분합니다. PlaceholderAPI와 해당 플레이스홀더 확장 기능이 필요합니다.</div>
+            <div className="inspector-section-title">복수 GUI 열기 조건 통과 설정</div>
+            <Field label="여러 조건 중 최소 통과 개수 (선택)">
+              <input
+                type="number"
+                min={1}
+                max={32}
+                step={1}
+                value={document.openRequirementMinimum ?? ""}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  onDocumentChange({
+                    openRequirementMinimum: value === ""
+                      ? undefined
+                      : Math.max(1, Math.min(32, Math.floor(Number(value) || 1))),
+                    openRequirementStopAtSuccess: value === "" ? false : document.openRequirementStopAtSuccess
+                  });
+                }}
+                placeholder="예: 2"
+              />
+            </Field>
+            {document.openRequirementMinimum !== undefined && (
+              <label className="inspector-checkbox">
+                <input
+                  type="checkbox"
+                  checked={document.openRequirementStopAtSuccess === true}
+                  onChange={(event) => onDocumentChange({ openRequirementStopAtSuccess: event.target.checked })}
+                />
+                필요한 개수를 충족하면 나머지 조건 검사 중단 (stop_at_success)
+              </label>
+            )}
+            <div className="inspector-tip">비워 두면 기존처럼 등록한 GUI 열기 조건을 모두 만족해야 합니다. 숫자를 입력하면 등록된 개별 조건을 선택 조건으로 바꾸고, 그중 입력한 개수 이상을 만족하면 GUI를 열 수 있습니다. 예: 3개 조건 중 2개 통과. 체크하면 필요한 개수를 채운 즉시 나머지 조건 검사를 중단합니다. 복수 권한 목록 안의 '필요한 개수' 설정과는 별개입니다.</div>
             <Field label="GUI 열기 조건 실패 안내 메시지 (선택)">
               <input
                 value={document.openRequirementDenyMessage ?? ""}
