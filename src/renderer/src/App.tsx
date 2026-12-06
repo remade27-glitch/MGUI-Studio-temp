@@ -194,6 +194,7 @@ function collectGuiValidationIssues(gui: GuiDocument): GuiValidationIssue[] {
 function App() {
   const [document, setDocument] = useState<GuiDocument>(() => createDefaultDocument("collection"));
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
+  const [bulkSelectedSlotIds, setBulkSelectedSlotIds] = useState<string[]>([]);
   const [selectedTextId, setSelectedTextId] = useState<string | null>(null);
   const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -239,6 +240,11 @@ function App() {
     () => document.designObjects.find((object) => object.id === selectedObjectId && object.kind !== "text") ?? null,
     [document.designObjects, selectedObjectId]
   );
+  useEffect(() => {
+    const availableIds = new Set(document.slots.map((slot) => slot.id));
+    setBulkSelectedSlotIds((current) => current.filter((id) => availableIds.has(id)));
+  }, [document.slots]);
+
   const validationIssues = useMemo(() => collectGuiValidationIssues(document), [document]);
   const validationErrorCount = validationIssues.filter((issue) => issue.severity === "error").length;
   const validationWarningCount = validationIssues.filter((issue) => issue.severity === "warning").length;
@@ -511,6 +517,118 @@ function App() {
     setSelectedSlotId(null);
     setNotice(deleted ? `${deleted.slotIndex}번 슬롯을 삭제했습니다.` : "슬롯을 삭제했습니다.");
   }, [document.slots, selectedSlotId]);
+
+  const toggleBulkSlotSelection = useCallback((slotId: string, checked: boolean) => {
+    const nextIds = checked
+      ? (bulkSelectedSlotIds.includes(slotId) ? bulkSelectedSlotIds : [...bulkSelectedSlotIds, slotId])
+      : bulkSelectedSlotIds.filter((id) => id !== slotId);
+    setBulkSelectedSlotIds(nextIds);
+    if (checked) {
+      setSelectedTextId(null);
+      setSelectedObjectId(null);
+      setSelectedSlotId(slotId);
+    } else if (selectedSlotId === slotId) {
+      setSelectedSlotId(nextIds[nextIds.length - 1] ?? null);
+    }
+  }, [bulkSelectedSlotIds, selectedSlotId]);
+
+  const selectAllSlotsForBulk = useCallback(() => {
+    setBulkSelectedSlotIds(document.slots.map((slot) => slot.id));
+    if (document.slots.length > 0) {
+      setSelectedTextId(null);
+      setSelectedObjectId(null);
+      setSelectedSlotId(document.slots[0].id);
+    }
+  }, [document.slots]);
+
+  const clearBulkSlotSelection = useCallback(() => {
+    setBulkSelectedSlotIds([]);
+  }, []);
+
+  const deleteBulkSelectedSlots = useCallback(() => {
+    if (bulkSelectedSlotIds.length === 0) {
+      setNotice("먼저 여러 슬롯을 선택해 주세요.");
+      return;
+    }
+    const selectedIds = new Set(bulkSelectedSlotIds);
+    const removedCount = document.slots.filter((slot) => selectedIds.has(slot.id)).length;
+    if (removedCount === 0) {
+      setBulkSelectedSlotIds([]);
+      setNotice("선택된 슬롯이 없습니다.");
+      return;
+    }
+    setDocument((current) => ({
+      ...current,
+      slots: current.slots.filter((slot) => !selectedIds.has(slot.id)),
+      updatedAt: new Date().toISOString()
+    }));
+    setSelectedSlotId((current) => current && selectedIds.has(current) ? null : current);
+    setBulkSelectedSlotIds([]);
+    setNotice(`선택한 아이템 슬롯 ${removedCount}개를 삭제했습니다.`);
+  }, [bulkSelectedSlotIds, document.slots]);
+
+  const moveBulkSelectedSlots = useCallback((columnDelta: number, rowDelta: number) => {
+    if (bulkSelectedSlotIds.length === 0) {
+      setNotice("이동할 슬롯을 먼저 선택해 주세요.");
+      return;
+    }
+    const selectedIds = new Set(bulkSelectedSlotIds);
+    const selectedSlots = document.slots.filter((slot) => selectedIds.has(slot.id));
+    if (selectedSlots.length !== selectedIds.size) {
+      setNotice("선택 목록이 현재 슬롯과 일치하지 않습니다. 선택을 해제하고 다시 선택해 주세요.");
+      return;
+    }
+
+    const targets = selectedSlots.map((slot) => {
+      const nextColumn = (slot.slotIndex % 9) + columnDelta;
+      const nextRow = Math.floor(slot.slotIndex / 9) + rowDelta;
+      return { slot, nextColumn, nextRow, nextIndex: nextRow * 9 + nextColumn };
+    });
+
+    const outOfBounds = targets.some((target) =>
+      target.nextColumn < 0 || target.nextColumn > 8 ||
+      target.nextRow < 0 || target.nextRow >= document.rows
+    );
+    if (outOfBounds) {
+      setNotice("선택한 슬롯 중 일부가 인벤토리 범위를 벗어나 이동할 수 없습니다.");
+      return;
+    }
+
+    const targetIndices = new Set(targets.map((target) => target.nextIndex));
+    if (targetIndices.size !== targets.length) {
+      setNotice("이동 대상 슬롯이 서로 겹칩니다. 이동을 취소했습니다.");
+      return;
+    }
+
+    const hiddenTarget = targets.find((target) => document.canvas.hiddenSlotIndices.includes(target.nextIndex));
+    if (hiddenTarget) {
+      setNotice(`이동 대상 ${hiddenTarget.nextIndex}번 슬롯은 가려져 있습니다. 먼저 해당 슬롯을 복원해 주세요.`);
+      return;
+    }
+
+    const conflict = document.slots.find((slot) =>
+      !selectedIds.has(slot.id) && targetIndices.has(slot.slotIndex)
+    );
+    if (conflict) {
+      setNotice(`이동 대상 ${conflict.slotIndex}번 슬롯에 다른 아이템이 있어 이동할 수 없습니다.`);
+      return;
+    }
+
+    const targetById = new Map(targets.map((target) => {
+      const position = defaultSlotPosition(target.nextIndex, document.rows, document.canvas.showPlayerInventory);
+      return [target.slot.id, { slotIndex: target.nextIndex, x: position.x, y: position.y }] as const;
+    }));
+    setDocument((current) => ({
+      ...current,
+      slots: current.slots.map((slot) => {
+        const target = targetById.get(slot.id);
+        return target ? { ...slot, ...target } : slot;
+      }),
+      updatedAt: new Date().toISOString()
+    }));
+    setNotice(`선택한 슬롯 ${targets.length}개를 함께 이동했습니다.`);
+  }, [bulkSelectedSlotIds, document.canvas.hiddenSlotIndices, document.canvas.showPlayerInventory, document.rows, document.slots]);
+
 
   const duplicateSelectedSlot = useCallback(() => {
     const source = document.slots.find((slot) => slot.id === selectedSlotId);
@@ -1173,16 +1291,32 @@ function App() {
                 <strong>슬롯 목록</strong>
                 <span>{document.slots.length}개 · 가림 {document.canvas.hiddenSlotIndices.length}개 / {document.rows * 9}</span>
               </div>
+              <div className="slot-bulk-toolbar">
+                <span>{bulkSelectedSlotIds.length}개 선택</span>
+                <div>
+                  <button type="button" onClick={selectAllSlotsForBulk} disabled={document.slots.length === 0}>전체 선택</button>
+                  <button type="button" onClick={clearBulkSlotSelection} disabled={bulkSelectedSlotIds.length === 0}>선택 해제</button>
+                </div>
+              </div>
               <div className="slot-list">
                 {document.slots.length === 0 ? (
                   <div className="empty-list">아직 배치된 슬롯이 없습니다.<br />아이템 탭에서 아이템을 선택하거나<br />캔버스의 빈 칸을 클릭하세요.</div>
                 ) : document.slots.slice().sort((a, b) => a.slotIndex - b.slotIndex).map((slot) => (
-                  <button className={`slot-list-item ${selectedSlotId === slot.id ? "selected" : ""}`} key={slot.id} onClick={() => { setSelectedTextId(null); setSelectedObjectId(null); setSelectedSlotId(slot.id); }}>
-                    <span className="slot-list-index">{slot.slotIndex}</span>
-                    <span className="slot-list-name">{slot.displayName || getItemLabel(slot.material)}</span>
-                    <span className="slot-list-coord">{slot.x},{slot.y}</span>
-                    {document.canvas.hiddenSlotIndices.includes(slot.slotIndex) && <span className="slot-hidden-chip">가림</span>}
-                  </button>
+                  <div className={`slot-list-row ${bulkSelectedSlotIds.includes(slot.id) ? "bulk-selected" : ""}`} key={slot.id}>
+                    <label className="slot-list-bulk-check" title={`${slot.slotIndex}번 슬롯 일괄 선택`}>
+                      <input
+                        type="checkbox"
+                        checked={bulkSelectedSlotIds.includes(slot.id)}
+                        onChange={(event) => toggleBulkSlotSelection(slot.id, event.target.checked)}
+                      />
+                    </label>
+                    <button className={`slot-list-item ${selectedSlotId === slot.id ? "selected" : ""}`} onClick={() => { setSelectedTextId(null); setSelectedObjectId(null); setSelectedSlotId(slot.id); }}>
+                      <span className="slot-list-index">{slot.slotIndex}</span>
+                      <span className="slot-list-name">{slot.displayName || getItemLabel(slot.material)}</span>
+                      <span className="slot-list-coord">{slot.x},{slot.y}</span>
+                      {document.canvas.hiddenSlotIndices.includes(slot.slotIndex) && <span className="slot-hidden-chip">가림</span>}
+                    </button>
+                  </div>
                 ))}
               </div>
               {document.canvas.hiddenSlotIndices.length > 0 && (
@@ -1196,11 +1330,21 @@ function App() {
               )}
               <div className="explorer-footer">
                 <button className="toolbar-button block" onClick={addSlot}>＋ 빈 슬롯 추가</button>
+                <div className="slot-bulk-move">
+                  <span>선택 슬롯 함께 이동</span>
+                  <div>
+                    <button type="button" title="왼쪽으로 이동" onClick={() => moveBulkSelectedSlots(-1, 0)} disabled={bulkSelectedSlotIds.length === 0}>←</button>
+                    <button type="button" title="위로 이동" onClick={() => moveBulkSelectedSlots(0, -1)} disabled={bulkSelectedSlotIds.length === 0}>↑</button>
+                    <button type="button" title="아래로 이동" onClick={() => moveBulkSelectedSlots(0, 1)} disabled={bulkSelectedSlotIds.length === 0}>↓</button>
+                    <button type="button" title="오른쪽으로 이동" onClick={() => moveBulkSelectedSlots(1, 0)} disabled={bulkSelectedSlotIds.length === 0}>→</button>
+                  </div>
+                </div>
                 <button className="toolbar-button block" onClick={() => selectedSlot && toggleHiddenSlots([selectedSlot.slotIndex])} disabled={!selectedSlot}>
                   {selectedSlot && document.canvas.hiddenSlotIndices.includes(selectedSlot.slotIndex) ? "선택 슬롯 복원" : "선택 슬롯 가리기"}
                 </button>
                 <button className="toolbar-button block" onClick={restoreAllHiddenSlots} disabled={document.canvas.hiddenSlotIndices.length === 0}>가린 슬롯 모두 복원</button>
                 <button className="toolbar-button block danger" onClick={deleteSelectedSlot} disabled={!selectedSlot}>선택 슬롯 삭제</button>
+                <button className="toolbar-button block danger" onClick={deleteBulkSelectedSlots} disabled={bulkSelectedSlotIds.length === 0}>선택한 슬롯 {bulkSelectedSlotIds.length}개 삭제</button>
               </div>
             </>
           )}
