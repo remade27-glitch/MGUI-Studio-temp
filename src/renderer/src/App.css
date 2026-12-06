@@ -700,3 +700,417 @@ button:disabled { opacity: .4; cursor: not-allowed; }
   font-size: 12px;
 }
 
+
+/* v12: consistent readable typography and semantic colors across the full inspector */
+.inspector-panel {
+  --inspector-text: #e4e8ed;
+  --inspector-muted: #bdc5ce;
+  --inspector-help: #cbd1d8;
+  --inspector-surface: #20262d;
+  --inspector-surface-raised: #282f37;
+  --inspector-border: #4a535e;
+}
+.panel-title-row strong { color: #f1f3f5; font-size: 12px; }
+.panel-title-row span { color: #c0c7cf; font-size: 10px; }
+.inspector-object-heading { background: #20252c; }
+.inspector-object-copy strong { color: #f0f2f4; font-size: 12px; }
+.inspector-object-copy span { color: #bdc5ce; font-size: 10px; }
+
+.inspector-tabs {
+  min-height: 43px;
+  height: 43px;
+  flex-basis: 43px;
+  background: #20252c;
+}
+.inspector-tabs button {
+  color: #b8c0c9;
+  font-size: 11px;
+  font-weight: 600;
+}
+.inspector-tabs button:hover { color: #ffffff; background: #2a3038; }
+.inspector-tabs button:nth-child(1).active { color: #a9e2bf; border-bottom-color: #72c18e; }
+.inspector-tabs button:nth-child(2).active { color: #d4b7f4; border-bottom-color: #ac87df; }
+.inspector-tabs button:nth-child(3).active { color: #f0cf91; border-bottom-color: #dcae62; }
+
+.inspector-panel .inspector-scroll {
+  color: var(--inspector-text);
+  font-size: 11px;
+}
+.inspector-panel .inspector-section {
+  padding: 14px;
+  border-bottom-color: #3a424c;
+}
+.inspector-panel .inspector-section h3 {
+  margin: 0 0 11px;
+  color: #f0f2f5;
+  font-size: 13px;
+  font-weight: 750;
+  line-height: 1.5;
+}
+.inspector-panel .inspector-section-description {
+  margin: 0 0 13px;
+  color: #c2c9d1;
+  font-size: 10.5px;
+  line-height: 1.75;
+}
+.inspector-panel .inspector-field {
+  gap: 7px;
+  margin-bottom: 13px;
+}
+.inspector-panel .inspector-field > span {
+  color: #e0e4e9;
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 1.5;
+}
+.inspector-panel .inspector-field input,
+.inspector-panel .inspector-field select,
+.inspector-panel .inspector-field textarea {
+  min-height: 34px;
+  padding: 8px 9px;
+  border-color: #505a66;
+  color: #f0f2f5;
+  background: #171c22;
+  font-size: 12px;
+  line-height: 1.5;
+}
+.inspector-panel .inspector-field textarea { min-height: 72px; }
+.inspector-panel .inspector-field input:focus,
+.inspector-panel .inspector-field select:focus,
+.inspector-panel .inspector-field textarea:focus {
+  border-color: #98a6b2;
+  box-shadow: 0 0 0 1px rgba(190, 201, 211, .15);
+}
+.inspector-panel .inspector-checkbox {
+  margin: 10px 0;
+  color: #e0e4e9;
+  font-size: 11px;
+  font-weight: 550;
+  line-height: 1.6;
+}
+.inspector-panel .inspector-checkbox input { accent-color: #8dbb9c; }
+.inspector-panel .inspector-tip {
+  margin-top: 9px;
+  margin-bottom: 12px;
+  padding: 10px 11px;
+  border-color: #4b555f;
+  color: #cbd2d9;
+  background: #252c34;
+  font-size: 10.5px;
+  line-height: 1.75;
+}
+.inspector-panel .read-only-size,
+.inspector-panel .muted-copy,
+.inspector-panel .font-fallback-note,
+.inspector-panel .inspector-section .muted-copy {
+  color: #c0c8d0;
+  font-size: 10.5px;
+  line-height: 1.7;
+}
+.inspector-panel .inspector-guide {
+  margin: 11px 12px 13px;
+  border-color: #515b65;
+  border-left: 4px solid #8cae9a;
+  background: #252c32;
+}
+.inspector-panel .inspector-guide > strong {
+  color: #f0f3f1;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.inspector-panel .inspector-guide > p {
+  color: #cbd2d8;
+  font-size: 10.5px;
+  line-height: 1.75;
+}
+.inspector-panel .inspector-accordion {
+  margin-bottom: 10px;
+  border-color: #4a535d;
+  background: #1c2229;
+}
+.inspector-panel .inspector-accordion > summary {
+  min-height: 54px;
+  padding: 11px 12px;
+  background: #252c34;
+}
+.inspector-panel .inspector-accordion[open] > summary {
+  background: #303740;
+  border-bottom-color: #505b66;
+}
+.inspector-panel .inspector-accordion > summary .inspector-accordion-heading strong {
+  color: #e8ecef;
+  font-size: 12px;
+  font-weight: 750;
+  line-height: 1.5;
+}
+.inspector-panel .inspector-accordion > summary .inspector-accordion-heading span {
+  color: #c0c8d0;
+  font-size: 10px;
+  line-height: 1.65;
+}
+.inspector-panel .inspector-accordion > summary::after {
+  color: #d1d7dd;
+  font-size: 16px;
+}
+.inspector-panel .inspector-accordion-body { padding: 13px; }
+.inspector-panel .inspector-subsection {
+  border-color: #4b555f;
+  background: #252c34;
+}
+.inspector-panel .inspector-subsection h4 {
+  color: #f0f2f4;
+  font-size: 12px;
+}
+.inspector-panel .inspector-subsection p,
+.inspector-panel .inspector-subsection .inspector-section-description {
+  color: #c4ccd3;
+  font-size: 10.5px;
+  line-height: 1.7;
+}
+.inspector-panel .inspector-font-library {
+  margin: 8px 10px 9px;
+  border-color: #4b555f;
+  background: #20262d;
+}
+.inspector-panel .inspector-font-library > summary {
+  padding: 11px 12px;
+  color: #e8ecef;
+  font-size: 12px;
+}
+.inspector-panel .inspector-font-library > summary::after { color: #c5cbd2; }
+.inspector-panel .font-library-copy strong { font-size: 11px; }
+.inspector-panel .font-library-copy span,
+.inspector-panel .font-library-empty,
+.inspector-panel .font-library-note { color: #bdc6ce; font-size: 10px; line-height: 1.65; }
+.inspector-panel .font-live-preview { font-size: 13px; }
+.inspector-panel .font-live-preview span:last-child { font-size: 11px; }
+
+/* Item settings: separate colors for placement, identity, special data, durability, tooltip, effects and flags */
+.inspector-slot-tab-basic > .slot-accordion {
+  --inspector-group-accent: #87c5a1;
+  --inspector-group-text: #b1e4c3;
+}
+.inspector-slot-tab-basic > .slot-accordion > summary {
+  border-left: 4px solid var(--inspector-group-accent);
+}
+.inspector-slot-tab-basic > .slot-accordion > summary .inspector-accordion-heading strong {
+  color: var(--inspector-group-text);
+}
+.inspector-slot-tab-basic > .slot-accordion:nth-of-type(1) {
+  --inspector-group-accent: #70c4b6;
+  --inspector-group-text: #a9e4d9;
+}
+.inspector-slot-tab-basic > .slot-accordion:nth-of-type(2) {
+  --inspector-group-accent: #b497df;
+  --inspector-group-text: #d6c2f1;
+}
+.inspector-slot-tab-basic > .slot-accordion:nth-of-type(3) {
+  --inspector-group-accent: #d9a66c;
+  --inspector-group-text: #f0c995;
+}
+.inspector-slot-tab-basic > .slot-accordion:nth-of-type(4) {
+  --inspector-group-accent: #d78e83;
+  --inspector-group-text: #f0b4ac;
+}
+.inspector-slot-tab-basic > .slot-accordion:nth-of-type(5) {
+  --inspector-group-accent: #70b9c2;
+  --inspector-group-text: #a9dfe4;
+}
+.inspector-slot-tab-basic > .slot-accordion:nth-of-type(6) {
+  --inspector-group-accent: #a991d4;
+  --inspector-group-text: #d0bdf0;
+}
+.inspector-slot-tab-basic > .slot-accordion:nth-of-type(2) .slot-accordion {
+  --inspector-group-accent: #d5a85f;
+  --inspector-group-text: #f0cf91;
+}
+.inspector-slot-tab-basic > .slot-accordion:nth-of-type(2) .slot-accordion > summary {
+  border-left: 4px solid var(--inspector-group-accent);
+}
+.inspector-slot-tab-basic > .slot-accordion:nth-of-type(2) .slot-accordion > summary .inspector-accordion-heading strong {
+  color: var(--inspector-group-text);
+}
+.inspector-slot-tab-basic > .slot-accordion .inspector-accordion-body > .inspector-section > h3 {
+  color: #e9edf0;
+  font-size: 12px;
+}
+
+/* Click actions: each mouse gesture has its own accent, while all controls keep neutral contrast */
+.click-actions-editor { gap: 11px; }
+.inspector-slot-tab-actions .click-action-card {
+  --click-accent: #82c59a;
+  --click-accent-text: #b3e7c3;
+  border-color: #4b555f;
+  background: #1b2229;
+}
+.inspector-slot-tab-actions .click-action-card:nth-of-type(1) {
+  --click-accent: #79c29a;
+  --click-accent-text: #b0e5c2;
+}
+.inspector-slot-tab-actions .click-action-card:nth-of-type(2) {
+  --click-accent: #d9a66b;
+  --click-accent-text: #f0c995;
+}
+.inspector-slot-tab-actions .click-action-card:nth-of-type(3) {
+  --click-accent: #b195dc;
+  --click-accent-text: #d6c3f1;
+}
+.inspector-slot-tab-actions .click-action-card:nth-of-type(4) {
+  --click-accent: #72b8c1;
+  --click-accent-text: #a9dce1;
+}
+.inspector-slot-tab-actions .click-action-card:nth-of-type(5) {
+  --click-accent: #a8b2bd;
+  --click-accent-text: #d3d9df;
+}
+.inspector-slot-tab-actions .click-action-card > summary {
+  min-height: 62px;
+  padding: 12px 13px;
+  border-left: 4px solid var(--click-accent);
+  background: #252c34;
+}
+.inspector-slot-tab-actions .click-action-card[open] > summary {
+  background: #303740;
+  border-bottom-color: #505a64;
+}
+.inspector-slot-tab-actions .click-action-summary-copy strong {
+  color: var(--click-accent-text);
+  font-size: 12px;
+}
+.inspector-slot-tab-actions .click-action-summary-copy span {
+  color: #c4cbd2;
+  font-size: 10px;
+}
+.inspector-slot-tab-actions .click-action-current {
+  border-color: #59636d;
+  color: #e2e6ea;
+  background: #1c2229;
+  font-size: 10px;
+}
+.inspector-slot-tab-actions .click-action-main {
+  border-color: #505a64;
+  background: #242b33;
+}
+.inspector-slot-tab-actions .click-action-step > b {
+  color: #171c21;
+  background: var(--click-accent);
+  font-size: 11px;
+}
+.inspector-slot-tab-actions .click-action-step strong,
+.inspector-slot-tab-actions .click-action-conditions > summary strong {
+  color: #eef1f4;
+  font-size: 11px;
+}
+.inspector-slot-tab-actions .click-action-step span,
+.inspector-slot-tab-actions .click-action-conditions > summary span {
+  color: #c2cad2;
+  font-size: 10px;
+  line-height: 1.65;
+}
+.inspector-slot-tab-actions .click-action-conditions {
+  border-color: #505a64;
+  background: #20272e;
+}
+.inspector-slot-tab-actions .click-action-conditions > summary::after { color: #d6bd8d; }
+.inspector-slot-tab-actions .click-actions-help {
+  border-color: #53605b;
+  background: #252d2a;
+}
+.inspector-slot-tab-actions .click-actions-help strong {
+  color: #c0e5cd;
+  font-size: 12px;
+}
+.inspector-slot-tab-actions .click-actions-help span {
+  color: #d0d7d2;
+  font-size: 10.5px;
+}
+
+/* Display conditions tab retains its category colors and receives the same larger type scale */
+.slot-visibility-settings > .slot-accordion > summary .inspector-accordion-heading strong {
+  font-size: 12px;
+}
+.slot-visibility-settings > .slot-accordion > summary .inspector-accordion-heading span {
+  font-size: 10px;
+}
+.slot-visibility-settings .inspector-subsection h4 { font-size: 12px; }
+
+/* GUI-wide settings: distinguish general info, access rules, outcome handling, arguments and layout */
+.document-refresh-settings {
+  border-left: 4px solid #70b9b2;
+  background: #202a29;
+}
+.document-refresh-settings h3 { color: #a9ded8 !important; }
+.document-settings > .inspector-accordion {
+  --document-accent: #8ba8bd;
+  --document-accent-text: #c2d9e8;
+}
+.document-settings > .inspector-accordion:nth-of-type(1) {
+  --document-accent: #83b9cb;
+  --document-accent-text: #b7e0ed;
+}
+.document-settings > .inspector-accordion:nth-of-type(2) {
+  --document-accent: #78c197;
+  --document-accent-text: #afe4c1;
+}
+.document-settings > .inspector-accordion:nth-of-type(3) {
+  --document-accent: #d7a86b;
+  --document-accent-text: #f0cc95;
+}
+.document-settings > .inspector-accordion:nth-of-type(4) {
+  --document-accent: #b095dc;
+  --document-accent-text: #d7c3f2;
+}
+.document-settings > .inspector-accordion:nth-of-type(5) {
+  --document-accent: #70b9b2;
+  --document-accent-text: #a9ded8;
+}
+.document-settings > .inspector-accordion > summary {
+  border-left: 4px solid var(--document-accent);
+}
+.document-settings > .inspector-accordion > summary .inspector-accordion-heading strong {
+  color: var(--document-accent-text);
+}
+.document-settings .inspector-accordion .inspector-accordion {
+  border-color: #59636d;
+}
+.document-settings .inspector-accordion .inspector-accordion > summary {
+  border-left: 3px solid var(--document-accent, #9ca8b3);
+  background: #252c33;
+}
+.document-settings .inspector-accordion .inspector-accordion > summary .inspector-accordion-heading strong {
+  color: #e1e6ea;
+  font-size: 11px;
+}
+.document-settings .inspector-accordion .inspector-accordion > summary .inspector-accordion-heading span {
+  color: #c0c8d0;
+  font-size: 10px;
+}
+.document-settings .inspector-subsection {
+  padding: 12px;
+  margin: 12px 0;
+}
+
+/* Help, status and small labels throughout the inspector */
+.inspector-panel .help-section p {
+  color: #c2cad2;
+  font-size: 10.5px;
+  line-height: 1.75;
+}
+.inspector-panel .font-library-item,
+.inspector-panel .alternate-item-card,
+.inspector-panel .inspector-item-enchantments {
+  border-color: #4b555f;
+  background: #222a32;
+}
+.inspector-panel .font-library-copy strong,
+.inspector-panel .inspector-item-enchantments h4,
+.inspector-panel .alternate-item-actions strong {
+  color: #edf0f3;
+  font-size: 11px;
+}
+.inspector-panel .slot-hidden-chip,
+.inspector-panel .hidden-slot-note {
+  font-size: 10px;
+}
+.inspector-panel .inspector-warning { font-size: 11px; }
+
