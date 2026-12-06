@@ -29,7 +29,7 @@ type LeftTab = "items" | "objects" | "slots" | "presets";
 type CanvasTool = "select" | "place" | "text" | "merge" | "button" | "hide-slots";
 type ItemCategory = "전체" | MinecraftItemCategory;
 type BulkClickSide = "left" | "right" | "shiftLeft" | "shiftRight" | "middle";
-type BulkEditorTab = "material" | "amount" | "name" | "lore" | "action" | "permission";
+type BulkEditorTab = "material" | "amount" | "name" | "lore" | "arrange" | "action" | "permission";
 
 const ITEM_CATEGORIES: ItemCategory[] = ["전체", "광물", "블록", "도구", "무기", "방어구", "음식", "재료", "레드스톤", "기타"];
 
@@ -287,6 +287,7 @@ function App() {
   const [bulkActionType, setBulkActionType] = useState<ActionType>("none");
   const [bulkActionValue, setBulkActionValue] = useState("");
   const [bulkClickPermissionInput, setBulkClickPermissionInput] = useState("");
+  const [bulkStartSlotInput, setBulkStartSlotInput] = useState("0");
   const [bulkEditorTab, setBulkEditorTab] = useState<BulkEditorTab>("material");
   const [activeTool, setActiveTool] = useState<CanvasTool>("select");
   const [showSlotNumbers, setShowSlotNumbers] = useState(false);
@@ -981,6 +982,63 @@ function App() {
         : `선택 슬롯 ${selectedSlots.length}개의 ${sideLabel} 권한 제한을 해제했습니다.`
     );
   }, [bulkClickPermissionInput, bulkClickSide, bulkSelectedSlotIds, document.slots]);
+
+  const arrangeBulkSelectedSlots = useCallback(() => {
+    const startIndex = Number(bulkStartSlotInput);
+    if (!Number.isInteger(startIndex) || startIndex < 0) {
+      setNotice("시작 슬롯 번호는 0 이상의 정수로 입력해 주세요.");
+      return;
+    }
+
+    const selectedIds = new Set(bulkSelectedSlotIds);
+    const selectedSlots = document.slots
+      .filter((slot) => selectedIds.has(slot.id))
+      .sort((left, right) => left.slotIndex - right.slotIndex);
+
+    if (selectedSlots.length === 0 || selectedSlots.length !== selectedIds.size) {
+      setNotice("연속 배치할 슬롯을 선택해 주세요. 선택 목록이 현재 슬롯과 일치하지 않습니다.");
+      return;
+    }
+
+    const lastIndex = startIndex + selectedSlots.length - 1;
+    if (lastIndex >= document.rows * 9) {
+      setNotice(`선택 슬롯 ${selectedSlots.length}개를 배치하려면 ${startIndex}~${lastIndex}번 칸이 필요합니다. 현재 GUI 범위는 0~\${document.rows * 9 - 1}번입니다.`.replace("\\$", "$"));
+      return;
+    }
+
+    const targetIndices = selectedSlots.map((_, index) => startIndex + index);
+    const hiddenTarget = targetIndices.find((index) => document.canvas.hiddenSlotIndices.includes(index));
+    if (hiddenTarget !== undefined) {
+      setNotice(`배치 대상 ${hiddenTarget}번 슬롯이 가려져 있습니다. 먼저 해당 슬롯을 복원해 주세요.`);
+      return;
+    }
+
+    const targetIndexSet = new Set(targetIndices);
+    const conflict = document.slots.find((slot) =>
+      !selectedIds.has(slot.id) && targetIndexSet.has(slot.slotIndex)
+    );
+    if (conflict) {
+      setNotice(`배치 대상 ${conflict.slotIndex}번 슬롯에 선택하지 않은 아이템이 있어 연속 배치할 수 없습니다.`);
+      return;
+    }
+
+    const targetById = new Map(selectedSlots.map((slot, index) => {
+      const slotIndex = startIndex + index;
+      const position = defaultSlotPosition(slotIndex, document.rows, document.canvas.showPlayerInventory);
+      return [slot.id, { slotIndex, x: position.x, y: position.y }] as const;
+    }));
+
+    setDocument((current) => ({
+      ...current,
+      slots: current.slots.map((slot) => {
+        const target = targetById.get(slot.id);
+        return target ? { ...slot, ...target } : slot;
+      }),
+      updatedAt: new Date().toISOString()
+    }));
+
+    setNotice(`선택한 슬롯 ${selectedSlots.length}개를 기존 번호순으로 ${startIndex}~${lastIndex}번에 연속 배치했습니다.`);
+  }, [bulkSelectedSlotIds, bulkStartSlotInput, document.canvas.hiddenSlotIndices, document.canvas.showPlayerInventory, document.rows, document.slots]);
 
   const duplicateSelectedSlot = useCallback(() => {
     const source = document.slots.find((slot) => slot.id === selectedSlotId);
@@ -1802,7 +1860,7 @@ function App() {
               <details className="slot-bulk-tools">
                 <summary>
                   <span>일괄 편집 도구</span>
-                  <span className="slot-bulk-tools-count">6개</span>
+                  <span className="slot-bulk-tools-count">7개</span>
                 </summary>
                 <div className="slot-bulk-tool-tabs" role="tablist" aria-label="일괄 편집 기능">
                   {([
@@ -1810,6 +1868,7 @@ function App() {
                     ["amount", "수량", "아이템 수량 일괄 변경"],
                     ["name", "이름", "표시 이름 일괄 변경"],
                     ["lore", "Lore", "설명 Lore 일괄 변경"],
+                    ["arrange", "재배치", "선택 슬롯을 연속 번호로 배치"],
                     ["action", "클릭", "클릭 동작 일괄 변경"],
                     ["permission", "권한", "클릭 권한 일괄 변경"]
                   ] as Array<[BulkEditorTab, string, string]>).map(([tab, label, title]) => (
@@ -1919,6 +1978,33 @@ function App() {
                   disabled={bulkSelectedSlotIds.length === 0}
                 >선택 슬롯 {bulkSelectedSlotIds.length}개에 설명 적용</button>
                 <span className="slot-bulk-material-note">한 줄마다 Lore 한 항목으로 적용합니다. 입력을 비우고 적용하면 기존 설명을 모두 지웁니다.</span>
+              </div>
+              <div className={`slot-bulk-material slot-bulk-arrange ${bulkEditorTab === "arrange" ? "" : "slot-bulk-editor-hidden"}`}>
+                <div className="slot-bulk-material-heading">
+                  <strong>선택 슬롯 연속 재배치</strong>
+                  <span>현재 번호순 유지</span>
+                </div>
+                <div className="slot-bulk-amount-controls">
+                  <label htmlFor="bulk-slot-start-index">시작 번호</label>
+                  <input
+                    id="bulk-slot-start-index"
+                    className="slot-bulk-amount-input"
+                    type="number"
+                    min={0}
+                    max={document.rows * 9 - 1}
+                    step={1}
+                    value={bulkStartSlotInput}
+                    onChange={(event) => setBulkStartSlotInput(event.target.value)}
+                    aria-label="선택 슬롯을 배치할 시작 슬롯 번호"
+                  />
+                  <button
+                    type="button"
+                    className="toolbar-button slot-bulk-apply"
+                    onClick={arrangeBulkSelectedSlots}
+                    disabled={bulkSelectedSlotIds.length === 0}
+                  >선택 슬롯 {bulkSelectedSlotIds.length}개 연속 배치</button>
+                </div>
+                <span className="slot-bulk-material-note">선택한 슬롯을 현재 번호가 낮은 순서대로 시작 번호부터 배치합니다. 대상 칸에 다른 아이템이 있거나 가려져 있으면 이동하지 않습니다.</span>
               </div>
               <div className={`slot-bulk-material slot-bulk-action ${bulkEditorTab === "action" ? "" : "slot-bulk-editor-hidden"}`}>
                 <div className="slot-bulk-material-heading">
