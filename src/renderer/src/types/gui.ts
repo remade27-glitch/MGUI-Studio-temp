@@ -561,6 +561,8 @@ export interface GuiDocument {
   openRequirementPlaceholderComparator?: ">" | ">=" | "==" | "!=" | "<=" | "<";
   /** Message shown when GUI open requirements are not met. */
   openRequirementDenyMessage?: string;
+  /** Actions executed when the GUI-open requirement list succeeds. */
+  openRequirementSuccessCommands?: string[];
   /** Minimum number of configured GUI-open requirements that must pass. */
   openRequirementMinimum?: number;
   /** Stop checking remaining optional GUI-open requirements once the minimum is met. */
