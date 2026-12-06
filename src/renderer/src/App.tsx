@@ -512,6 +512,59 @@ function App() {
     setNotice(deleted ? `${deleted.slotIndex}번 슬롯을 삭제했습니다.` : "슬롯을 삭제했습니다.");
   }, [document.slots, selectedSlotId]);
 
+  const duplicateSelectedSlot = useCallback(() => {
+    const source = document.slots.find((slot) => slot.id === selectedSlotId);
+    if (!source) {
+      setNotice("복제할 아이템 슬롯을 먼저 선택해 주세요.");
+      return;
+    }
+
+    const occupied = new Set([
+      ...document.slots.map((slot) => slot.slotIndex),
+      ...document.canvas.hiddenSlotIndices
+    ]);
+    let nextIndex = -1;
+    for (let index = 0; index < document.rows * 9; index += 1) {
+      if (!occupied.has(index)) {
+        nextIndex = index;
+        break;
+      }
+    }
+    if (nextIndex < 0) {
+      setNotice("복제할 빈 슬롯이 없습니다. 인벤토리 행 수를 늘리거나 사용하지 않는 슬롯을 비워 주세요.");
+      return;
+    }
+
+    const copied = JSON.parse(JSON.stringify(source)) as GuiSlot;
+    const position = defaultSlotPosition(nextIndex, document.rows, document.canvas.showPlayerInventory);
+    const duplicated: GuiSlot = {
+      ...copied,
+      id: createId(),
+      slotIndex: nextIndex,
+      x: position.x,
+      y: position.y,
+      additionalSlots: undefined
+    };
+
+    setDocument((current) => {
+      if (current.slots.some((slot) => slot.slotIndex === nextIndex) || current.slots.length >= 54) {
+        return current;
+      }
+      return {
+        ...current,
+        slots: [...current.slots, duplicated],
+        updatedAt: new Date().toISOString()
+      };
+    });
+    setSelectedTextId(null);
+    setSelectedObjectId(null);
+    setSelectedSlotId(duplicated.id);
+    setActiveTool("select");
+    setLeftTab("slots");
+    setNotice(`슬롯 ${source.slotIndex}의 설정을 ${nextIndex}번 슬롯으로 복제했습니다.`);
+  }, [document.canvas.hiddenSlotIndices, document.canvas.showPlayerInventory, document.rows, document.slots, selectedSlotId]);
+
+
   const moveSlot = useCallback((slotId: string, targetSlotIndex: number) => {
     setDocument((current) => {
       const moving = current.slots.find((slot) => slot.id === slotId);
@@ -1236,6 +1289,7 @@ function App() {
           }}
           onPlayerInventoryToggle={togglePlayerInventory}
           onSlotChange={updateSlot}
+          onSlotDuplicate={duplicateSelectedSlot}
           onSlotIndexChange={changeSlotIndex}
           onTextChange={updateText}
           onTextDelete={deleteSelectedText}
