@@ -1194,7 +1194,7 @@ function InspectorPanelComponent({
   const [settingsSearch, setSettingsSearch] = useState("");
   const [settingsSearchCount, setSettingsSearchCount] = useState<number | null>(null);
   const [settingsSearchTabCounts, setSettingsSearchTabCounts] = useState({ basic: 0, actions: 0, advanced: 0 });
-  const settingsScrollRef = useRef<HTMLDivElement>(null);
+  const inspectorRootRef = useRef<HTMLElement>(null);
 
   // When the user selects another item, always open its Basic Info tab first.
   useEffect(() => {
@@ -1204,7 +1204,7 @@ function InspectorPanelComponent({
   // Search only the visible, top-level setting groups across all three slot tabs.
   // This avoids nested groups hiding their own parent or producing misleading counts.
   useEffect(() => {
-    const root = settingsScrollRef.current;
+    const root = inspectorRootRef.current;
     if (!root) return;
 
     const query = settingsSearch.trim().toLocaleLowerCase();
@@ -1259,7 +1259,7 @@ function InspectorPanelComponent({
   const occupiedItemSlotIndices = new Set(document.slots.map((item) => item.slotIndex));
 
   return (
-    <aside className="inspector-panel">
+    <aside className="inspector-panel" ref={inspectorRootRef}>
       <div className="panel-title-row">
         <strong>속성 편집</strong>
         <span>{slot ? `슬롯 ${slot.slotIndex}` : textElement ? "텍스트 객체" : designObject ? designObject.name : "GUI 문서"}</span>
@@ -1349,7 +1349,7 @@ function InspectorPanelComponent({
       </div>
 
       {designObject && !slot && !textElement ? (
-        <div className="inspector-scroll" ref={settingsScrollRef}>
+        <div className="inspector-scroll">
             <PlaceholderUpdateIntervalSettings
               value={document.updateInterval ?? 10}
               onChange={(value) => onDocumentChange({ updateInterval: value })}
@@ -1492,7 +1492,7 @@ function InspectorPanelComponent({
           <div className="inspector-section"><button className="toolbar-button danger block" onClick={onDesignObjectDelete}>디자인 객체 삭제</button></div>
         </div>
       ) : textElement && !slot ? (
-        <div className="inspector-scroll" ref={settingsScrollRef}>
+        <div className="inspector-scroll">
             <PlaceholderUpdateIntervalSettings
               value={document.updateInterval ?? 10}
               onChange={(value) => onDocumentChange({ updateInterval: value })}
@@ -1592,7 +1592,7 @@ function InspectorPanelComponent({
             <button className={activeTab === "actions" ? "active" : ""} onClick={() => setActiveTab("actions")}>클릭했을 때</button>
             <button className={activeTab === "advanced" ? "active" : ""} onClick={() => setActiveTab("advanced")}>표시 조건·추가 설정</button>
           </div>
-          <div className={`inspector-scroll inspector-slot-tab inspector-slot-tab-${activeTab}`} ref={settingsScrollRef}>
+          <div className={`inspector-scroll inspector-slot-tab inspector-slot-tab-${activeTab}`}>
             {activeTab === "basic" ? (
               <InspectorGuide title="아이템을 슬롯에 배치하고 모양을 정하는 곳입니다.">
                 먼저 슬롯 번호와 아이템 종류(Material)를 정하세요. 그다음 이름과 설명을 꾸미면 기본 설정은 끝납니다. 나머지 항목은 특별한 아이템을 만들 때만 사용해도 됩니다.
@@ -2128,7 +2128,7 @@ function InspectorPanelComponent({
           </div>
         </>
       ) : (
-        <div className="inspector-scroll" ref={settingsScrollRef}>
+        <div className="inspector-scroll">
             <PlaceholderUpdateIntervalSettings
               value={document.updateInterval ?? 10}
               onChange={(value) => onDocumentChange({ updateInterval: value })}
