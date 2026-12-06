@@ -170,6 +170,114 @@ button:disabled { opacity: .4; cursor: not-allowed; }
   flex-direction: column;
 }
 .slot-bulk-tools-body .slot-bulk-material { border-radius: 0; }
+/* Arrange the six bulk editors as compact side-by-side cards in the narrow explorer. */
+.slot-bulk-tools-body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  padding: 6px;
+  max-height: min(46vh, 360px);
+}
+.slot-bulk-tools-body .slot-bulk-material {
+  min-width: 0;
+  margin: 0;
+  padding: 7px;
+  gap: 5px;
+  border: 1px solid #394553;
+  border-radius: 5px;
+  background: #202731;
+}
+.slot-bulk-tools-body .slot-bulk-material-heading {
+  align-items: flex-start;
+  flex-direction: column;
+  gap: 2px;
+}
+.slot-bulk-tools-body .slot-bulk-material-heading strong {
+  font-size: 9px;
+  line-height: 1.25;
+}
+.slot-bulk-tools-body .slot-bulk-material-heading span {
+  width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-size: 8px;
+  line-height: 1.25;
+}
+.slot-bulk-tools-body .slot-bulk-material-note {
+  font-size: 8px;
+  line-height: 1.35;
+}
+.slot-bulk-tools-body .slot-bulk-apply {
+  width: 100%;
+  min-width: 0;
+  min-height: 28px;
+  padding: 5px 6px;
+  font-size: 8px;
+  line-height: 1.25;
+  white-space: normal;
+}
+.slot-bulk-tools-body .slot-bulk-amount-controls {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  gap: 5px;
+}
+.slot-bulk-tools-body .slot-bulk-amount-input {
+  width: 100%;
+  min-width: 0;
+}
+.slot-bulk-tools-body .slot-bulk-amount-controls .slot-bulk-apply {
+  grid-column: 1 / -1;
+}
+.slot-bulk-tools-body .slot-bulk-name-input,
+.slot-bulk-tools-body .slot-bulk-lore-input,
+.slot-bulk-tools-body .slot-bulk-action-select,
+.slot-bulk-tools-body .slot-bulk-action-value {
+  width: 100%;
+  min-width: 0;
+  font-size: 9px;
+}
+.slot-bulk-tools-body .slot-bulk-lore-input {
+  min-height: 48px;
+  resize: vertical;
+}
+.slot-bulk-tools-body .slot-bulk-action {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: end;
+  gap: 6px;
+}
+.slot-bulk-tools-body .slot-bulk-action > .slot-bulk-material-heading,
+.slot-bulk-tools-body .slot-bulk-action > .slot-bulk-material-note,
+.slot-bulk-tools-body .slot-bulk-action > button {
+  grid-column: 1 / -1;
+}
+.slot-bulk-tools-body .slot-bulk-action-field {
+  min-width: 0;
+}
+.slot-bulk-tools-body .slot-bulk-action-field > span {
+  font-size: 8px;
+}
+.slot-bulk-tools-body .slot-bulk-action-value {
+  min-height: 42px;
+}
+.slot-bulk-tools-body .slot-bulk-permission {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(100px, auto);
+  align-items: end;
+  gap: 6px;
+}
+.slot-bulk-tools-body .slot-bulk-permission > .slot-bulk-material-heading,
+.slot-bulk-tools-body .slot-bulk-permission > .slot-bulk-material-note {
+  grid-column: 1 / -1;
+}
+.slot-bulk-tools-body .slot-bulk-permission .slot-bulk-action-field {
+  grid-column: 1;
+}
+.slot-bulk-tools-body .slot-bulk-permission > button {
+  grid-column: 2;
+}
 .slot-footer-tools { width: 100%; }
 .slot-footer-tools-body { display: flex; flex-direction: column; gap: 6px; padding: 0 8px 8px; max-height: 190px; overflow-y: auto; }
 .slot-selection-shortcuts {
