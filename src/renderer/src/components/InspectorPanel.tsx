@@ -2392,6 +2392,19 @@ function InspectorPanelComponent({
                 placeholder="GUI를 열기 위한 아이템이 부족합니다."
               />
             </Field>
+            <Field label="GUI 열기 조건 실패 추가 명령어 (deny_commands, 선택)">
+              <textarea
+                rows={3}
+                value={(document.openRequirementDenyCommands ?? []).join("\n")}
+                maxLength={16384}
+                spellCheck={false}
+                placeholder={"[sound] BLOCK_NOTE_BLOCK_BASS 1 0.7\n[console] say %player_name% failed to open the menu"}
+                onChange={(event) => onDocumentChange({
+                  openRequirementDenyCommands: event.target.value.split(/\r?\n/).slice(0, 32)
+                })}
+              />
+            </Field>
+            <div className="inspector-tip">기본 실패 안내 메시지 뒤에 추가로 실행할 DeluxeMenus 액션을 한 줄에 하나씩 입력합니다. 예: [sound] BLOCK_NOTE_BLOCK_BASS 1 0.7, [console] say %player_name% failed. 기존 실패 안내 메시지는 그대로 유지됩니다. 최대 32줄, 각 줄 512자까지 지원합니다.</div>
             <Field label="GUI 열기 조건 성공 명령어 (success_commands, 선택)">
               <textarea
                 rows={3}
