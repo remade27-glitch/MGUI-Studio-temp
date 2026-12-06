@@ -847,7 +847,7 @@ function ClickActionFields({
     middle: "마우스 휠 버튼 클릭 동작입니다. 서버·Minecraft 버전에 따라 제한될 수 있습니다."
   };
   const sideEditor = (side: "left" | "right" | "shiftLeft" | "shiftRight" | "middle", type: ActionType, value: string) => (
-    <details className="click-action-card" open={side === "left"}>
+    <details className="click-action-card" data-inspector-search-group="actions" data-search-keywords="클릭 권한 조건 동작 명령어 메시지 money price item give sound open gui permission command action" open={side === "left"}>
       <summary className="click-action-card-summary">
         <div className="click-action-summary-copy">
           <strong>{sideLabels[side]}</strong>
@@ -1201,22 +1201,14 @@ function InspectorPanelComponent({
     if (slot) setActiveTab("basic");
   }, [slot?.id]);
 
-  // Search all mounted slot tabs, then reveal the tab that contains the best match.
+  // Search only the visible, top-level setting groups across all three slot tabs.
+  // This avoids nested groups hiding their own parent or producing misleading counts.
   useEffect(() => {
     const root = settingsScrollRef.current;
     if (!root) return;
 
     const query = settingsSearch.trim().toLocaleLowerCase();
-    const selector = [
-      ".inspector-accordion",
-      ".click-action-card",
-      ".inspector-section",
-      ".inspector-subsection",
-      ".inspector-item-enchantments",
-      ".inspector-item-flags",
-      ".alternate-item-card"
-    ].join(", ");
-    const groups = Array.from(root.querySelectorAll<HTMLElement>(selector));
+    const groups = Array.from(root.querySelectorAll<HTMLElement>("[data-inspector-search-group]"));
 
     if (!query) {
       groups.forEach((element) => { element.hidden = false; });
@@ -1225,7 +1217,7 @@ function InspectorPanelComponent({
       return;
     }
 
-    const matchingGroups = new Set<HTMLElement>();
+    const tabCounts = { basic: 0, actions: 0, advanced: 0 };
     for (const element of groups) {
       const controls = Array.from(element.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
         "input, textarea, select"
@@ -1243,24 +1235,16 @@ function InspectorPanelComponent({
 
       element.hidden = !matches;
       if (matches) {
-        matchingGroups.add(element);
+        const tab = element.dataset.inspectorSearchGroup;
+        if (tab === "basic" || tab === "actions" || tab === "advanced") {
+          tabCounts[tab] += 1;
+        }
         if (element instanceof HTMLDetailsElement) element.open = true;
       }
     }
 
-    // Count the most specific matching groups to avoid counting every parent twice.
-    const leafMatches = Array.from(matchingGroups).filter((element) => {
-      const descendants = Array.from(element.querySelectorAll<HTMLElement>(selector));
-      return !descendants.some((child) => matchingGroups.has(child));
-    });
-
-    const tabCounts = { basic: 0, actions: 0, advanced: 0 };
-    for (const element of leafMatches) {
-      const tab = element.closest<HTMLElement>("[data-inspector-search-tab]")?.dataset.inspectorSearchTab;
-      if (tab === "basic" || tab === "actions" || tab === "advanced") tabCounts[tab] += 1;
-    }
-
-    setSettingsSearchCount(leafMatches.length);
+    const resultCount = tabCounts.basic + tabCounts.actions + tabCounts.advanced;
+    setSettingsSearchCount(resultCount);
     setSettingsSearchTabCounts(tabCounts);
 
     if (slot && tabCounts[activeTab] === 0) {
@@ -1626,7 +1610,7 @@ function InspectorPanelComponent({
             />
             <div className="inspector-search-tab" data-inspector-search-tab="basic" hidden={activeTab !== "basic"}>
               <>
-                <details className="inspector-accordion slot-accordion" open>
+                <details className="inspector-accordion slot-accordion" open data-inspector-search-group="basic" data-search-keywords="슬롯 위치 수량 아이템 개수 우선순위 slot position amount quantity priority">
                   <summary><div className="inspector-accordion-heading"><strong>1. 슬롯 위치와 수량</strong><span>아이템이 표시될 칸과 개수를 정합니다.</span></div></summary>
                   <div className="inspector-accordion-body">
                 <div className="inspector-section">
@@ -1676,7 +1660,7 @@ function InspectorPanelComponent({
                 </div>
                   </div>
                 </details>
-                <details className="inspector-accordion slot-accordion" open>
+                <details className="inspector-accordion slot-accordion" open data-inspector-search-group="basic" data-search-keywords="아이템 이름 설명 lore item material name display name description custom model data">
                   <summary><div className="inspector-accordion-heading"><strong>2. 아이템 종류와 이름</strong><span>무슨 아이템인지 선택하고 게임에 표시될 이름과 설명을 꾸밉니다.</span></div></summary>
                   <div className="inspector-accordion-body">
                 <div className="inspector-section">
@@ -1800,7 +1784,7 @@ function InspectorPanelComponent({
                     </div>
                   </div>
                   </details>
-                  <details className="inspector-accordion slot-accordion">
+                  <details className="inspector-accordion slot-accordion" data-inspector-search-group="basic" data-search-keywords="내구도 손상도 파괴 불가 damage durability unbreakable">
                     <summary><div className="inspector-accordion-heading"><strong>4. 내구도와 파괴 설정</strong><span>손상도와 파괴 불가 여부를 지정합니다.</span></div></summary>
                     <div className="inspector-accordion-body">
                   <Field label="아이템 손상도 (Damage)">
@@ -1830,7 +1814,7 @@ function InspectorPanelComponent({
                   <div className="inspector-tip">체크하면 아이템에 파괴 불가 속성이 적용되어 내구도 손상이 표시되지 않습니다. 툴팁 문구를 숨기려면 HIDE_UNBREAKABLE도 별도로 선택하세요.</div>
                     </div>
                   </details>
-                  <details className="inspector-accordion slot-accordion">
+                  <details className="inspector-accordion slot-accordion" data-inspector-search-group="basic" data-search-keywords="이름 lore 설명 툴팁 tooltip name description placeholder 자동 갱신">
                     <summary><div className="inspector-accordion-heading"><strong>5. 마우스를 올렸을 때 보이는 정보</strong><span>아이템 이름·설명과 툴팁 표시 여부를 정합니다.</span></div></summary>
                     <div className="inspector-accordion-body">
                   <label className="inspector-checkbox">
@@ -1892,7 +1876,7 @@ function InspectorPanelComponent({
                   <div className="inspector-tip">표시 이름과 Lore에 입력한 플레이스홀더 값을 메뉴 갱신 주기에 맞춰 다시 계산합니다. GUI 기본 정보에서 갱신 간격을 설정하세요. PlaceholderAPI 플레이스홀더를 사용한다면 PlaceholderAPI와 해당 확장 플러그인이 필요합니다.</div>
                     </div>
                   </details>
-                  <details className="inspector-accordion slot-accordion">
+                  <details className="inspector-accordion slot-accordion" data-inspector-search-group="basic" data-search-keywords="효과 인챈트 물약 포션 반짝임 enchantment potion effect glint">
                     <summary><div className="inspector-accordion-heading"><strong>6. 효과와 인챈트</strong><span>포션 효과, 인챈트, 반짝임을 설정합니다.</span></div></summary>
                     <div className="inspector-accordion-body">
                   <div className="inspector-item-enchantments">
@@ -1920,7 +1904,7 @@ function InspectorPanelComponent({
                   </div>
                     </div>
                   </details>
-                  <details className="inspector-accordion slot-accordion">
+                  <details className="inspector-accordion slot-accordion" data-inspector-search-group="basic" data-search-keywords="툴팁 숨기기 정보 item flags hide tooltip hide attributes enchants">
                     <summary><div className="inspector-accordion-heading"><strong>7. 툴팁에서 숨길 정보</strong><span>공격력, 인챈트 등 마우스를 올렸을 때 표시되는 세부 정보를 숨깁니다.</span></div></summary>
                     <div className="inspector-accordion-body">
                   <div className="inspector-item-flags">
@@ -2027,7 +2011,7 @@ function InspectorPanelComponent({
                   <h3>아이템 표시 조건과 추가 설정</h3>
                   <p className="inspector-section-description">아이템을 누구에게 보여줄지 먼저 정하고, 필요할 때만 조건별 대체 아이템이나 GUI 종류별 설정을 추가하세요. 기본 표시 상태로 충분하다면 아래 설정은 비워 두어도 됩니다.</p>
 
-                  <details className="inspector-accordion slot-accordion" open>
+                  <details className="inspector-accordion slot-accordion" open data-inspector-search-group="advanced" data-search-keywords="권한 표시 조건 플레이스홀더 돈 아이템 경험치 permission view requirement placeholder money item exp">
                     <summary>
                       <div className="inspector-accordion-heading">
                         <strong>1. 누구에게 이 아이템을 보여줄까요?</strong>
@@ -2087,7 +2071,7 @@ function InspectorPanelComponent({
                     </div>
                   </details>
 
-                  <details className="inspector-accordion slot-accordion">
+                  <details className="inspector-accordion slot-accordion" data-inspector-search-group="advanced" data-search-keywords="대체 아이템 다른 아이템 alternate item variant 조건별 표시">
                     <summary>
                       <div className="inspector-accordion-heading">
                         <strong>2. 조건에 따라 다른 아이템 보여주기</strong>
@@ -2103,11 +2087,11 @@ function InspectorPanelComponent({
                     </div>
                   </details>
 
-                  <details className="inspector-accordion slot-accordion">
+                  <details className="inspector-accordion slot-accordion" data-inspector-search-group="advanced" data-search-keywords={document.kind === "shop" ? "가격 구매 판매 통화 price buy sell currency" : document.kind === "upgrade" ? "가격 강화 비용 통화 성공 확률 price upgrade cost currency success rate" : document.kind === "collection" ? "도감 항목 도감 카테고리 collection key category" : document.kind === "quest" ? "퀘스트 진행도 보상 quest progress reward" : document.kind === "crafting" ? "제작 재료 결과 수량 recipe result amount" : document.kind === "storage" ? "저장 페이지 storage page" : document.kind === "menu" ? "연결 페이지 destination page" : "목표 수치 보상 achievement target reward"}>
                     <summary>
                       <div className="inspector-accordion-heading">
                         <strong>3. 이 GUI 종류에서만 쓰는 설정</strong>
-                        <span>상점 가격, 퀘스트 ID, 도감 항목 등 현재 프로젝트 유형에 맞는 추가 값입니다.</span>
+                        <span>{document.kind === "shop" ? "구매·판매 가격과 통화 종류를 설정합니다." : document.kind === "upgrade" ? "강화 비용, 통화와 성공 확률을 설정합니다." : document.kind === "collection" ? "도감 항목 ID와 카테고리를 설정합니다." : document.kind === "quest" ? "퀘스트 ID, 진행도와 보상을 설정합니다." : document.kind === "crafting" ? "필요 재료와 결과 수량을 설정합니다." : document.kind === "storage" ? "저장 페이지를 설정합니다." : document.kind === "menu" ? "연결할 페이지를 설정합니다." : "현재 GUI 유형의 전용 속성을 설정합니다."}</span>
                       </div>
                     </summary>
                     <div className="inspector-accordion-body">
