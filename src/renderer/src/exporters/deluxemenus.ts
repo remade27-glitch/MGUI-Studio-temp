@@ -1853,7 +1853,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     document.openRequirementNearZ,
     document.openRequirementNearDistance
   ];
-  const hasAnyNearValue = rawNearWorld.length > 0 || nearValues.some((value) => value !== undefined);
+  const hasAnyNearValue = rawNearWorld.length > 0 || nearValues.some((value) => value !== undefined) || document.openRequirementNearNot === true;
   if (hasAnyNearValue) {
     const [nearX, nearY, nearZ, nearDistance] = nearValues.map(Number);
     const validNearCoordinates = nearValues.every((value) => value !== undefined && Number.isFinite(Number(value))) &&
@@ -1866,7 +1866,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     } else {
       openRequirementLines.push(
         "    mgui_open_near:",
-        '      type: "is near"',
+        "      type: " + quoteYaml(document.openRequirementNearNot === true ? "!is near" : "is near"),
         "      location: " + quoteYaml([rawNearWorld, nearX, nearY, nearZ].join(",")),
         "      distance: " + String(nearDistance)
       );
