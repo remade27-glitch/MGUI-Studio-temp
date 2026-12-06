@@ -2174,7 +2174,15 @@ function InspectorPanelComponent({
                 onChange={(event) => onDocumentChange({ openRequirementNearDistance: event.target.value === "" ? undefined : Math.max(0, Math.min(1000000, Number(event.target.value) || 0)) })}
               />
             </Field>
-            <div className="inspector-tip">플레이어가 지정한 월드의 좌표에서 설정한 블록 거리 이내에 있을 때만 GUI를 열 수 있습니다. 월드와 X·Y·Z 좌표, 거리를 모두 입력해야 적용됩니다.</div>
+            <label className="inspector-checkbox">
+              <input
+                type="checkbox"
+                checked={document.openRequirementNearNot === true}
+                onChange={(event) => onDocumentChange({ openRequirementNearNot: event.target.checked })}
+              />
+              기준 위치에서 설정 거리 밖에 있을 때만 GUI 열기 허용
+            </label>
+            <div className="inspector-tip">기본은 지정한 위치에서 설정한 블록 거리 이내일 때 통과합니다. 체크하면 반대로 그 거리 밖에 있을 때 통과합니다. 월드와 X·Y·Z 좌표, 거리를 모두 입력해야 적용됩니다.</div>
             <Field label="GUI 열기 JavaScript 조건 (선택)">
               <textarea
                 rows={3}
