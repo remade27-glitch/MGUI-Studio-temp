@@ -1191,10 +1191,67 @@ function InspectorPanelComponent({
   const fontInputRef = useRef<HTMLInputElement>(null);
   const fontOptions = getGuiFontOptions(document.customFonts ?? []);
   const [activeTab, setActiveTab] = useState<"basic" | "actions" | "advanced">("basic");
+  const [settingsSearch, setSettingsSearch] = useState("");
+  const [settingsSearchCount, setSettingsSearchCount] = useState<number | null>(null);
+  const settingsScrollRef = useRef<HTMLDivElement>(null);
+
   // When the user selects another item, always open its Basic Info tab first.
   useEffect(() => {
     if (slot) setActiveTab("basic");
   }, [slot?.id]);
+
+  // Filter setting groups in the currently visible inspector panel.
+  useEffect(() => {
+    const root = settingsScrollRef.current;
+    if (!root) return;
+
+    const query = settingsSearch.trim().toLocaleLowerCase();
+    const selector = [
+      ".inspector-accordion",
+      ".click-action-card",
+      ".inspector-section",
+      ".inspector-subsection",
+      ".inspector-item-enchantments",
+      ".inspector-item-flags",
+      ".alternate-item-card"
+    ].join(", ");
+    const groups = Array.from(root.querySelectorAll<HTMLElement>(selector));
+
+    if (!query) {
+      groups.forEach((element) => { element.hidden = false; });
+      setSettingsSearchCount(null);
+      return;
+    }
+
+    const matchingGroups = new Set<HTMLElement>();
+    for (const element of groups) {
+      const controls = Array.from(element.querySelectorAll<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(
+        "input, textarea, select"
+      ));
+      const searchableText = [
+        element.textContent ?? "",
+        ...controls.flatMap((control) => [
+          control.getAttribute("placeholder") ?? "",
+          control.getAttribute("title") ?? "",
+          control.getAttribute("aria-label") ?? ""
+        ])
+      ].join(" ").toLocaleLowerCase();
+      const matches = searchableText.includes(query);
+
+      element.hidden = !matches;
+      if (matches) {
+        matchingGroups.add(element);
+        if (element instanceof HTMLDetailsElement) element.open = true;
+      }
+    }
+
+    // Count the most specific matching groups to avoid counting every parent twice.
+    const resultCount = Array.from(matchingGroups).filter((element) => {
+      const descendants = Array.from(element.querySelectorAll<HTMLElement>(selector));
+      return !descendants.some((child) => matchingGroups.has(child));
+    }).length;
+    setSettingsSearchCount(resultCount);
+  }, [settingsSearch, activeTab, slot?.id, textElement?.id, designObject?.id]);
   const updateExtra = (extra: SlotExtra) => onSlotChange({ extra });
   const otherButtonSlotIndices = new Set<number>(document.designObjects.flatMap((object) =>
     object.kind === "button" && object.id !== designObject?.id ? object.slotIndices : []
@@ -1237,8 +1294,38 @@ function InspectorPanelComponent({
         </div>
       </details>
 
+      <div className="inspector-search">
+        <label htmlFor="inspector-settings-search">속성 설정 검색</label>
+        <div className="inspector-search-control">
+          <input
+            id="inspector-settings-search"
+            type="search"
+            value={settingsSearch}
+            onChange={(event) => setSettingsSearch(event.target.value)}
+            placeholder="예: 가격, Lore, 권한, CustomModelData"
+            autoComplete="off"
+            spellCheck={false}
+          />
+          <button
+            type="button"
+            disabled={!settingsSearch}
+            onClick={() => setSettingsSearch("")}
+            aria-label="검색어 지우기"
+          >
+            지우기
+          </button>
+        </div>
+        <p>
+          {settingsSearch.trim()
+            ? settingsSearchCount === 0
+              ? "현재 화면에서 일치하는 설정을 찾지 못했습니다. 다른 탭도 확인해 보세요."
+              : `현재 화면에서 관련 설정 ${settingsSearchCount ?? 0}곳을 찾았습니다.`
+            : "설정 이름, 설명, 영문 키워드로 검색할 수 있습니다."}
+        </p>
+      </div>
+
       {designObject && !slot && !textElement ? (
-        <div className="inspector-scroll">
+        <div className="inspector-scroll" ref={settingsScrollRef}>
             <PlaceholderUpdateIntervalSettings
               value={document.updateInterval ?? 10}
               onChange={(value) => onDocumentChange({ updateInterval: value })}
@@ -1381,7 +1468,7 @@ function InspectorPanelComponent({
           <div className="inspector-section"><button className="toolbar-button danger block" onClick={onDesignObjectDelete}>디자인 객체 삭제</button></div>
         </div>
       ) : textElement && !slot ? (
-        <div className="inspector-scroll">
+        <div className="inspector-scroll" ref={settingsScrollRef}>
             <PlaceholderUpdateIntervalSettings
               value={document.updateInterval ?? 10}
               onChange={(value) => onDocumentChange({ updateInterval: value })}
@@ -1481,7 +1568,7 @@ function InspectorPanelComponent({
             <button className={activeTab === "actions" ? "active" : ""} onClick={() => setActiveTab("actions")}>클릭했을 때</button>
             <button className={activeTab === "advanced" ? "active" : ""} onClick={() => setActiveTab("advanced")}>표시 조건·추가 설정</button>
           </div>
-          <div className={`inspector-scroll inspector-slot-tab inspector-slot-tab-${activeTab}`}>
+          <div className={`inspector-scroll inspector-slot-tab inspector-slot-tab-${activeTab}`} ref={settingsScrollRef}>
             {activeTab === "basic" ? (
               <InspectorGuide title="아이템을 슬롯에 배치하고 모양을 정하는 곳입니다.">
                 먼저 슬롯 번호와 아이템 종류(Material)를 정하세요. 그다음 이름과 설명을 꾸미면 기본 설정은 끝납니다. 나머지 항목은 특별한 아이템을 만들 때만 사용해도 됩니다.
@@ -2019,7 +2106,7 @@ function InspectorPanelComponent({
           </div>
         </>
       ) : (
-        <div className="inspector-scroll">
+        <div className="inspector-scroll" ref={settingsScrollRef}>
             <PlaceholderUpdateIntervalSettings
               value={document.updateInterval ?? 10}
               onChange={(value) => onDocumentChange({ updateInterval: value })}
