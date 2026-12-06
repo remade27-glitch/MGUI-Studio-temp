@@ -655,7 +655,10 @@ function App() {
 
   const clearBulkSlotSelection = useCallback(() => {
     setBulkSelectedSlotIds([]);
-    setNotice("다중 슬롯 선택을 해제했습니다.");
+    setSelectedSlotId(null);
+    setSelectedTextId(null);
+    setSelectedObjectId(null);
+    setNotice("다중 선택과 현재 슬롯 선택을 모두 해제했습니다.");
   }, []);
 
   const deleteBulkSelectedSlots = useCallback(() => {
@@ -1710,6 +1713,15 @@ function App() {
                   placeholder="이름, Material ID, 슬롯 번호, Lore 검색"
                   aria-label="슬롯 목록 검색"
                 />
+                {slotListSearch.trim() && (
+                  <button
+                    type="button"
+                    className="slot-search-select-results"
+                    onClick={selectFilteredSlotsForBulk}
+                    disabled={filteredSlotList.length === 0}
+                    title="현재 검색 결과만 선택합니다."
+                  >검색 결과 선택</button>
+                )}
                 <button
                   type="button"
                   onClick={() => setSlotListSearch("")}
@@ -1723,20 +1735,20 @@ function App() {
                   <span>{bulkSelectedSlotIds.length}개 선택</span>
                 </div>
                 <div className="slot-bulk-toolbar-actions">
-                  {slotListSearch.trim() ? (
-                    <button type="button" onClick={selectFilteredSlotsForBulk} disabled={filteredSlotList.length === 0}>검색 결과 선택</button>
-                  ) : (
-                    <button type="button" onClick={selectAllSlotsForBulk} disabled={document.slots.length === 0}>전체 선택</button>
-                  )}
+                  <button type="button" onClick={selectAllSlotsForBulk} disabled={document.slots.length === 0}>전체 선택</button>
                   <button
                     type="button"
                     onClick={invertFilteredSlotSelection}
                     disabled={filteredSlotList.length === 0}
                     title="현재 표시된 슬롯의 선택 상태를 반전합니다."
                   >선택 반전</button>
-                  <button type="button" onClick={clearBulkSlotSelection} disabled={bulkSelectedSlotIds.length === 0}>선택 해제</button>
+                  <button
+                    type="button"
+                    onClick={clearBulkSlotSelection}
+                    disabled={bulkSelectedSlotIds.length === 0 && !selectedSlotId && !selectedTextId && !selectedObjectId}
+                  >선택 해제</button>
                 </div>
-                <small className="slot-selection-shortcuts">단축키: Ctrl+A 전체/검색 결과 선택 · Esc 선택 해제</small>
+                <small className="slot-selection-shortcuts">전체 선택은 검색어와 관계없이 모든 슬롯에 적용 · 선택 반전은 현재 표시된 슬롯에 적용</small>
               </div>
               <details className="slot-bulk-tools">
                 <summary>
