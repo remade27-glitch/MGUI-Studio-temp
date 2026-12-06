@@ -1790,6 +1790,15 @@ button:disabled { opacity: .4; cursor: not-allowed; }
   border-color: #82909d;
   background: #38434e;
 }
+.slot-list-search-row .slot-search-select-results {
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: 0 7px;
+  color: #c3d9ee;
+  border-color: #526b84;
+  background: #2b3c4e;
+  font-size: 9px;
+}
 .slot-list-search-row button:disabled {
   opacity: .4;
   cursor: default;
