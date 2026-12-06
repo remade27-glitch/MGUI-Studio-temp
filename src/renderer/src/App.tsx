@@ -14,6 +14,7 @@ import {
   GUI_KINDS,
   GUI_KIND_LABELS,
   validateGuiDocument,
+  type ActionType,
   type GuiDocument,
   type GuiKind,
   type GuiSlot,
@@ -29,6 +30,62 @@ type CanvasTool = "select" | "place" | "text" | "merge" | "button" | "hide-slots
 type ItemCategory = "전체" | MinecraftItemCategory;
 
 const ITEM_CATEGORIES: ItemCategory[] = ["전체", "광물", "블록", "도구", "무기", "방어구", "음식", "재료", "레드스톤", "기타"];
+
+const BULK_CLICK_ACTION_GROUPS: Array<{ label: string; options: Array<{ value: ActionType; label: string }> }> = [
+  {
+    label: "기본 동작",
+    options: [
+      { value: "none", label: "동작 없음" },
+      { value: "player_command", label: "플레이어 명령어" },
+      { value: "console_command", label: "콘솔 명령어" },
+      { value: "open_gui", label: "GUI 열기" },
+      { value: "close_gui", label: "GUI 닫기" },
+      { value: "refresh_gui", label: "현재 GUI 새로고침" },
+      { value: "next_page", label: "다음 페이지" },
+      { value: "previous_page", label: "이전 페이지" }
+    ]
+  },
+  {
+    label: "메시지 및 화면 연출",
+    options: [
+      { value: "send_message", label: "메시지" },
+      { value: "broadcast_message", label: "전체 채팅 공지" },
+      { value: "actionbar_message", label: "액션바 메시지" },
+      { value: "show_title", label: "타이틀 표시" },
+      { value: "clear_title", label: "타이틀 지우기" },
+      { value: "play_sound", label: "플레이어 효과음" },
+      { value: "broadcast_world_sound", label: "월드 전체 효과음" },
+      { value: "play_particle", label: "파티클 효과" }
+    ]
+  },
+  {
+    label: "아이템 · 경제 · 경험치",
+    options: [
+      { value: "buy", label: "구매" },
+      { value: "sell", label: "판매" },
+      { value: "give_money", label: "돈 지급" },
+      { value: "take_money", label: "돈 차감" },
+      { value: "give_item", label: "아이템 지급" },
+      { value: "give_experience", label: "경험치 지급" },
+      { value: "give_potion_effect", label: "포션 효과 적용" },
+      { value: "clear_potion_effect", label: "포션 효과 제거" }
+    ]
+  },
+  {
+    label: "이동 · 쿨타임 · 플러그인",
+    options: [
+      { value: "teleport_player", label: "플레이어 이동" },
+      { value: "set_ephemeral_cooldown", label: "쿨타임 시작" },
+      { value: "craft", label: "제작 (외부 플러그인 필요)" },
+      { value: "claim_reward", label: "보상 수령 (외부 플러그인 필요)" },
+      { value: "upgrade", label: "강화 (외부 플러그인 필요)" }
+    ]
+  }
+];
+
+const BULK_ACTIONS_WITHOUT_VALUE: ActionType[] = [
+  "none", "close_gui", "refresh_gui", "clear_title", "buy", "sell", "craft", "claim_reward", "upgrade"
+];
 const INITIAL_ITEM_WINDOW = 90;
 const ITEM_TEXTURE_BATCH_SIZE = 48;
 const MAX_CUSTOM_FONT_BYTES = 8 * 1024 * 1024;
@@ -214,6 +271,8 @@ function App() {
   const [bulkAmountInput, setBulkAmountInput] = useState("1");
   const [bulkDisplayNameInput, setBulkDisplayNameInput] = useState("");
   const [bulkLoreInput, setBulkLoreInput] = useState("");
+  const [bulkLeftClickType, setBulkLeftClickType] = useState<ActionType>("none");
+  const [bulkLeftClickValue, setBulkLeftClickValue] = useState("");
   const [activeTool, setActiveTool] = useState<CanvasTool>("select");
   const [showSlotNumbers, setShowSlotNumbers] = useState(false);
   const [showHiddenSlotGuides, setShowHiddenSlotGuides] = useState(true);
@@ -823,6 +882,37 @@ function App() {
         : `선택한 슬롯 ${selectedSlots.length}개의 설명을 모두 지웠습니다.`
     );
   }, [bulkLoreInput, bulkSelectedSlotIds, document.slots]);
+
+  const applyLeftClickActionToBulkSelectedSlots = useCallback(() => {
+    const selectedIds = new Set(bulkSelectedSlotIds);
+    const selectedSlots = document.slots.filter((slot) => selectedIds.has(slot.id));
+    if (selectedSlots.length === 0 || selectedSlots.length !== selectedIds.size) {
+      setNotice("선택 목록과 현재 슬롯이 일치하지 않습니다. 선택을 해제하고 다시 시도해 주세요.");
+      return;
+    }
+
+    const actionValue = BULK_ACTIONS_WITHOUT_VALUE.includes(bulkLeftClickType)
+      ? ""
+      : bulkLeftClickValue;
+    setDocument((current) => ({
+      ...current,
+      slots: current.slots.map((slot) =>
+        selectedIds.has(slot.id)
+          ? { ...slot, leftClickActionType: bulkLeftClickType, leftClickActionValue: actionValue }
+          : slot
+      ),
+      updatedAt: new Date().toISOString()
+    }));
+
+    const actionLabel = BULK_CLICK_ACTION_GROUPS
+      .flatMap((group) => group.options)
+      .find((option) => option.value === bulkLeftClickType)?.label ?? "좌클릭 동작";
+    setNotice(
+      bulkLeftClickType === "none"
+        ? `선택 슬롯 ${selectedSlots.length}개의 좌클릭 동작을 해제했습니다.`
+        : `${actionLabel} 동작을 선택 슬롯 ${selectedSlots.length}개에 적용했습니다.`
+    );
+  }, [bulkLeftClickType, bulkLeftClickValue, bulkSelectedSlotIds, document.slots]);
 
   const duplicateSelectedSlot = useCallback(() => {
     const source = document.slots.find((slot) => slot.id === selectedSlotId);
@@ -1559,7 +1649,7 @@ function App() {
               <details className="slot-bulk-tools">
                 <summary>
                   <span>일괄 편집 도구</span>
-                  <span className="slot-bulk-tools-count">4개</span>
+                  <span className="slot-bulk-tools-count">5개</span>
                 </summary>
                 <div className="slot-bulk-tools-body">
               <div className="slot-bulk-material">
@@ -1655,6 +1745,72 @@ function App() {
                   disabled={bulkSelectedSlotIds.length === 0}
                 >선택 슬롯 {bulkSelectedSlotIds.length}개에 설명 적용</button>
                 <span className="slot-bulk-material-note">한 줄마다 Lore 한 항목으로 적용합니다. 입력을 비우고 적용하면 기존 설명을 모두 지웁니다.</span>
+              </div>
+              <div className="slot-bulk-material slot-bulk-action">
+                <div className="slot-bulk-material-heading">
+                  <strong>좌클릭 동작 일괄 변경</strong>
+                  <span>선택 슬롯에 공통 적용</span>
+                </div>
+                <label className="slot-bulk-action-field">
+                  <span>실행할 동작</span>
+                  <select
+                    className="slot-bulk-action-select"
+                    value={bulkLeftClickType}
+                    onChange={(event) => {
+                      setBulkLeftClickType(event.target.value as ActionType);
+                      setBulkLeftClickValue("");
+                    }}
+                    aria-label="일괄 적용할 좌클릭 동작"
+                  >
+                    {BULK_CLICK_ACTION_GROUPS.map((group) => (
+                      <optgroup key={group.label} label={group.label}>
+                        {group.options.map((option) => (
+                          <option key={option.value} value={option.value}>{option.label}</option>
+                        ))}
+                      </optgroup>
+                    ))}
+                  </select>
+                </label>
+                {BULK_ACTIONS_WITHOUT_VALUE.includes(bulkLeftClickType) ? (
+                  <span className="slot-bulk-material-note">
+                    {bulkLeftClickType === "none"
+                      ? "적용하면 선택한 슬롯의 기존 좌클릭 동작이 해제됩니다."
+                      : "이 동작은 별도의 입력값이 필요하지 않습니다."}
+                  </span>
+                ) : (
+                  <label className="slot-bulk-action-field">
+                    <span>실행 값</span>
+                    <textarea
+                      className="slot-bulk-action-value"
+                      rows={2}
+                      maxLength={2048}
+                      value={bulkLeftClickValue}
+                      onChange={(event) => setBulkLeftClickValue(event.target.value)}
+                      placeholder={
+                        bulkLeftClickType === "player_command" ? "예: warp spawn"
+                        : bulkLeftClickType === "console_command" ? "예: give %player_name% diamond 1"
+                        : bulkLeftClickType === "open_gui" ? "예: shop_main"
+                        : bulkLeftClickType === "next_page" ? "예: shop_page_2"
+                        : bulkLeftClickType === "previous_page" ? "예: shop_page_1"
+                        : bulkLeftClickType === "give_item" ? "예: DIAMOND 3"
+                        : bulkLeftClickType === "give_experience" ? "예: 100 points 또는 5 levels"
+                        : bulkLeftClickType === "teleport_player" ? "예: 100 64 -20"
+                        : "선택한 동작에 필요한 값을 입력하세요."
+                      }
+                      aria-label="일괄 적용할 좌클릭 동작 실행 값"
+                    />
+                  </label>
+                )}
+                <button
+                  type="button"
+                  className="toolbar-button block slot-bulk-apply"
+                  onClick={applyLeftClickActionToBulkSelectedSlots}
+                  disabled={
+                    bulkSelectedSlotIds.length === 0
+                    || (!BULK_ACTIONS_WITHOUT_VALUE.includes(bulkLeftClickType) && !bulkLeftClickValue.trim())
+                  }
+                >선택 슬롯 {bulkSelectedSlotIds.length}개에 좌클릭 동작 적용</button>
+                <span className="slot-bulk-material-note">우클릭·Shift 클릭·가운데 클릭 동작과 기존 클릭 권한 및 조건은 변경하지 않습니다.</span>
               </div>
               </div>
               </details>
