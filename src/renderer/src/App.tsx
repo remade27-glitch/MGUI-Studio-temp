@@ -1560,7 +1560,35 @@ function App() {
       </div>
 
       <div className="workspace">
-        <aside className="explorer-panel">
+        <aside
+          className="explorer-panel"
+          onKeyDown={(event) => {
+            if (leftTab !== "slots") return;
+            const target = event.target;
+            if (!(target instanceof HTMLElement)) return;
+            const tagName = target.tagName;
+            const isTextEntry =
+              tagName === "TEXTAREA"
+              || tagName === "SELECT"
+              || (tagName === "INPUT" && ["text", "search", "number", "password", "email", "url", "tel"].includes((target as HTMLInputElement).type))
+              || target.isContentEditable
+              || target.closest('[contenteditable="true"]') !== null;
+            if (isTextEntry) return;
+
+            if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "a") {
+              event.preventDefault();
+              if (slotListSearch.trim()) selectFilteredSlotsForBulk();
+              else selectAllSlotsForBulk();
+              return;
+            }
+
+            if (event.key === "Escape" && bulkSelectedSlotIds.length > 0) {
+              event.preventDefault();
+              clearBulkSlotSelection();
+              setNotice("다중 슬롯 선택을 해제했습니다.");
+            }
+          }}
+        >
           <div className="panel-title-row">
             <strong>프로젝트 탐색기</strong>
             <span>{GUI_KIND_LABELS[document.kind]}</span>
@@ -1700,6 +1728,7 @@ function App() {
                   >선택 반전</button>
                   <button type="button" onClick={clearBulkSlotSelection} disabled={bulkSelectedSlotIds.length === 0}>선택 해제</button>
                 </div>
+                <small className="slot-selection-shortcuts">단축키: Ctrl+A 전체/검색 결과 선택 · Esc 선택 해제</small>
               </div>
               <details className="slot-bulk-tools">
                 <summary>
