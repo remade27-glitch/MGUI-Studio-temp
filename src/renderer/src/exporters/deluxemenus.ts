@@ -1998,6 +1998,112 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       );
     }
   }
+  const parsePerRequirementOpenCommands = (
+    rawCommands: string[] | undefined,
+    label: string
+  ): Map<string, string[]> => {
+    const grouped = new Map<string, string[]>();
+    const source = Array.isArray(rawCommands) ? rawCommands : [];
+    let acceptedCount = 0;
+    for (const rawLine of source) {
+      const line = typeof rawLine === "string" ? rawLine.trim() : "";
+      if (!line) continue;
+      const separator = line.indexOf("|");
+      if (separator <= 0) {
+        warnings.push(label + " 명령어는 '조건키|[message] 내용' 형식으로 입력해 주세요. 잘못된 줄은 제외했습니다.");
+        continue;
+      }
+      const requirementKey = line.slice(0, separator).trim();
+      const command = line.slice(separator + 1).trim();
+      if (!/^[A-Za-z0-9_-]{1,64}$/.test(requirementKey)) {
+        warnings.push(label + " 명령어의 조건키는 영문·숫자·밑줄·하이픈으로 64자 이내로 입력해 주세요.");
+        continue;
+      }
+      const closingBracket = command.indexOf("]");
+      if (!command.startsWith("[") || closingBracket < 2) {
+        warnings.push(label + " 명령어는 [message] 내용처럼 DeluxeMenus 액션 형식으로 입력해 주세요. 잘못된 줄은 제외했습니다.");
+        continue;
+      }
+      if (command.length > 512) {
+        warnings.push(label + " 액션은 한 줄 512자 이내로 입력해 주세요. 긴 줄은 제외했습니다.");
+        continue;
+      }
+      if (acceptedCount >= 64) {
+        warnings.push(label + " 명령어는 최대 64줄까지만 내보냅니다.");
+        break;
+      }
+      const commands = grouped.get(requirementKey) ?? [];
+      commands.push(command);
+      grouped.set(requirementKey, commands);
+      acceptedCount += 1;
+    }
+    return grouped;
+  };
+
+  const perRequirementDenyCommands = parsePerRequirementOpenCommands(
+    document.openRequirementPerRuleDenyCommands,
+    "개별 조건 실패"
+  );
+  const perRequirementSuccessCommands = parsePerRequirementOpenCommands(
+    document.openRequirementPerRuleSuccessCommands,
+    "개별 조건 성공"
+  );
+  const existingOpenRequirementKeys = new Set(
+    openRequirementLines
+      .map((line) => line.match(/^    ([A-Za-z0-9_-]+):$/)?.[1])
+      .filter((key): key is string => typeof key === "string")
+  );
+  for (const key of perRequirementDenyCommands.keys()) {
+    if (!existingOpenRequirementKeys.has(key)) {
+      warnings.push("개별 조건 실패 명령어의 조건키 '" + key + "'에 해당하는 GUI 열기 조건이 없어 제외했습니다.");
+    }
+  }
+  for (const key of perRequirementSuccessCommands.keys()) {
+    if (!existingOpenRequirementKeys.has(key)) {
+      warnings.push("개별 조건 성공 명령어의 조건키 '" + key + "'에 해당하는 GUI 열기 조건이 없어 제외했습니다.");
+    }
+  }
+
+  if (perRequirementDenyCommands.size > 0 || perRequirementSuccessCommands.size > 0) {
+    const linesWithPerRequirementCommands: string[] = [];
+    let index = 0;
+    while (index < openRequirementLines.length) {
+      const header = openRequirementLines[index];
+      const match = header.match(/^    ([A-Za-z0-9_-]+):$/);
+      if (!match) {
+        linesWithPerRequirementCommands.push(header);
+        index += 1;
+        continue;
+      }
+      const requirementKey = match[1];
+      linesWithPerRequirementCommands.push(header);
+      index += 1;
+      while (
+        index < openRequirementLines.length &&
+        !/^    [A-Za-z0-9_-]+:$/.test(openRequirementLines[index])
+      ) {
+        linesWithPerRequirementCommands.push(openRequirementLines[index]);
+        index += 1;
+      }
+
+      const successCommands = perRequirementSuccessCommands.get(requirementKey) ?? [];
+      if (successCommands.length > 0) {
+        linesWithPerRequirementCommands.push("      success_commands:");
+        for (const command of successCommands) {
+          linesWithPerRequirementCommands.push("        - " + quoteYaml(command));
+        }
+      }
+      const denyCommands = perRequirementDenyCommands.get(requirementKey) ?? [];
+      if (denyCommands.length > 0) {
+        linesWithPerRequirementCommands.push("      deny_commands:");
+        for (const command of denyCommands) {
+          linesWithPerRequirementCommands.push("        - " + quoteYaml(command));
+        }
+      }
+    }
+    openRequirementLines.splice(0, openRequirementLines.length, ...linesWithPerRequirementCommands);
+  }
+
   const rawOpenRequirementMinimum = document.openRequirementMinimum;
   const openRequirementBlockCount = openRequirementLines.filter((line) => /^    [A-Za-z0-9_-]+:$/.test(line)).length;
   const validOpenRequirementMinimum = rawOpenRequirementMinimum !== undefined &&
