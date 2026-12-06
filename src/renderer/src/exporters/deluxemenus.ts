@@ -1013,13 +1013,18 @@ function applyConfiguredClickRequirements(
       )
     );
   const emittedCount = emittedRequirementIndices.length;
-  if (emittedCount === 0) return current;
+  if (emittedCount === 0) {
+    warnings.push(
+      `슬롯 ${slot.slotIndex}: ${sideSettingsLabel(side)}에 설정한 조건을 유효한 형태로 내보낼 수 없어 해당 클릭 동작을 내보내지 않았습니다.`
+    );
+    return { ...current, commands: [], requirementLines: [] };
+  }
 
   if (minimum > emittedCount) {
     warnings.push(
-      `슬롯 ${slot.slotIndex}: ${sideSettingsLabel(side)} 최소 통과 조건 ${minimum}개 중 실제로 내보낼 수 있는 조건은 ${emittedCount}개뿐입니다. 유효한 조건을 모두 필수 조건으로 내보냈습니다.`
+      `슬롯 ${slot.slotIndex}: ${sideSettingsLabel(side)} 최소 통과 조건은 ${minimum}개이지만 유효한 조건은 ${emittedCount}개뿐이어서 해당 클릭 동작을 내보내지 않았습니다.`
     );
-    return current;
+    return { ...current, commands: [], requirementLines: [] };
   }
   if (minimum >= emittedCount) return current;
 
