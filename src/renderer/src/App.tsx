@@ -1508,6 +1508,26 @@ function App() {
                 <button className="toolbar-button block" onClick={() => selectedSlot && toggleHiddenSlots([selectedSlot.slotIndex])} disabled={!selectedSlot}>
                   {selectedSlot && document.canvas.hiddenSlotIndices.includes(selectedSlot.slotIndex) ? "선택 슬롯 복원" : "선택 슬롯 가리기"}
                 </button>
+                <button
+                  className="toolbar-button block"
+                  onClick={() => {
+                    const selectedIds = new Set(bulkSelectedSlotIds);
+                    const selectedIndices = document.slots
+                      .filter((slot) => selectedIds.has(slot.id))
+                      .map((slot) => slot.slotIndex);
+                    toggleHiddenSlots(selectedIndices);
+                  }}
+                  disabled={bulkSelectedSlotIds.length === 0}
+                >
+                  {(() => {
+                    const selectedIds = new Set(bulkSelectedSlotIds);
+                    const selectedSlots = document.slots.filter((slot) => selectedIds.has(slot.id));
+                    const hasVisibleSlot = selectedSlots.some((slot) => !document.canvas.hiddenSlotIndices.includes(slot.slotIndex));
+                    return hasVisibleSlot
+                      ? `선택 슬롯 ${selectedSlots.length}개 가리기`
+                      : `선택 슬롯 ${selectedSlots.length}개 복원`;
+                  })()}
+                </button>
                 <button className="toolbar-button block" onClick={restoreAllHiddenSlots} disabled={document.canvas.hiddenSlotIndices.length === 0}>가린 슬롯 모두 복원</button>
                 <button className="toolbar-button block danger" onClick={deleteSelectedSlot} disabled={!selectedSlot}>선택 슬롯 삭제</button>
                 <button className="toolbar-button block danger" onClick={deleteBulkSelectedSlots} disabled={bulkSelectedSlotIds.length === 0}>선택한 슬롯 {bulkSelectedSlotIds.length}개 삭제</button>
