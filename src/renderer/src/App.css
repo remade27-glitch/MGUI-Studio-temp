@@ -432,3 +432,173 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .slot-accordion .inspector-accordion-body > .inspector-section { margin: 0; padding: 0; border: 0; background: transparent; }
 .slot-accordion .inspector-accordion-body > .inspector-section > h3 { margin-top: 0; font-size: 10px; }
 .slot-accordion .inspector-tip { margin-top: 6px; margin-bottom: 10px; }
+
+/* v10: distinct, guided click-action editor */
+.click-actions-editor {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+.click-action-card {
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid #40536a;
+  border-radius: 7px;
+  background: #151d27;
+}
+.click-action-card > summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 54px;
+  padding: 10px 12px;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+.click-action-card > summary::-webkit-details-marker { display: none; }
+.click-action-card > summary::after {
+  content: "+";
+  flex: 0 0 auto;
+  margin-left: 2px;
+  color: #a9bfd8;
+  font-size: 18px;
+  line-height: 1;
+}
+.click-action-card[open] > summary {
+  border-bottom: 1px solid #40536a;
+  background: #233246;
+}
+.click-action-card[open] > summary::after { content: "−"; }
+.click-action-summary-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+.click-action-summary-copy strong {
+  color: #e6eef8;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.click-action-summary-copy span {
+  color: #9eafc2;
+  font-size: 9px;
+  line-height: 1.45;
+}
+.click-action-current {
+  max-width: 42%;
+  padding: 5px 8px;
+  overflow: hidden;
+  border: 1px solid #47617d;
+  border-radius: 5px;
+  background: #172638;
+  color: #c7dcf2;
+  font-size: 9px;
+  line-height: 1.3;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.click-action-card-body {
+  display: grid;
+  gap: 12px;
+  padding: 12px;
+}
+.click-action-main {
+  display: grid;
+  gap: 10px;
+  padding: 10px;
+  border: 1px solid #34485d;
+  border-radius: 6px;
+  background: #1a2532;
+}
+.click-action-step {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.click-action-step > b {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 22px;
+  place-items: center;
+  border-radius: 50%;
+  background: #345777;
+  color: #f0f6fc;
+  font-size: 10px;
+}
+.click-action-step > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 3px;
+}
+.click-action-step strong {
+  color: #dbe7f4;
+  font-size: 10px;
+}
+.click-action-step span {
+  color: #9eafc2;
+  font-size: 9px;
+  line-height: 1.45;
+}
+.click-action-conditions {
+  overflow: hidden;
+  border: 1px solid #39495b;
+  border-radius: 6px;
+  background: #171f2a;
+}
+.click-action-conditions > summary {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px;
+  cursor: pointer;
+  list-style: none;
+}
+.click-action-conditions > summary::-webkit-details-marker { display: none; }
+.click-action-conditions > summary::after {
+  content: "선택 사항";
+  align-self: flex-start;
+  margin-top: 2px;
+  color: #8fa7c0;
+  font-size: 8px;
+}
+.click-action-conditions[open] > summary {
+  border-bottom: 1px solid #39495b;
+  background: #202b39;
+}
+.click-action-conditions > summary strong {
+  color: #dbe7f4;
+  font-size: 10px;
+}
+.click-action-conditions > summary span {
+  color: #9eafc2;
+  font-size: 9px;
+  line-height: 1.45;
+}
+.click-action-conditions-body {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+}
+.click-actions-help {
+  display: grid;
+  gap: 5px;
+  padding: 11px 12px;
+  border: 1px solid #3c536a;
+  border-radius: 6px;
+  background: #1b2938;
+}
+.click-actions-help strong {
+  color: #dceafa;
+  font-size: 10px;
+}
+.click-actions-help span {
+  color: #adbed1;
+  font-size: 9px;
+  line-height: 1.6;
+}
+
