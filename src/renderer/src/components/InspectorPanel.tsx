@@ -1481,7 +1481,7 @@ function InspectorPanelComponent({
             <button className={activeTab === "actions" ? "active" : ""} onClick={() => setActiveTab("actions")}>클릭했을 때</button>
             <button className={activeTab === "advanced" ? "active" : ""} onClick={() => setActiveTab("advanced")}>표시 조건·추가 설정</button>
           </div>
-          <div className="inspector-scroll">
+          <div className={`inspector-scroll inspector-slot-tab inspector-slot-tab-${activeTab}`}>
             {activeTab === "basic" ? (
               <InspectorGuide title="아이템을 슬롯에 배치하고 모양을 정하는 곳입니다.">
                 먼저 슬롯 번호와 아이템 종류(Material)를 정하세요. 그다음 이름과 설명을 꾸미면 기본 설정은 끝납니다. 나머지 항목은 특별한 아이템을 만들 때만 사용해도 됩니다.
@@ -2024,7 +2024,7 @@ function InspectorPanelComponent({
               value={document.updateInterval ?? 10}
               onChange={(value) => onDocumentChange({ updateInterval: value })}
             />
-          <div className="inspector-section">
+          <div className="inspector-section document-refresh-settings">
             <h3>GUI 자동 새로고침</h3>
             <label className="inspector-checkbox">
               <input
@@ -2049,7 +2049,7 @@ function InspectorPanelComponent({
             )}
             {document.refresh === true && <div className="inspector-tip">서버에서 지정한 초마다 GUI의 표시 조건을 다시 확인합니다. 너무 짧은 간격은 서버 부담을 높일 수 있으므로 기본 10초부터 조정하세요.</div>}
           </div>
-          <div className="inspector-section">
+          <div className="inspector-section document-settings">
             <h3>GUI 전체 설정</h3>
             <InspectorGuide title="현재 편집 중인 GUI 전체에 적용되는 설정입니다.">
               아래 항목은 슬롯 하나가 아니라 메뉴 전체에 적용됩니다. 처음에는 프로젝트 이름과 게임 안에 보일 제목만 정하고, 접근 제한이나 명령어가 필요할 때 해당 구역을 펼쳐 설정하세요.
