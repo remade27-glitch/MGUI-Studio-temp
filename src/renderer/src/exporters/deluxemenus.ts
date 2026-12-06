@@ -1000,9 +1000,6 @@ function applyConfiguredClickRequirements(
     current = applySingleConfiguredClickRequirement(current, side, slot, requirement, warnings, index);
   });
 
-  const minimum = Number(minimumRequirements);
-  if (!Number.isInteger(minimum) || minimum < 1) return current;
-
   // Invalid configured requirements are skipped above. Only count requirement
   // blocks that were actually emitted when calculating the optional threshold.
   const emittedRequirementIndices = configured
@@ -1019,6 +1016,9 @@ function applyConfiguredClickRequirements(
     );
     return { ...current, commands: [], requirementLines: [] };
   }
+
+  const minimum = Number(minimumRequirements);
+  if (!Number.isInteger(minimum) || minimum < 1) return current;
 
   if (minimum > emittedCount) {
     warnings.push(
