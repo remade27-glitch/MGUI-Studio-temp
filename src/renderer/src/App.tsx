@@ -724,6 +724,33 @@ function App() {
     setNotice(`선택한 슬롯 ${selectedSlots.length}개를 빈 슬롯 ${duplicatedSlots.map((slot) => slot.slotIndex).join(", ")}번에 복제했습니다.`);
   }, [bulkSelectedSlotIds, document.canvas.hiddenSlotIndices, document.canvas.showPlayerInventory, document.rows, document.slots]);
 
+  const applyMaterialToBulkSelectedSlots = useCallback(() => {
+    if (!activeMaterial) {
+      setNotice("먼저 왼쪽 아이템 목록에서 적용할 아이템을 선택해 주세요.");
+      return;
+    }
+
+    const selectedIds = new Set(bulkSelectedSlotIds);
+    const selectedSlots = document.slots.filter((slot) => selectedIds.has(slot.id));
+    if (selectedSlots.length === 0 || selectedSlots.length !== selectedIds.size) {
+      setNotice("선택 목록과 현재 슬롯이 일치하지 않습니다. 선택을 해제하고 다시 시도해 주세요.");
+      return;
+    }
+
+    setDocument((current) => ({
+      ...current,
+      slots: current.slots.map((slot) =>
+        selectedIds.has(slot.id) ? { ...slot, material: activeMaterial } : slot
+      ),
+      updatedAt: new Date().toISOString()
+    }));
+    const itemLabel = itemLabels[activeMaterial]
+      ?? itemLibrary.find((item) => item.material === activeMaterial)?.label
+      ?? activeMaterial;
+    setActiveTool("select");
+    setNotice(`${itemLabel}을(를) 선택한 슬롯 ${selectedSlots.length}개에 적용했습니다. 다른 슬롯 설정은 유지됩니다.`);
+  }, [activeMaterial, bulkSelectedSlotIds, document.slots, itemLabels, itemLibrary]);
+
 
   const duplicateSelectedSlot = useCallback(() => {
     const source = document.slots.find((slot) => slot.id === selectedSlotId);
@@ -1496,6 +1523,16 @@ function App() {
                   onClick={duplicateBulkSelectedSlots}
                   disabled={bulkSelectedSlotIds.length === 0}
                 >선택한 슬롯 {bulkSelectedSlotIds.length}개 복제</button>
+                <button
+                  className="toolbar-button block"
+                  onClick={applyMaterialToBulkSelectedSlots}
+                  disabled={bulkSelectedSlotIds.length === 0 || !activeMaterial}
+                  title={activeMaterial ? `현재 선택한 아이템: ${getItemLabel(activeMaterial)}` : "왼쪽 아이템 탭에서 먼저 아이템을 선택하세요."}
+                >
+                  {activeMaterial
+                    ? `선택 슬롯 ${bulkSelectedSlotIds.length}개에 ${getItemLabel(activeMaterial)} 적용`
+                    : "아이템 선택 후 일괄 변경"}
+                </button>
                 <div className="slot-bulk-move">
                   <span>선택 슬롯 함께 이동</span>
                   <div>
