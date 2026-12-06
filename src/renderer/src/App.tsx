@@ -809,7 +809,7 @@ function App() {
       return;
     }
 
-    const lore = bulkLoreInput.length > 0 ? bulkLoreInput.split("\\n") : [];
+    const lore = bulkLoreInput.length > 0 ? bulkLoreInput.split(String.fromCharCode(10)) : [];
     setDocument((current) => ({
       ...current,
       slots: current.slots.map((slot) =>
@@ -1639,7 +1639,7 @@ function App() {
                   maxLength={4096}
                   value={bulkLoreInput}
                   onChange={(event) => setBulkLoreInput(event.target.value)}
-                  placeholder={"&7첫 번째 설명\\n&f두 번째 설명"}
+                  placeholder="예: &7강화된 다이아몬드"
                   aria-label="선택 슬롯에 적용할 설명 Lore"
                 />
                 <button
