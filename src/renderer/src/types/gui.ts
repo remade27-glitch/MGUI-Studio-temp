@@ -113,6 +113,13 @@ export interface GuiClickRequirement {
   output: string;
   /** Required amount for money and item requirements. */
   amount: number;
+  /** Optional item display name required by item click requirements. */
+  itemName?: string;
+  itemLore?: string[];
+  itemNameContains?: boolean;
+  itemNameIgnoreCase?: boolean;
+  itemLoreContains?: boolean;
+  itemStrict?: boolean;
   /** When true, amount is a player level; otherwise it is total experience points. */
   level?: boolean;
   /** Regular expression used when type is "regex_matches". */
@@ -907,6 +914,12 @@ function normalizeGuiClickRequirements(value: unknown): GuiSlot["clickRequiremen
         input: typeof requirement.input === "string" ? requirement.input.slice(0, 256) : "",
         output: typeof requirement.output === "string" ? requirement.output.slice(0, 256) : "",
         amount: Number.isFinite(amountValue) ? Math.max(0, Math.min(1_000_000_000, amountValue)) : 1,
+        itemName: typeof requirement.itemName === "string" ? requirement.itemName.slice(0, 256) : "",
+        itemLore: Array.isArray(requirement.itemLore) ? requirement.itemLore.filter((line): line is string => typeof line === "string").slice(0, 32).map((line) => line.slice(0, 256)) : [],
+        itemNameContains: requirement.itemNameContains === true,
+        itemNameIgnoreCase: requirement.itemNameIgnoreCase === true,
+        itemLoreContains: requirement.itemLoreContains === true,
+        itemStrict: requirement.itemStrict === true,
         level: requirement.level === true,
         comparator,
         denyMessage: typeof requirement.denyMessage === "string" ? requirement.denyMessage.slice(0, 256) : ""
