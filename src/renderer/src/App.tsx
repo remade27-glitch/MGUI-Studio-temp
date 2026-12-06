@@ -283,6 +283,7 @@ function App() {
   const [bulkClickSide, setBulkClickSide] = useState<BulkClickSide>("left");
   const [bulkActionType, setBulkActionType] = useState<ActionType>("none");
   const [bulkActionValue, setBulkActionValue] = useState("");
+  const [bulkClickPermissionInput, setBulkClickPermissionInput] = useState("");
   const [activeTool, setActiveTool] = useState<CanvasTool>("select");
   const [showSlotNumbers, setShowSlotNumbers] = useState(false);
   const [showHiddenSlotGuides, setShowHiddenSlotGuides] = useState(true);
@@ -932,6 +933,41 @@ function App() {
         : `${sideLabel}에 ${actionLabel} 동작을 선택 슬롯 ${selectedSlots.length}개에 적용했습니다.`
     );
   }, [bulkActionType, bulkActionValue, bulkClickSide, bulkSelectedSlotIds, document.slots]);
+
+  const applyClickPermissionToBulkSelectedSlots = useCallback(() => {
+    const selectedIds = new Set(bulkSelectedSlotIds);
+    const selectedSlots = document.slots.filter((slot) => selectedIds.has(slot.id));
+    if (selectedSlots.length === 0 || selectedSlots.length !== selectedIds.size) {
+      setNotice("선택 목록과 현재 슬롯이 일치하지 않습니다. 선택을 해제하고 다시 시도해 주세요.");
+      return;
+    }
+
+    const permission = bulkClickPermissionInput.trim().slice(0, 128) || undefined;
+    const permissionPatch: Partial<GuiSlot> = bulkClickSide === "left"
+      ? { leftClickPermission: permission }
+      : bulkClickSide === "right"
+        ? { rightClickPermission: permission }
+        : bulkClickSide === "shiftLeft"
+          ? { shiftLeftClickPermission: permission }
+          : bulkClickSide === "shiftRight"
+            ? { shiftRightClickPermission: permission }
+            : { middleClickPermission: permission };
+
+    setDocument((current) => ({
+      ...current,
+      slots: current.slots.map((slot) =>
+        selectedIds.has(slot.id) ? { ...slot, ...permissionPatch } : slot
+      ),
+      updatedAt: new Date().toISOString()
+    }));
+
+    const sideLabel = BULK_CLICK_SIDE_OPTIONS.find((option) => option.value === bulkClickSide)?.label ?? "클릭";
+    setNotice(
+      permission
+        ? `${sideLabel} 권한 "${permission}"을(를) 선택 슬롯 ${selectedSlots.length}개에 적용했습니다.`
+        : `선택 슬롯 ${selectedSlots.length}개의 ${sideLabel} 권한 제한을 해제했습니다.`
+    );
+  }, [bulkClickPermissionInput, bulkClickSide, bulkSelectedSlotIds, document.slots]);
 
   const duplicateSelectedSlot = useCallback(() => {
     const source = document.slots.find((slot) => slot.id === selectedSlotId);
@@ -1668,7 +1704,7 @@ function App() {
               <details className="slot-bulk-tools">
                 <summary>
                   <span>일괄 편집 도구</span>
-                  <span className="slot-bulk-tools-count">5개</span>
+                  <span className="slot-bulk-tools-count">6개</span>
                 </summary>
                 <div className="slot-bulk-tools-body">
               <div className="slot-bulk-material">
@@ -1843,6 +1879,32 @@ function App() {
                   }
                 >선택 슬롯 {bulkSelectedSlotIds.length}개에 클릭 동작 적용</button>
                 <span className="slot-bulk-material-note">선택한 클릭 종류만 변경하며, 나머지 클릭 동작과 권한·실행 조건은 유지합니다.</span>
+              </div>
+              <div className="slot-bulk-material slot-bulk-permission">
+                <div className="slot-bulk-material-heading">
+                  <strong>클릭 권한 일괄 변경</strong>
+                  <span>{BULK_CLICK_SIDE_OPTIONS.find((option) => option.value === bulkClickSide)?.label ?? "클릭"} 대상</span>
+                </div>
+                <label className="slot-bulk-action-field">
+                  <span>필요한 권한 노드 (선택)</span>
+                  <input
+                    className="slot-bulk-name-input"
+                    type="text"
+                    maxLength={128}
+                    value={bulkClickPermissionInput}
+                    onChange={(event) => setBulkClickPermissionInput(event.target.value)}
+                    placeholder="예: myserver.shop.use"
+                    aria-label="선택한 클릭 종류에 적용할 권한 노드"
+                    spellCheck={false}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="toolbar-button block slot-bulk-apply"
+                  onClick={applyClickPermissionToBulkSelectedSlots}
+                  disabled={bulkSelectedSlotIds.length === 0}
+                >선택 슬롯 {bulkSelectedSlotIds.length}개에 권한 적용</button>
+                <span className="slot-bulk-material-note">위의 클릭 종류 선택에 적용합니다. 입력을 비우고 적용하면 해당 클릭의 권한 제한만 해제합니다.</span>
               </div>
               </div>
               </details>
