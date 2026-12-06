@@ -826,9 +826,30 @@ function ClickActionFields({
     { value: "claim_reward", label: "보상 수령 (서버 플러그인 필요)" },
     { value: "upgrade", label: "강화 (서버 플러그인 필요)" }
   ];
+  const sideLabels: Record<"left" | "right" | "shiftLeft" | "shiftRight" | "middle", string> = {
+    left: "1. 좌클릭",
+    right: "2. 우클릭",
+    shiftLeft: "3. 쉬프트 + 좌클릭",
+    shiftRight: "4. 쉬프트 + 우클릭",
+    middle: "5. 가운데 클릭 (휠 클릭)"
+  };
+  const sideDescriptions: Record<"left" | "right" | "shiftLeft" | "shiftRight" | "middle", string> = {
+    left: "아이템을 기본 클릭했을 때 실행할 동작입니다. 가장 먼저 설정해 보세요.",
+    right: "마우스 오른쪽 버튼을 눌렀을 때만 실행할 별도 동작입니다.",
+    shiftLeft: "Shift 키를 누른 채 왼쪽 버튼으로 클릭했을 때 실행합니다.",
+    shiftRight: "Shift 키를 누른 채 오른쪽 버튼으로 클릭했을 때 실행합니다.",
+    middle: "마우스 휠 버튼 클릭 동작입니다. 서버·Minecraft 버전에 따라 제한될 수 있습니다."
+  };
   const sideEditor = (side: "left" | "right" | "shiftLeft" | "shiftRight" | "middle", type: ActionType, value: string) => (
-    <div className="click-action-side">
-      <h4>{{ left: "좌클릭 동작", right: "우클릭 동작", shiftLeft: "쉬프트 + 좌클릭 동작", shiftRight: "쉬프트 + 우클릭 동작", middle: "중간 클릭(휠 클릭) 동작" }[side]}</h4>
+    <details className="inspector-accordion slot-accordion" open={side === "left"}>
+      <summary>
+        <div className="inspector-accordion-heading">
+          <strong>{sideLabels[side]}</strong>
+          <span>{sideDescriptions[side]}</span>
+        </div>
+      </summary>
+      <div className="inspector-accordion-body">
+        <div className="click-action-side">
       <Field label="동작 종류">
         <select value={type} onChange={(event) => onChange(side, { type: event.target.value as ActionType, value })}>
           {actionOptions.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
@@ -998,7 +1019,9 @@ function ClickActionFields({
           onMinimumRequirementsChange={(minimum) => onRequirementMinimumChange?.(side, minimum)}
         />
       )}
-    </div>
+        </div>
+      </div>
+    </details>
   );
   return (
     <div className="click-actions-editor">
@@ -1768,8 +1791,8 @@ function InspectorPanelComponent({
 
             {activeTab === "actions" && (
               <div className="inspector-section">
-                <h3>클릭하면 실행할 동작</h3>
-                <p className="inspector-section-description">플레이어가 이 슬롯을 눌렀을 때 실행할 기능입니다. 예를 들어 메시지 표시, 명령어 실행, 다른 GUI 열기 등을 설정할 수 있습니다. 동작 종류를 선택한 뒤 나타나는 입력칸을 채워 주세요.</p>
+                <h3>클릭 방식별 동작 설정</h3>
+                <p className="inspector-section-description">아래에서 원하는 클릭 방식을 펼친 다음 동작 종류를 선택하세요. 선택한 동작에 따라 명령어·금액·메시지 등을 입력하는 칸이 나타납니다. 권한이나 추가 조건은 해당 클릭 방식 안에서 설정할 수 있습니다. 사용하지 않는 클릭 방식은 비워 두어도 됩니다.</p>
                 <ClickActionFields
                   leftType={slot.leftClickActionType ?? slot.actionType}
                   leftValue={slot.leftClickActionValue ?? slot.actionValue}
