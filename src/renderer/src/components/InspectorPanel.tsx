@@ -2038,11 +2038,25 @@ function InspectorPanelComponent({
                   onDocumentChange({
                     openRequirementMoneyAmount: value === ""
                       ? undefined
-                      : Math.max(0.01, Math.min(1000000000, Number(value) || 0.01))
+                      : Math.max(0.01, Math.min(1000000000, Number(value) || 0.01)),
+                    openRequirementMoneyPlaceholder: undefined
                   });
                 }}
               />
             </Field>
+            <Field label="GUI 열기 금액 기준 플레이스홀더 (선택)">
+              <input
+                value={document.openRequirementMoneyPlaceholder ?? ""}
+                maxLength={256}
+                spellCheck={false}
+                placeholder="%myserver_required_balance%"
+                onChange={(event) => onDocumentChange({
+                  openRequirementMoneyPlaceholder: event.target.value,
+                  openRequirementMoneyAmount: event.target.value.trim() ? undefined : document.openRequirementMoneyAmount
+                })}
+              />
+            </Field>
+            <div className="inspector-tip">입력하면 위의 고정 금액 대신 이 플레이스홀더가 반환하는 숫자를 필요한 잔액 기준으로 사용합니다. 예: %myserver_required_balance%. 해당 플레이스홀더 확장 기능이 서버에 설치되어 있어야 합니다. 입력값은 DeluxeMenus의 placeholder:로 내보냅니다.</div>
             <label className="inspector-checkbox">
               <input
                 type="checkbox"
