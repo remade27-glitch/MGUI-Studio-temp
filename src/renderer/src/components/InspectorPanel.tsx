@@ -2069,23 +2069,24 @@ function InspectorPanelComponent({
                 }}
               />
             </Field>
-            <label className="inspector-checkbox">
-              <input
-                type="checkbox"
-                checked={document.openRequirementExpLevel === true}
-                onChange={(event) => onDocumentChange({ openRequirementExpLevel: event.target.checked })}
-              />
-              경험치 포인트가 아닌 레벨로 검사
-            </label>
+            <div className="inspector-tip">경험치 조건을 아래에서 선택하세요. 두 체크박스는 서로 다른 기능이며 함께 사용할 수도 있습니다.</div>
             <label className="inspector-checkbox">
               <input
                 type="checkbox"
                 checked={document.openRequirementExpNot === true}
                 onChange={(event) => onDocumentChange({ openRequirementExpNot: event.target.checked })}
               />
-              보유 경험치가 설정 수치 미만일 때만 GUI 열기 허용
+              경험치 부족 조건 사용 (설정 수치 미만일 때만 GUI 열기 허용)
             </label>
-            <div className="inspector-tip">기본은 입력한 경험치 포인트 또는 레벨 이상을 보유해야 통과합니다. 반대 조건을 체크하면 설정한 수치보다 적게 보유했을 때 통과합니다. 경험치는 차감하지 않습니다.</div>
+            <label className="inspector-checkbox">
+              <input
+                type="checkbox"
+                checked={document.openRequirementExpLevel === true}
+                onChange={(event) => onDocumentChange({ openRequirementExpLevel: event.target.checked })}
+              />
+              경험치 포인트 대신 레벨로 검사
+            </label>
+            <div className="inspector-tip">첫 번째를 체크하면 YAML의 type이 "!has exp"로 바뀝니다. 두 번째를 체크하면 level이 true로 바뀝니다. 두 체크박스를 모두 켜면 설정한 레벨보다 낮은 플레이어만 통과합니다.</div>
             <Field label="GUI 열기 필요 메타데이터 키 (선택)">
               <input
                 value={document.openRequirementMetaKey ?? ""}
