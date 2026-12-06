@@ -1837,7 +1837,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     } else {
       openRequirementLines.push(
         "    mgui_open_meta:",
-        '      type: "has meta"',
+        "      type: " + quoteYaml(document.openRequirementMetaNot === true ? "!has meta" : "has meta"),
         "      key: " + quoteYaml(rawOpenMetaKey),
         "      meta_type: " + rawOpenMetaType,
         "      value: " + quoteYaml(rawOpenMetaValue)
