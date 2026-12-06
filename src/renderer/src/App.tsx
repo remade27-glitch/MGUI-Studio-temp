@@ -15,6 +15,8 @@ import {
   GUI_KIND_LABELS,
   validateGuiDocument,
   type ActionType,
+  type GuiClickRequirement,
+  type GuiClickRequirementSide,
   type GuiDocument,
   type GuiKind,
   type GuiSlot,
@@ -29,7 +31,7 @@ type LeftTab = "items" | "objects" | "slots" | "presets";
 type CanvasTool = "select" | "place" | "text" | "merge" | "button" | "hide-slots";
 type ItemCategory = "전체" | MinecraftItemCategory;
 type BulkClickSide = "left" | "right" | "shiftLeft" | "shiftRight" | "middle";
-type BulkEditorTab = "material" | "amount" | "name" | "lore" | "arrange" | "action" | "permission";
+type BulkEditorTab = "material" | "amount" | "name" | "lore" | "arrange" | "action" | "permission" | "condition";
 
 const ITEM_CATEGORIES: ItemCategory[] = ["전체", "광물", "블록", "도구", "무기", "방어구", "음식", "재료", "레드스톤", "기타"];
 
@@ -83,6 +85,13 @@ const BULK_CLICK_ACTION_GROUPS: Array<{ label: string; options: Array<{ value: A
       { value: "upgrade", label: "강화 (외부 플러그인 필요)" }
     ]
   }
+];
+
+const BULK_REQUIREMENT_SIDE_OPTIONS: Array<{ value: GuiClickRequirementSide; label: string }> = [
+  { value: "left", label: "좌클릭" },
+  { value: "right", label: "우클릭" },
+  { value: "shiftLeft", label: "쉬프트+좌클릭" },
+  { value: "shiftRight", label: "쉬프트+우클릭" }
 ];
 
 const BULK_CLICK_SIDE_OPTIONS: Array<{ value: BulkClickSide; label: string }> = [
@@ -287,6 +296,8 @@ function App() {
   const [bulkActionType, setBulkActionType] = useState<ActionType>("none");
   const [bulkActionValue, setBulkActionValue] = useState("");
   const [bulkClickPermissionInput, setBulkClickPermissionInput] = useState("");
+  const [bulkRequirementSide, setBulkRequirementSide] = useState<GuiClickRequirementSide>("left");
+  const [bulkRequirementSourceSlotId, setBulkRequirementSourceSlotId] = useState("");
   const [bulkStartSlotInput, setBulkStartSlotInput] = useState("0");
   const [bulkEditorTab, setBulkEditorTab] = useState<BulkEditorTab>("material");
   const [activeTool, setActiveTool] = useState<CanvasTool>("select");
@@ -982,6 +993,66 @@ function App() {
         : `선택 슬롯 ${selectedSlots.length}개의 ${sideLabel} 권한 제한을 해제했습니다.`
     );
   }, [bulkClickPermissionInput, bulkClickSide, bulkSelectedSlotIds, document.slots]);
+
+  const applyClickRequirementsFromSource = useCallback(() => {
+    const source = document.slots.find((slot) => slot.id === bulkRequirementSourceSlotId);
+    if (!source) {
+      setNotice("조건을 가져올 원본 슬롯을 먼저 선택해 주세요.");
+      return;
+    }
+
+    const selectedIds = new Set(bulkSelectedSlotIds);
+    const selectedSlots = document.slots.filter((slot) => selectedIds.has(slot.id));
+    if (selectedSlots.length === 0 || selectedSlots.length !== selectedIds.size) {
+      setNotice("조건을 적용할 슬롯을 선택해 주세요. 선택 목록이 현재 슬롯과 일치하지 않습니다.");
+      return;
+    }
+
+    const sourceRequirements = source.clickRequirements?.[bulkRequirementSide] ?? [];
+    const copiedRequirements: GuiClickRequirement[] = sourceRequirements.map((requirement) => ({
+      ...requirement,
+      itemLore: requirement.itemLore ? [...requirement.itemLore] : undefined
+    }));
+    const sourceMinimum = source.clickRequirementMinimums?.[bulkRequirementSide] ?? sourceRequirements.length;
+    const safeMinimum = copiedRequirements.length > 0
+      ? Math.max(1, Math.min(sourceMinimum, copiedRequirements.length))
+      : undefined;
+
+    setDocument((current) => ({
+      ...current,
+      slots: current.slots.map((slot) => {
+        if (!selectedIds.has(slot.id)) return slot;
+
+        const nextRequirements = { ...(slot.clickRequirements ?? {}) };
+        const nextMinimums = { ...(slot.clickRequirementMinimums ?? {}) };
+
+        if (copiedRequirements.length > 0) {
+          nextRequirements[bulkRequirementSide] = copiedRequirements.map((requirement) => ({
+            ...requirement,
+            itemLore: requirement.itemLore ? [...requirement.itemLore] : undefined
+          }));
+          nextMinimums[bulkRequirementSide] = safeMinimum as number;
+        } else {
+          delete nextRequirements[bulkRequirementSide];
+          delete nextMinimums[bulkRequirementSide];
+        }
+
+        return {
+          ...slot,
+          clickRequirements: Object.keys(nextRequirements).length > 0 ? nextRequirements : undefined,
+          clickRequirementMinimums: Object.keys(nextMinimums).length > 0 ? nextMinimums : undefined
+        };
+      }),
+      updatedAt: new Date().toISOString()
+    }));
+
+    const sideLabel = BULK_REQUIREMENT_SIDE_OPTIONS.find((option) => option.value === bulkRequirementSide)?.label ?? "클릭";
+    setNotice(
+      copiedRequirements.length > 0
+        ? `슬롯 ${source.slotIndex}의 ${sideLabel} 조건 ${copiedRequirements.length}개와 통과 기준(${safeMinimum}개 이상)을 선택 슬롯 ${selectedSlots.length}개에 복사했습니다.`
+        : `슬롯 ${source.slotIndex}에 ${sideLabel} 조건이 없어 선택 슬롯 ${selectedSlots.length}개의 해당 조건을 모두 지웠습니다.`
+    );
+  }, [bulkRequirementSide, bulkRequirementSourceSlotId, bulkSelectedSlotIds, document.slots]);
 
   const arrangeBulkSelectedSlots = useCallback(() => {
     const startIndex = Number(bulkStartSlotInput);
@@ -1860,7 +1931,7 @@ function App() {
               <details className="slot-bulk-tools">
                 <summary>
                   <span>일괄 편집 도구</span>
-                  <span className="slot-bulk-tools-count">7개</span>
+                  <span className="slot-bulk-tools-count">8개</span>
                 </summary>
                 <div className="slot-bulk-tool-tabs" role="tablist" aria-label="일괄 편집 기능">
                   {([
@@ -1870,7 +1941,8 @@ function App() {
                     ["lore", "Lore", "설명 Lore 일괄 변경"],
                     ["arrange", "재배치", "선택 슬롯을 연속 번호로 배치"],
                     ["action", "클릭", "클릭 동작 일괄 변경"],
-                    ["permission", "권한", "클릭 권한 일괄 변경"]
+                    ["permission", "권한", "클릭 권한 일괄 변경"],
+                    ["condition", "조건", "원본 슬롯의 클릭 조건을 복사"]
                   ] as Array<[BulkEditorTab, string, string]>).map(([tab, label, title]) => (
                     <button
                       key={tab}
@@ -2111,6 +2183,48 @@ function App() {
                 >선택 슬롯 {bulkSelectedSlotIds.length}개에 권한 적용</button>
                 <span className="slot-bulk-material-note">위의 클릭 종류 선택에 적용합니다. 입력을 비우고 적용하면 해당 클릭의 권한 제한만 해제합니다.</span>
               </div>
+                <div className={`slot-bulk-material slot-bulk-condition-copy ${bulkEditorTab === "condition" ? "" : "slot-bulk-editor-hidden"}`}>
+                  <div className="slot-bulk-material-heading">
+                    <strong>클릭 조건 복사</strong>
+                    <span>복잡한 조건도 그대로 복사</span>
+                  </div>
+                  <label className="slot-bulk-action-field">
+                    <span>클릭 종류</span>
+                    <select
+                      className="slot-bulk-action-select"
+                      value={bulkRequirementSide}
+                      onChange={(event) => setBulkRequirementSide(event.target.value as GuiClickRequirementSide)}
+                      aria-label="복사할 클릭 조건 종류"
+                    >
+                      {BULK_REQUIREMENT_SIDE_OPTIONS.map((option) => (
+                        <option key={option.value} value={option.value}>{option.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="slot-bulk-action-field">
+                    <span>조건을 가져올 원본 슬롯</span>
+                    <select
+                      className="slot-bulk-action-select"
+                      value={bulkRequirementSourceSlotId}
+                      onChange={(event) => setBulkRequirementSourceSlotId(event.target.value)}
+                      aria-label="클릭 조건 복사 원본 슬롯"
+                    >
+                      <option value="">원본 슬롯 선택</option>
+                      {[...document.slots].sort((left, right) => left.slotIndex - right.slotIndex).map((slot) => (
+                        <option key={slot.id} value={slot.id}>
+                          슬롯 {slot.slotIndex} · {itemLabels[slot.material] ?? itemLibrary.find((item) => item.material === slot.material)?.label ?? slot.material}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <button
+                    type="button"
+                    className="toolbar-button block slot-bulk-apply"
+                    onClick={applyClickRequirementsFromSource}
+                    disabled={bulkSelectedSlotIds.length === 0 || !bulkRequirementSourceSlotId}
+                  >선택 슬롯 {bulkSelectedSlotIds.length}개에 조건 복사</button>
+                  <span className="slot-bulk-material-note">원본 슬롯의 선택한 클릭 종류에 등록된 모든 조건과 '몇 개 이상 만족' 기준을 복사합니다. 원본에 조건이 없으면 대상 슬롯의 해당 클릭 조건을 지웁니다. 클릭 동작과 권한은 변경하지 않습니다.</span>
+                </div>
               </div>
               </details>
               <div className="slot-list">
