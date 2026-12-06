@@ -665,6 +665,66 @@ function App() {
   }, [bulkSelectedSlotIds, document.canvas.hiddenSlotIndices, document.canvas.showPlayerInventory, document.rows, document.slots]);
 
 
+  const duplicateBulkSelectedSlots = useCallback(() => {
+    if (bulkSelectedSlotIds.length === 0) {
+      setNotice("복제할 슬롯을 먼저 여러 개 선택해 주세요.");
+      return;
+    }
+
+    const selectedIds = new Set(bulkSelectedSlotIds);
+    const selectedSlots = document.slots
+      .filter((slot) => selectedIds.has(slot.id))
+      .sort((left, right) => left.slotIndex - right.slotIndex);
+
+    if (selectedSlots.length === 0 || selectedSlots.length !== selectedIds.size) {
+      setNotice("선택 목록과 현재 슬롯이 일치하지 않습니다. 선택을 해제하고 다시 시도해 주세요.");
+      return;
+    }
+
+    const occupiedIndices = new Set([
+      ...document.slots.map((slot) => slot.slotIndex),
+      ...document.canvas.hiddenSlotIndices
+    ]);
+    const availableIndices: number[] = [];
+    for (let index = 0; index < document.rows * 9; index += 1) {
+      if (!occupiedIndices.has(index)) availableIndices.push(index);
+    }
+
+    if (availableIndices.length < selectedSlots.length) {
+      setNotice(`복제할 빈 슬롯이 부족합니다. 필요한 칸: ${selectedSlots.length}개 / 사용 가능한 칸: ${availableIndices.length}개`);
+      return;
+    }
+
+    const duplicatedSlots = selectedSlots.map((source, index) => {
+      const nextIndex = availableIndices[index];
+      const copied = JSON.parse(JSON.stringify(source)) as GuiSlot;
+      const position = defaultSlotPosition(nextIndex, document.rows, document.canvas.showPlayerInventory);
+      return {
+        ...copied,
+        id: createId("slot"),
+        slotIndex: nextIndex,
+        x: position.x,
+        y: position.y,
+        additionalSlots: undefined
+      } satisfies GuiSlot;
+    });
+
+    setDocument((current) => ({
+      ...current,
+      slots: [...current.slots, ...duplicatedSlots],
+      updatedAt: new Date().toISOString()
+    }));
+    const duplicatedIds = duplicatedSlots.map((slot) => slot.id);
+    setBulkSelectedSlotIds(duplicatedIds);
+    setSelectedSlotId(duplicatedIds[0] ?? null);
+    setSelectedTextId(null);
+    setSelectedObjectId(null);
+    setActiveTool("select");
+    setLeftTab("slots");
+    setNotice(`선택한 슬롯 ${selectedSlots.length}개를 빈 슬롯 ${duplicatedSlots.map((slot) => slot.slotIndex).join(", ")}번에 복제했습니다.`);
+  }, [bulkSelectedSlotIds, document.canvas.hiddenSlotIndices, document.canvas.showPlayerInventory, document.rows, document.slots]);
+
+
   const duplicateSelectedSlot = useCallback(() => {
     const source = document.slots.find((slot) => slot.id === selectedSlotId);
     if (!source) {
@@ -1431,6 +1491,11 @@ function App() {
               )}
               <div className="explorer-footer">
                 <button className="toolbar-button block" onClick={addSlot}>＋ 빈 슬롯 추가</button>
+                <button
+                  className="toolbar-button block"
+                  onClick={duplicateBulkSelectedSlots}
+                  disabled={bulkSelectedSlotIds.length === 0}
+                >선택한 슬롯 {bulkSelectedSlotIds.length}개 복제</button>
                 <div className="slot-bulk-move">
                   <span>선택 슬롯 함께 이동</span>
                   <div>
