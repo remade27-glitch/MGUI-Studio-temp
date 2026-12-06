@@ -847,7 +847,7 @@ function ClickActionFields({
     middle: "마우스 휠 버튼 클릭 동작입니다. 서버·Minecraft 버전에 따라 제한될 수 있습니다."
   };
   const sideEditor = (side: "left" | "right" | "shiftLeft" | "shiftRight" | "middle", type: ActionType, value: string) => (
-    <details className="click-action-card" data-inspector-search-group="actions" data-search-keywords="클릭 권한 조건 동작 명령어 메시지 money price item give sound open gui permission command action" open={side === "left"}>
+    <details className="click-action-card" data-inspector-search-group="actions" data-search-keywords="클릭 권한 조건 동작 명령어 메시지 money item give sound open gui permission command action" open={side === "left"}>
       <summary className="click-action-card-summary">
         <div className="click-action-summary-copy">
           <strong>{sideLabels[side]}</strong>
@@ -2101,7 +2101,7 @@ function InspectorPanelComponent({
                     </div>
                   </details>
 
-                  <details className="inspector-accordion slot-accordion">
+                  <details className="inspector-accordion slot-accordion" data-inspector-search-group="advanced" data-search-keywords="리소스팩 툴팁 스타일 tooltip resource pack tooltip style">
                     <summary>
                       <div className="inspector-accordion-heading">
                         <strong>4. 리소스팩 툴팁 외형 (선택)</strong>
