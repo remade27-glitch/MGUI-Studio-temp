@@ -172,6 +172,13 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .slot-bulk-tools-body .slot-bulk-material { border-radius: 0; }
 .slot-footer-tools { width: 100%; }
 .slot-footer-tools-body { display: flex; flex-direction: column; gap: 6px; padding: 0 8px 8px; max-height: 190px; overflow-y: auto; }
+.slot-selection-shortcuts {
+  display: block;
+  margin-top: 4px;
+  color: #8191a4;
+  font-size: 8px;
+  line-height: 1.35;
+}
 .slot-list { flex: 1; min-height: 0; overflow: auto; padding: 7px; }
 .slot-list-item { width: 100%; height: 31px; display: flex; align-items: center; gap: 8px; border: 1px solid transparent; background: transparent; color: #c4ccd8; text-align: left; border-radius: 4px; padding: 0 7px; }
 .slot-list-item:hover { background: #2a303a; }.slot-list-item.selected { background: #2a3c52; border-color: #446486; color: #f0f6ff; }
