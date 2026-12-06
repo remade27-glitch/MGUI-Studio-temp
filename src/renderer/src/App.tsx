@@ -29,6 +29,7 @@ type LeftTab = "items" | "objects" | "slots" | "presets";
 type CanvasTool = "select" | "place" | "text" | "merge" | "button" | "hide-slots";
 type ItemCategory = "전체" | MinecraftItemCategory;
 type BulkClickSide = "left" | "right" | "shiftLeft" | "shiftRight" | "middle";
+type BulkEditorTab = "material" | "amount" | "name" | "lore" | "action" | "permission";
 
 const ITEM_CATEGORIES: ItemCategory[] = ["전체", "광물", "블록", "도구", "무기", "방어구", "음식", "재료", "레드스톤", "기타"];
 
@@ -284,6 +285,7 @@ function App() {
   const [bulkActionType, setBulkActionType] = useState<ActionType>("none");
   const [bulkActionValue, setBulkActionValue] = useState("");
   const [bulkClickPermissionInput, setBulkClickPermissionInput] = useState("");
+  const [bulkEditorTab, setBulkEditorTab] = useState<BulkEditorTab>("material");
   const [activeTool, setActiveTool] = useState<CanvasTool>("select");
   const [showSlotNumbers, setShowSlotNumbers] = useState(false);
   const [showHiddenSlotGuides, setShowHiddenSlotGuides] = useState(true);
@@ -1735,8 +1737,29 @@ function App() {
                   <span>일괄 편집 도구</span>
                   <span className="slot-bulk-tools-count">6개</span>
                 </summary>
+                <div className="slot-bulk-tool-tabs" role="tablist" aria-label="일괄 편집 기능">
+                  {([
+                    ["material", "아이템", "아이템 종류 일괄 변경"],
+                    ["amount", "수량", "아이템 수량 일괄 변경"],
+                    ["name", "이름", "표시 이름 일괄 변경"],
+                    ["lore", "Lore", "설명 Lore 일괄 변경"],
+                    ["action", "클릭", "클릭 동작 일괄 변경"],
+                    ["permission", "권한", "클릭 권한 일괄 변경"]
+                  ] as Array<[BulkEditorTab, string, string]>).map(([tab, label, title]) => (
+                    <button
+                      key={tab}
+                      type="button"
+                      role="tab"
+                      aria-selected={bulkEditorTab === tab}
+                      aria-pressed={bulkEditorTab === tab}
+                      className={`slot-bulk-tool-tab ${bulkEditorTab === tab ? "active" : ""}`}
+                      title={title}
+                      onClick={() => setBulkEditorTab(tab)}
+                    >{label}</button>
+                  ))}
+                </div>
                 <div className="slot-bulk-tools-body">
-              <div className="slot-bulk-material">
+              <div className={`slot-bulk-material ${bulkEditorTab === "material" ? "" : "slot-bulk-editor-hidden"}`}>
                 <div className="slot-bulk-material-heading">
                   <strong>아이템 종류 일괄 변경</strong>
                   <span>{activeMaterial ? getItemLabel(activeMaterial) : "아이템 미선택"}</span>
@@ -1754,7 +1777,7 @@ function App() {
                 </button>
                 <span className="slot-bulk-material-note">왼쪽 아이템 탭에서 아이템을 고른 뒤 적용하세요. 다른 슬롯 설정은 유지됩니다.</span>
               </div>
-              <div className="slot-bulk-material slot-bulk-amount">
+              <div className={`slot-bulk-material slot-bulk-amount ${bulkEditorTab === "amount" ? "" : "slot-bulk-editor-hidden"}`}>
                 <div className="slot-bulk-material-heading">
                   <strong>아이템 수량 일괄 변경</strong>
                   <span>1~64개</span>
@@ -1786,7 +1809,7 @@ function App() {
                 </div>
                 <span className="slot-bulk-material-note">고정 수량을 적용합니다. 동적 수량(Placeholder) 설정이 있던 슬롯은 해제됩니다.</span>
               </div>
-              <div className="slot-bulk-material slot-bulk-name">
+              <div className={`slot-bulk-material slot-bulk-name ${bulkEditorTab === "name" ? "" : "slot-bulk-editor-hidden"}`}>
                 <div className="slot-bulk-material-heading">
                   <strong>표시 이름 일괄 변경</strong>
                   <span>색상 코드 지원</span>
@@ -1808,7 +1831,7 @@ function App() {
                 >선택 슬롯 {bulkSelectedSlotIds.length}개에 이름 적용</button>
                 <span className="slot-bulk-material-note">입력을 비우고 적용하면 기본 아이템 이름으로 돌아갑니다. 기존 Lore와 클릭 동작은 유지됩니다.</span>
               </div>
-              <div className="slot-bulk-material slot-bulk-lore">
+              <div className={`slot-bulk-material slot-bulk-lore ${bulkEditorTab === "lore" ? "" : "slot-bulk-editor-hidden"}`}>
                 <div className="slot-bulk-material-heading">
                   <strong>설명 Lore 일괄 변경</strong>
                   <span>여러 줄 입력 가능</span>
@@ -1830,7 +1853,7 @@ function App() {
                 >선택 슬롯 {bulkSelectedSlotIds.length}개에 설명 적용</button>
                 <span className="slot-bulk-material-note">한 줄마다 Lore 한 항목으로 적용합니다. 입력을 비우고 적용하면 기존 설명을 모두 지웁니다.</span>
               </div>
-              <div className="slot-bulk-material slot-bulk-action">
+              <div className={`slot-bulk-material slot-bulk-action ${bulkEditorTab === "action" ? "" : "slot-bulk-editor-hidden"}`}>
                 <div className="slot-bulk-material-heading">
                   <strong>클릭 동작 일괄 변경</strong>
                   <span>선택 슬롯에 공통 적용</span>
@@ -1909,7 +1932,7 @@ function App() {
                 >선택 슬롯 {bulkSelectedSlotIds.length}개에 클릭 동작 적용</button>
                 <span className="slot-bulk-material-note">선택한 클릭 종류만 변경하며, 나머지 클릭 동작과 권한·실행 조건은 유지합니다.</span>
               </div>
-              <div className="slot-bulk-material slot-bulk-permission">
+              <div className={`slot-bulk-material slot-bulk-permission ${bulkEditorTab === "permission" ? "" : "slot-bulk-editor-hidden"}`}>
                 <div className="slot-bulk-material-heading">
                   <strong>클릭 권한 일괄 변경</strong>
                   <span>{BULK_CLICK_SIDE_OPTIONS.find((option) => option.value === bulkClickSide)?.label ?? "클릭"} 대상</span>
