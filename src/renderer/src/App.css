@@ -367,3 +367,56 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 }
 .inspector-accordion-body { padding: 10px; }
 .inspector-accordion-body > .inspector-tip:first-child { margin-top: 0; }
+
+
+/* v8: beginner guidance for document and slot settings */
+.inspector-guide {
+  margin: 10px 12px;
+  padding: 10px 11px;
+  border: 1px solid #40566d;
+  border-left: 3px solid #79aeea;
+  border-radius: 5px;
+  background: #1c2835;
+}
+.inspector-guide > strong {
+  display: block;
+  margin-bottom: 5px;
+  color: #e0ebf8;
+  font-size: 10px;
+  line-height: 1.45;
+}
+.inspector-guide > p {
+  margin: 0;
+  color: #aebed0;
+  font-size: 9px;
+  line-height: 1.65;
+}
+.inspector-section-description {
+  margin: -5px 0 12px;
+  color: #98a9bb;
+  font-size: 9px;
+  line-height: 1.6;
+}
+.inspector-accordion > summary {
+  min-height: 0;
+  align-items: flex-start;
+}
+.inspector-accordion-heading {
+  min-width: 0;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+}
+.inspector-accordion > summary .inspector-accordion-heading strong {
+  flex: 0 1 auto;
+  font-size: 10px;
+  line-height: 1.45;
+}
+.inspector-accordion > summary .inspector-accordion-heading span {
+  margin: 0;
+  color: #9aaabd;
+  font-size: 8px;
+  line-height: 1.55;
+  text-align: left;
+}
