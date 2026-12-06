@@ -77,7 +77,7 @@ function collectGuiValidationIssues(gui: GuiDocument): GuiValidationIssue[] {
   const issues: GuiValidationIssue[] = [];
   const add = (issue: GuiValidationIssue) => issues.push(issue);
   const slotIndices = new Map<number, string>();
-  const requiredValueActions = new Set([
+  const requiredValueActions = new Set<string>([
     "player_command", "console_command", "open_gui", "send_message", "broadcast_message",
     "give_money", "take_money", "play_sound", "give_item", "give_experience",
     "give_potion_effect", "teleport_player", "actionbar_message", "broadcast_world_sound",
