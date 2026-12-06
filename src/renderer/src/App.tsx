@@ -1556,6 +1556,12 @@ function App() {
                   <button type="button" onClick={clearBulkSlotSelection} disabled={bulkSelectedSlotIds.length === 0}>선택 해제</button>
                 </div>
               </div>
+              <details className="slot-bulk-tools">
+                <summary>
+                  <span>일괄 편집 도구</span>
+                  <span className="slot-bulk-tools-count">4개</span>
+                </summary>
+                <div className="slot-bulk-tools-body">
               <div className="slot-bulk-material">
                 <div className="slot-bulk-material-heading">
                   <strong>아이템 종류 일괄 변경</strong>
@@ -1650,6 +1656,8 @@ function App() {
                 >선택 슬롯 {bulkSelectedSlotIds.length}개에 설명 적용</button>
                 <span className="slot-bulk-material-note">한 줄마다 Lore 한 항목으로 적용합니다. 입력을 비우고 적용하면 기존 설명을 모두 지웁니다.</span>
               </div>
+              </div>
+              </details>
               <div className="slot-list">
                 {document.slots.length === 0 ? (
                   <div className="empty-list">아직 배치된 슬롯이 없습니다.<br />아이템 탭에서 아이템을 선택하거나<br />캔버스의 빈 칸을 클릭하세요.</div>
@@ -1674,17 +1682,22 @@ function App() {
                 ))}
               </div>
               {document.canvas.hiddenSlotIndices.length > 0 && (
-                <div className="hidden-slot-manager" aria-label="가린 슬롯 복원 목록">
-                  <strong style={{ width: "100%", color: "#aebdcd", fontSize: 9 }}>가린 슬롯 · 번호를 누르면 개별 복원</strong>
+                <details className="hidden-slot-manager">
+                  <summary>가린 슬롯 {${document.canvas.hiddenSlotIndices.length}}개 · 개별 복원</summary>
+                  <div className="hidden-slot-manager-body">
                   {document.canvas.hiddenSlotIndices.slice().sort((a, b) => a - b).map((index) => (
                     <button key={index} type="button" title={`${index}번 슬롯 복원`} onClick={() => toggleHiddenSlots([index])}>{index}</button>
                   ))}
                   <span className="hidden-slot-note">가리기는 편집 캔버스의 시각적 정리 기능입니다. 실제 게임에서 슬롯 제거 또는 클릭 차단을 의미하지는 않습니다.</span>
-                </div>
+                  </div>
+                </details>
               )}
               <div className="explorer-footer">
                 <button className="toolbar-button block" onClick={addSlot}>＋ 빈 슬롯 추가</button>
-                <button
+                <details className="slot-footer-tools">
+                  <summary>슬롯 관리 도구</summary>
+                  <div className="slot-footer-tools-body">
+<button
                   className="toolbar-button block"
                   onClick={duplicateBulkSelectedSlots}
                   disabled={bulkSelectedSlotIds.length === 0}
@@ -1724,6 +1737,8 @@ function App() {
                 <button className="toolbar-button block" onClick={restoreAllHiddenSlots} disabled={document.canvas.hiddenSlotIndices.length === 0}>가린 슬롯 모두 복원</button>
                 <button className="toolbar-button block danger" onClick={deleteSelectedSlot} disabled={!selectedSlot}>선택 슬롯 삭제</button>
                 <button className="toolbar-button block danger" onClick={deleteBulkSelectedSlots} disabled={bulkSelectedSlotIds.length === 0}>선택한 슬롯 {bulkSelectedSlotIds.length}개 삭제</button>
+                  </div>
+                </details>
               </div>
             </>
           )}
