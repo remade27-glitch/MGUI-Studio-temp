@@ -195,6 +195,7 @@ function App() {
   const [document, setDocument] = useState<GuiDocument>(() => createDefaultDocument("collection"));
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
   const [bulkSelectedSlotIds, setBulkSelectedSlotIds] = useState<string[]>([]);
+  const [slotListSearch, setSlotListSearch] = useState("");
   const [selectedTextId, setSelectedTextId] = useState<string | null>(null);
   const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
@@ -918,6 +919,25 @@ function App() {
   const getItemLabel = (material: string) => {
     return itemLabels[material] ?? itemLibrary.find((item) => item.material === material)?.label ?? material;
   };
+  const filteredSlotList = useMemo(() => {
+    const query = slotListSearch.trim().toLocaleLowerCase();
+    return document.slots
+      .filter((slot) => {
+        const localizedName = itemLabels[slot.material]
+          ?? itemLibrary.find((item) => item.material === slot.material)?.label
+          ?? slot.material;
+        const searchableText = [
+          String(slot.slotIndex),
+          slot.material,
+          localizedName,
+          slot.displayName,
+          ...(slot.lore ?? [])
+        ].join(" ").toLocaleLowerCase();
+        return !query || searchableText.includes(query);
+      })
+      .sort((left, right) => left.slotIndex - right.slotIndex);
+  }, [document.slots, itemLabels, itemLibrary, slotListSearch]);
+
 
   const loadMinecraftItemCatalogue = async () => {
     if (loadingTextures) return;
@@ -1289,7 +1309,23 @@ function App() {
             <>
               <div className="slot-list-heading">
                 <strong>슬롯 목록</strong>
-                <span>{document.slots.length}개 · 가림 {document.canvas.hiddenSlotIndices.length}개 / {document.rows * 9}</span>
+                <span>{slotListSearch.trim() ? `${filteredSlotList.length}개 검색 결과 / ${document.slots.length}개` : `${document.slots.length}개 · 가림 ${document.canvas.hiddenSlotIndices.length}개 / ${document.rows * 9}`}</span>
+              </div>
+              <div className="slot-list-search-row">
+                <input
+                  className="slot-list-search"
+                  type="search"
+                  value={slotListSearch}
+                  onChange={(event) => setSlotListSearch(event.target.value)}
+                  placeholder="이름, Material ID, 슬롯 번호, Lore 검색"
+                  aria-label="슬롯 목록 검색"
+                />
+                <button
+                  type="button"
+                  onClick={() => setSlotListSearch("")}
+                  disabled={!slotListSearch}
+                  aria-label="슬롯 검색 지우기"
+                >지우기</button>
               </div>
               <div className="slot-bulk-toolbar">
                 <span>{bulkSelectedSlotIds.length}개 선택</span>
@@ -1301,7 +1337,9 @@ function App() {
               <div className="slot-list">
                 {document.slots.length === 0 ? (
                   <div className="empty-list">아직 배치된 슬롯이 없습니다.<br />아이템 탭에서 아이템을 선택하거나<br />캔버스의 빈 칸을 클릭하세요.</div>
-                ) : document.slots.slice().sort((a, b) => a.slotIndex - b.slotIndex).map((slot) => (
+                ) : filteredSlotList.length === 0 ? (
+                  <div className="empty-list">검색 결과가 없습니다.<br />아이템 이름, Material ID 또는 슬롯 번호를 확인해 주세요.</div>
+                ) : filteredSlotList.map((slot) => (
                   <div className={`slot-list-row ${bulkSelectedSlotIds.includes(slot.id) ? "bulk-selected" : ""}`} key={slot.id}>
                     <label className="slot-list-bulk-check" title={`${slot.slotIndex}번 슬롯 일괄 선택`}>
                       <input
