@@ -1002,7 +1002,7 @@ function App() {
 
     const lastIndex = startIndex + selectedSlots.length - 1;
     if (lastIndex >= document.rows * 9) {
-      setNotice(`선택 슬롯 ${selectedSlots.length}개를 배치하려면 ${startIndex}~${lastIndex}번 칸이 필요합니다. 현재 GUI 범위는 0~\${document.rows * 9 - 1}번입니다.`.replace("\\$", "$"));
+      setNotice(`선택 슬롯 ${selectedSlots.length}개를 배치하려면 ${startIndex}~${lastIndex}번 칸이 필요합니다. 현재 GUI 범위는 0~${document.rows * 9 - 1}번입니다.`);
       return;
     }
 
