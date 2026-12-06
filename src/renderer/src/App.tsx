@@ -213,6 +213,7 @@ function App() {
   const [activeMaterial, setActiveMaterial] = useState<string | null>(null);
   const [bulkAmountInput, setBulkAmountInput] = useState("1");
   const [bulkDisplayNameInput, setBulkDisplayNameInput] = useState("");
+  const [bulkLoreInput, setBulkLoreInput] = useState("");
   const [activeTool, setActiveTool] = useState<CanvasTool>("select");
   const [showSlotNumbers, setShowSlotNumbers] = useState(false);
   const [showHiddenSlotGuides, setShowHiddenSlotGuides] = useState(true);
@@ -799,6 +800,29 @@ function App() {
         : `선택한 슬롯 ${selectedSlots.length}개의 표시 이름을 비워 기본 아이템 이름을 사용하도록 했습니다.`
     );
   }, [bulkDisplayNameInput, bulkSelectedSlotIds, document.slots]);
+
+  const applyLoreToBulkSelectedSlots = useCallback(() => {
+    const selectedIds = new Set(bulkSelectedSlotIds);
+    const selectedSlots = document.slots.filter((slot) => selectedIds.has(slot.id));
+    if (selectedSlots.length === 0 || selectedSlots.length !== selectedIds.size) {
+      setNotice("선택 목록과 현재 슬롯이 일치하지 않습니다. 선택을 해제하고 다시 시도해 주세요.");
+      return;
+    }
+
+    const lore = bulkLoreInput.length > 0 ? bulkLoreInput.split("\\n") : [];
+    setDocument((current) => ({
+      ...current,
+      slots: current.slots.map((slot) =>
+        selectedIds.has(slot.id) ? { ...slot, lore } : slot
+      ),
+      updatedAt: new Date().toISOString()
+    }));
+    setNotice(
+      lore.length > 0
+        ? `설명 ${lore.length}줄을 선택한 슬롯 ${selectedSlots.length}개에 적용했습니다.`
+        : `선택한 슬롯 ${selectedSlots.length}개의 설명을 모두 지웠습니다.`
+    );
+  }, [bulkLoreInput, bulkSelectedSlotIds, document.slots]);
 
   const duplicateSelectedSlot = useCallback(() => {
     const source = document.slots.find((slot) => slot.id === selectedSlotId);
@@ -1603,6 +1627,28 @@ function App() {
                   disabled={bulkSelectedSlotIds.length === 0}
                 >선택 슬롯 {bulkSelectedSlotIds.length}개에 이름 적용</button>
                 <span className="slot-bulk-material-note">입력을 비우고 적용하면 기본 아이템 이름으로 돌아갑니다. 기존 Lore와 클릭 동작은 유지됩니다.</span>
+              </div>
+              <div className="slot-bulk-material slot-bulk-lore">
+                <div className="slot-bulk-material-heading">
+                  <strong>설명 Lore 일괄 변경</strong>
+                  <span>여러 줄 입력 가능</span>
+                </div>
+                <textarea
+                  className="slot-bulk-lore-input"
+                  rows={3}
+                  maxLength={4096}
+                  value={bulkLoreInput}
+                  onChange={(event) => setBulkLoreInput(event.target.value)}
+                  placeholder={"&7첫 번째 설명\\n&f두 번째 설명"}
+                  aria-label="선택 슬롯에 적용할 설명 Lore"
+                />
+                <button
+                  type="button"
+                  className="toolbar-button block slot-bulk-apply"
+                  onClick={applyLoreToBulkSelectedSlots}
+                  disabled={bulkSelectedSlotIds.length === 0}
+                >선택 슬롯 {bulkSelectedSlotIds.length}개에 설명 적용</button>
+                <span className="slot-bulk-material-note">한 줄마다 Lore 한 항목으로 적용합니다. 입력을 비우고 적용하면 기존 설명을 모두 지웁니다.</span>
               </div>
               <div className="slot-list">
                 {document.slots.length === 0 ? (
