@@ -567,6 +567,12 @@ function quoteCommand(prefix: string, value: string): string {
 
 function materialForDeluxeMenus(material: string): { value: string; customNamespace: boolean } {
   const normalized = material.trim();
+
+  // Keep dynamic PlaceholderAPI and menu argument material tokens unchanged.
+  if (/^%[^%\s]+%$/.test(normalized) || /^\{[A-Za-z0-9_.-]+\}$/.test(normalized)) {
+    return { value: normalized, customNamespace: false };
+  }
+
   const lower = normalized.toLowerCase();
 
   // DeluxeMenus dynamic player equipment/material identifiers must remain lowercase.
@@ -604,6 +610,7 @@ function materialForDeluxeMenus(material: string): { value: string; customNamesp
 }
 
 function isValidDeluxeMenusMaterial(value: string): boolean {
+  if (/^%[^%\s]+%$/.test(value) || /^\{[A-Za-z0-9_.-]+\}$/.test(value)) return true;
   if (/^head-(?:[A-Za-z0-9_.-]+|%[^%\\s]+%|\\{[A-Za-z0-9_.-]+\\})$/.test(value)) return true;
   if (/^basehead-[A-Za-z0-9+/=_-]+$/.test(value)) return true;
   if (/^hdb-\\d+$/.test(value)) return true;
