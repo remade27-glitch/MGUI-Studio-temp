@@ -2400,7 +2400,7 @@ function InspectorPanelComponent({
                 spellCheck={false}
                 placeholder={"[message] &aGUI 열기 조건을 통과했습니다.\n[console] say %player_name% opened the menu"}
                 onChange={(event) => onDocumentChange({
-                  openRequirementSuccessCommands: event.target.value.split(/[\\r\\n]+/).slice(0, 32)
+                  openRequirementSuccessCommands: event.target.value.split(/\r?\n/).slice(0, 32)
                 })}
               />
             </Field>
