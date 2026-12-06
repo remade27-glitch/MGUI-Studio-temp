@@ -2418,6 +2418,32 @@ function InspectorPanelComponent({
               />
             </Field>
             <div className="inspector-tip">GUI 열기 조건 목록을 통과했을 때 실행할 DeluxeMenus 액션을 한 줄에 하나씩 입력합니다. 예: [message] &a통과했습니다. 기존 open_commands는 메뉴가 실제 열릴 때 실행되며, success_commands는 열기 조건을 통과했을 때 실행됩니다. 최대 32줄, 각 줄 512자까지 지원합니다.</div>
+            <Field label="개별 조건 실패 명령어 (조건키|액션, 선택)">
+              <textarea
+                rows={3}
+                value={(document.openRequirementPerRuleDenyCommands ?? []).join("\n")}
+                maxLength={16384}
+                spellCheck={false}
+                placeholder={"mgui_open_item|[message] &c도감 열쇠가 필요합니다.\nmgui_open_exp|[message] &c경험치가 부족합니다."}
+                onChange={(event) => onDocumentChange({
+                  openRequirementPerRuleDenyCommands: event.target.value.split(/\r?\n/).slice(0, 64)
+                })}
+              />
+            </Field>
+            <div className="inspector-tip">특정 조건이 실패했을 때만 실행할 액션입니다. 한 줄에 '조건키|[액션] 내용' 형식으로 입력하고, 같은 조건키를 여러 줄 사용하면 여러 액션을 실행합니다. 예: mgui_open_item, mgui_open_exp, mgui_open_near, mgui_open_money, mgui_open_meta, mgui_open_permission, mgui_open_permissions, mgui_open_denied_permissions, mgui_open_javascript, mgui_open_placeholder, mgui_open_placeholder_number, mgui_open_placeholder_length, mgui_open_placeholder_object. 조건키는 YAML에 생성되는 이름과 정확히 같아야 합니다.</div>
+            <Field label="개별 조건 성공 명령어 (조건키|액션, 선택)">
+              <textarea
+                rows={3}
+                value={(document.openRequirementPerRuleSuccessCommands ?? []).join("\n")}
+                maxLength={16384}
+                spellCheck={false}
+                placeholder={"mgui_open_item|[message] &a열쇠 아이템 확인 완료!\nmgui_open_exp|[message] &a경험치 조건 통과!"}
+                onChange={(event) => onDocumentChange({
+                  openRequirementPerRuleSuccessCommands: event.target.value.split(/\r?\n/).slice(0, 64)
+                })}
+              />
+            </Field>
+            <div className="inspector-tip">특정 조건이 성공했을 때만 실행할 액션입니다. 실패 명령어와 마찬가지로 조건키|[액션] 형식이며, 전체 성공 명령어와 별개로 실행됩니다. 각 입력은 최대 64줄, 액션 한 줄은 512자까지 지원합니다.</div>
             <div className="inspector-tip">지정한 아이템 수량이 인벤토리에 있어야 합니다. GUI 열기 권한·필요 금액과 함께 설정하면 모든 조건을 만족해야 합니다. 아이템은 차감되지 않습니다.</div>
             <Field label="추가 GUI 열기 명령어 별칭 (선택)">
               <textarea
