@@ -1195,7 +1195,7 @@ function InspectorPanelComponent({
 
   // Deterministic search index: results and visibility are both derived from this list.
   const normalizedSettingsSearch = settingsSearch.trim().toLocaleLowerCase();
-  const inspectorSearchDefinitions = [
+  const slotSearchDefinitions = [
     { id: "slot-placement", tab: "basic", keywords: "슬롯 위치 수량 아이템 개수 추가 배치 슬롯 우선순위 x 좌표 y 좌표 slot position amount quantity priority" },
     { id: "item-identity", tab: "basic", keywords: "아이템 종류 material 이름 표시 이름 설명 lore item material name display name description nbt 태그 광원 방어구 장식 배너 방패 rgb 모델 희귀도 custommodeldata" },
     { id: "special-attributes", tab: "basic", keywords: "특수 아이템 속성 nbt 태그 광원 밝기 armor trim 방어구 장식 banner shield 배너 방패 rgb 색상 item model rarity custom model data" },
@@ -1227,6 +1227,18 @@ function InspectorPanelComponent({
     },
     { id: "tooltip-style", tab: "advanced", keywords: "리소스팩 툴팁 외형 툴팁 스타일 resource pack tooltip style" }
   ] as const;
+  const documentSearchDefinitions = [
+    { id: "document-basic", tab: "basic", keywords: "GUI 전체 설정 메뉴 이름 프로젝트 이름 제목 창 제목 기본 정보 열기 권한 title menu name project permission" },
+    { id: "document-open-requirements", tab: "basic", keywords: "GUI 열기 조건 메뉴 열기 아이템 보유 아이템 수량 필요 아이템 재료 돈 금액 경험치 레벨 권한 플레이스홀더 위치 world item has item money amount exp level permission placeholder requirement" },
+    { id: "document-outcomes", tab: "basic", keywords: "조건 통과 실패 성공 실패 안내 메시지 실행 명령어 success deny commands minimum requirements" },
+    { id: "document-arguments", tab: "basic", keywords: "메뉴 명령어 입력값 인수 별칭 arguments argument regex 정규식 길이 숫자 허용 값 자료형" },
+    { id: "document-layout", tab: "basic", keywords: "화면 모양 제목 글꼴 인벤토리 크기 행 수 열기 닫기 사운드 open close font size rows layout" }
+  ] as const;
+  const inspectorSearchDefinitions = slot
+    ? slotSearchDefinitions
+    : !designObject && !textElement
+      ? documentSearchDefinitions
+      : [];
   const matchedSearchGroupIds = new Set<string>(
     normalizedSettingsSearch
       ? inspectorSearchDefinitions
@@ -2164,7 +2176,7 @@ function InspectorPanelComponent({
             <InspectorGuide title="현재 편집 중인 GUI 전체에 적용되는 설정입니다.">
               아래 항목은 슬롯 하나가 아니라 메뉴 전체에 적용됩니다. 처음에는 프로젝트 이름과 게임 안에 보일 제목만 정하고, 접근 제한이나 명령어가 필요할 때 해당 구역을 펼쳐 설정하세요.
             </InspectorGuide>
-            <details className="inspector-accordion" open>
+            <details className="inspector-accordion" open data-search-id="document-basic" hidden={!isSearchGroupVisible("document-basic")}>
               <summary><div className="inspector-accordion-heading"><strong>1. 메뉴 이름과 기본 정보</strong><span>프로젝트 이름, 게임 안에 표시될 제목, 기본 열기 권한을 정합니다.</span></div></summary>
               <div className="inspector-accordion-body">
             <Field label="프로젝트 이름">
@@ -2185,7 +2197,7 @@ function InspectorPanelComponent({
             <div className="inspector-tip">이 권한을 가진 플레이어만 이 GUI를 열 수 있습니다. 비워 두면 누구나 열 수 있습니다. 아이템 표시 권한 및 클릭 권한과는 별도로 적용되며 DeluxeMenus open_requirement로 내보냅니다.</div>
               </div>
             </details>
-            <details className="inspector-accordion">
+            <details className="inspector-accordion" data-search-id="document-open-requirements" hidden={!isSearchGroupVisible("document-open-requirements")}>
               <summary><div className="inspector-accordion-heading"><strong>2. 누가 이 메뉴를 열 수 있나요?</strong><span>아이템·돈·경험치·권한·위치 등을 검사합니다. 제한이 필요 없으면 비워 두세요.</span></div></summary>
               <div className="inspector-accordion-body">
             <Field label="GUI 열기 복수 권한 목록 (선택)">
@@ -2685,7 +2697,7 @@ function InspectorPanelComponent({
             <div className="inspector-tip">기본은 정확히 일치 비교입니다. 대소문자 무시는 완전 일치 비교에 적용됩니다. 포함 검사를 켜면 플레이스홀더 결과 안에 일치 값이 들어 있는지 확인하며, 이 검사는 대소문자를 구분합니다. PlaceholderAPI와 해당 플레이스홀더 확장 기능이 필요합니다.</div>
               </div>
             </details>
-            <details className="inspector-accordion">
+            <details className="inspector-accordion" data-search-id="document-outcomes" hidden={!isSearchGroupVisible("document-outcomes")}>
               <summary><div className="inspector-accordion-heading"><strong>3. 조건을 통과했을 때와 실패했을 때</strong><span>필요한 통과 개수와 플레이어에게 보여줄 안내, 실행할 동작을 정합니다.</span></div></summary>
               <div className="inspector-accordion-body">
             <div className="inspector-section-title">복수 GUI 열기 조건 통과 설정</div>
@@ -2782,7 +2794,7 @@ function InspectorPanelComponent({
             <div className="inspector-tip">지정한 아이템 수량이 인벤토리에 있어야 합니다. GUI 열기 권한·필요 금액과 함께 설정하면 모든 조건을 만족해야 합니다. 아이템은 차감되지 않습니다.</div>
               </div>
             </details>
-            <details className="inspector-accordion">
+            <details className="inspector-accordion" data-search-id="document-arguments" hidden={!isSearchGroupVisible("document-arguments")}>
               <summary><div className="inspector-accordion-heading"><strong>4. 메뉴 명령어와 입력값</strong><span>추가 명령어와 /shop player page처럼 명령어 뒤에 받는 값을 설정합니다.</span></div></summary>
               <div className="inspector-accordion-body">
             <Field label="추가 GUI 열기 명령어 별칭 (선택)">
@@ -3005,7 +3017,7 @@ function InspectorPanelComponent({
             <div className="inspector-tip">켜면 서버 시작 시 DeluxeMenus가 명령어 등록을 시도해 탭 자동완성을 지원합니다. 설정 적용 후 서버를 재시작하세요. 다른 플러그인과 명령어가 겹치지 않는지 확인하세요.</div>
               </div>
             </details>
-            <details className="inspector-accordion">
+            <details className="inspector-accordion" data-search-id="document-layout" hidden={!isSearchGroupVisible("document-layout")}>
               <summary><div className="inspector-accordion-heading"><strong>5. 화면 모양과 열기·닫기 동작</strong><span>메뉴를 열거나 닫을 때 할 일, 제목 글꼴, 인벤토리 크기를 정합니다.</span></div></summary>
               <div className="inspector-accordion-body">
             <Field label="GUI 열릴 때 실행 명령어 (선택)">
