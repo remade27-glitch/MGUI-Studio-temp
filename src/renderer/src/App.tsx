@@ -212,6 +212,7 @@ function App() {
   const [itemCategory, setItemCategory] = useState<ItemCategory>("전체");
   const [activeMaterial, setActiveMaterial] = useState<string | null>(null);
   const [bulkAmountInput, setBulkAmountInput] = useState("1");
+  const [bulkDisplayNameInput, setBulkDisplayNameInput] = useState("");
   const [activeTool, setActiveTool] = useState<CanvasTool>("select");
   const [showSlotNumbers, setShowSlotNumbers] = useState(false);
   const [showHiddenSlotGuides, setShowHiddenSlotGuides] = useState(true);
@@ -776,6 +777,28 @@ function App() {
     }));
     setNotice(`수량 ${amount}개를 선택한 슬롯 ${selectedSlots.length}개에 적용했습니다. 기존 동적 수량 설정은 해제했습니다.`);
   }, [bulkAmountInput, bulkSelectedSlotIds, document.slots]);
+
+  const applyDisplayNameToBulkSelectedSlots = useCallback(() => {
+    const selectedIds = new Set(bulkSelectedSlotIds);
+    const selectedSlots = document.slots.filter((slot) => selectedIds.has(slot.id));
+    if (selectedSlots.length === 0 || selectedSlots.length !== selectedIds.size) {
+      setNotice("선택 목록과 현재 슬롯이 일치하지 않습니다. 선택을 해제하고 다시 시도해 주세요.");
+      return;
+    }
+
+    setDocument((current) => ({
+      ...current,
+      slots: current.slots.map((slot) =>
+        selectedIds.has(slot.id) ? { ...slot, displayName: bulkDisplayNameInput } : slot
+      ),
+      updatedAt: new Date().toISOString()
+    }));
+    setNotice(
+      bulkDisplayNameInput
+        ? `표시 이름을 선택한 슬롯 ${selectedSlots.length}개에 적용했습니다.`
+        : `선택한 슬롯 ${selectedSlots.length}개의 표시 이름을 비워 기본 아이템 이름을 사용하도록 했습니다.`
+    );
+  }, [bulkDisplayNameInput, bulkSelectedSlotIds, document.slots]);
 
   const duplicateSelectedSlot = useCallback(() => {
     const source = document.slots.find((slot) => slot.id === selectedSlotId);
@@ -1558,6 +1581,28 @@ function App() {
                   >선택 슬롯 {bulkSelectedSlotIds.length}개 수량 적용</button>
                 </div>
                 <span className="slot-bulk-material-note">고정 수량을 적용합니다. 동적 수량(Placeholder) 설정이 있던 슬롯은 해제됩니다.</span>
+              </div>
+              <div className="slot-bulk-material slot-bulk-name">
+                <div className="slot-bulk-material-heading">
+                  <strong>표시 이름 일괄 변경</strong>
+                  <span>색상 코드 지원</span>
+                </div>
+                <input
+                  className="slot-bulk-name-input"
+                  type="text"
+                  maxLength={256}
+                  value={bulkDisplayNameInput}
+                  onChange={(event) => setBulkDisplayNameInput(event.target.value)}
+                  placeholder="예: &b다이아몬드"
+                  aria-label="선택 슬롯에 적용할 표시 이름"
+                />
+                <button
+                  type="button"
+                  className="toolbar-button block slot-bulk-apply"
+                  onClick={applyDisplayNameToBulkSelectedSlots}
+                  disabled={bulkSelectedSlotIds.length === 0}
+                >선택 슬롯 {bulkSelectedSlotIds.length}개에 이름 적용</button>
+                <span className="slot-bulk-material-note">입력을 비우고 적용하면 기본 아이템 이름으로 돌아갑니다. 기존 Lore와 클릭 동작은 유지됩니다.</span>
               </div>
               <div className="slot-list">
                 {document.slots.length === 0 ? (
