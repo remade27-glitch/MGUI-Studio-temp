@@ -1227,3 +1227,7 @@ button:disabled { opacity: .4; cursor: not-allowed; }
   display: none !important;
 }
 
+/* Search focus: explicitly hide every unmatched inspector group. */
+.inspector-panel [data-search-visible="false"] {
+  display: none !important;
+}
