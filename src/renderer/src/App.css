@@ -114,6 +114,23 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .slot-bulk-name-input::placeholder { color: #77879a; }
 .slot-bulk-lore-input { width: 100%; min-width: 0; min-height: 58px; box-sizing: border-box; resize: vertical; border: 1px solid #46576a; border-radius: 4px; padding: 7px 8px; background: #151c25; color: #e6edf5; font-size: 10px; line-height: 1.5; font-family: inherit; }
 .slot-bulk-lore-input::placeholder { color: #77879a; }
+.slot-bulk-action-field { display: flex; flex-direction: column; gap: 4px; color: #aebdcd; font-size: 9px; }
+.slot-bulk-action-select, .slot-bulk-action-value {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid #46576a;
+  border-radius: 4px;
+  padding: 7px 8px;
+  background: #151c25;
+  color: #e6edf5;
+  font-size: 10px;
+  font-family: inherit;
+}
+.slot-bulk-action-select { height: 31px; padding: 0 7px; }
+.slot-bulk-action-value { min-height: 48px; resize: vertical; line-height: 1.45; }
+.slot-bulk-action-value::placeholder { color: #77879a; }
+
 
 
 
