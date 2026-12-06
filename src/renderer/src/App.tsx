@@ -263,6 +263,7 @@ function App() {
   const [selectedSlotId, setSelectedSlotId] = useState<string | null>(null);
   const [bulkSelectedSlotIds, setBulkSelectedSlotIds] = useState<string[]>([]);
   const bulkSelectionAnchorIdRef = useRef<string | null>(null);
+  const bulkSelectionShiftRef = useRef(false);
   const [slotListSearch, setSlotListSearch] = useState("");
   const [selectedTextId, setSelectedTextId] = useState<string | null>(null);
   const [selectedObjectId, setSelectedObjectId] = useState<string | null>(null);
@@ -2037,7 +2038,12 @@ function App() {
                       <input
                         type="checkbox"
                         checked={bulkSelectedSlotIds.includes(slot.id)}
-                        onClick={(event) => handleBulkSlotSelectionChange(slot.id, event.currentTarget.checked, event.shiftKey)}
+                        onClick={(event) => { bulkSelectionShiftRef.current = event.shiftKey; }}
+                        onChange={(event) => {
+                          const extendRange = bulkSelectionShiftRef.current;
+                          bulkSelectionShiftRef.current = false;
+                          handleBulkSlotSelectionChange(slot.id, event.target.checked, extendRange);
+                        }}
                       />
                     </label>
                     <button className={`slot-list-item ${selectedSlotId === slot.id ? "selected" : ""}`} onClick={() => { setSelectedTextId(null); setSelectedObjectId(null); setSelectedSlotId(slot.id); }}>
