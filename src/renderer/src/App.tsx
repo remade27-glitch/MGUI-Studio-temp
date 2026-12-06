@@ -1551,7 +1551,7 @@ function App() {
                     onClick={applyAmountToBulkSelectedSlots}
                     disabled={
                       bulkSelectedSlotIds.length === 0
-                      || !/^\\d+$/.test(bulkAmountInput)
+                      || !Number.isInteger(Number(bulkAmountInput))
                       || Number(bulkAmountInput) < 1
                       || Number(bulkAmountInput) > 64
                     }
