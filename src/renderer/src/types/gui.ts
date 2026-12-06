@@ -509,6 +509,8 @@ export interface GuiDocument {
   openRequirementExpLevel?: boolean;
   /** Persistent metadata key required to open this GUI (DeluxeMenus 1.14+). */
   openRequirementMetaKey?: string;
+  /** When true, pass only if the configured persistent metadata does not match. */
+  openRequirementMetaNot?: boolean;
   /** Data type used to compare the required persistent metadata value. */
   openRequirementMetaType?: "STRING" | "DOUBLE" | "LONG" | "INTEGER";
   /** Expected persistent metadata value required to open this GUI. */
