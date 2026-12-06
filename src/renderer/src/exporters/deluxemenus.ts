@@ -2037,6 +2037,32 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       lines.push("    - " + quoteYaml("[message] " + openDenyMessage));
     }
 
+    const rawOpenDenyCommands = Array.isArray(document.openRequirementDenyCommands)
+      ? document.openRequirementDenyCommands
+      : [];
+    const validOpenDenyCommands: string[] = [];
+    for (const rawCommand of rawOpenDenyCommands) {
+      const command = typeof rawCommand === "string" ? rawCommand.trim() : "";
+      if (!command) continue;
+      const closingBracket = command.indexOf("]");
+      if (!command.startsWith("[") || closingBracket < 2) {
+        warnings.push("GUI 열기 실패 추가 명령어는 [message] 내용처럼 DeluxeMenus 액션 형식으로 입력해 주세요. 잘못된 줄은 제외했습니다.");
+        continue;
+      }
+      if (command.length > 512) {
+        warnings.push("GUI 열기 실패 추가 명령어는 한 줄 512자 이내로 입력해 주세요. 긴 줄은 제외했습니다.");
+        continue;
+      }
+      if (validOpenDenyCommands.length >= 32) {
+        warnings.push("GUI 열기 실패 추가 명령어는 최대 32줄까지만 내보냅니다.");
+        break;
+      }
+      validOpenDenyCommands.push(command);
+    }
+    for (const command of validOpenDenyCommands) {
+      lines.push("    - " + quoteYaml(command));
+    }
+
     const rawOpenSuccessCommands = Array.isArray(document.openRequirementSuccessCommands)
       ? document.openRequirementSuccessCommands
       : [];
