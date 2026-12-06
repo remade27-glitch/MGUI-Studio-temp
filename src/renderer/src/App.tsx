@@ -542,6 +542,19 @@ function App() {
     }
   }, [document.slots]);
 
+  const selectFilteredSlotsForBulk = useCallback(() => {
+    const filteredIds = filteredSlotList.map((slot) => slot.id);
+    setBulkSelectedSlotIds(filteredIds);
+    if (filteredSlotList.length > 0) {
+      setSelectedTextId(null);
+      setSelectedObjectId(null);
+      setSelectedSlotId(filteredSlotList[0].id);
+      setNotice(`검색 결과 ${filteredSlotList.length}개 슬롯을 선택했습니다.`);
+    } else {
+      setNotice("선택할 검색 결과가 없습니다.");
+    }
+  }, [filteredSlotList]);
+
   const clearBulkSlotSelection = useCallback(() => {
     setBulkSelectedSlotIds([]);
   }, []);
@@ -1330,7 +1343,11 @@ function App() {
               <div className="slot-bulk-toolbar">
                 <span>{bulkSelectedSlotIds.length}개 선택</span>
                 <div>
-                  <button type="button" onClick={selectAllSlotsForBulk} disabled={document.slots.length === 0}>전체 선택</button>
+                  {slotListSearch.trim() ? (
+                    <button type="button" onClick={selectFilteredSlotsForBulk} disabled={filteredSlotList.length === 0}>검색 결과 선택</button>
+                  ) : (
+                    <button type="button" onClick={selectAllSlotsForBulk} disabled={document.slots.length === 0}>전체 선택</button>
+                  )}
                   <button type="button" onClick={clearBulkSlotSelection} disabled={bulkSelectedSlotIds.length === 0}>선택 해제</button>
                 </div>
               </div>
