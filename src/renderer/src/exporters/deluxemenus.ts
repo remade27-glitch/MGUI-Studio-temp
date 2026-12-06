@@ -1684,6 +1684,9 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
   if (document.openRequirementMoneyAmount !== undefined && rawOpenMoneyAmount === undefined) {
     warnings.push("GUI 열기 필요 금액은 0보다 크고 1,000,000,000 이하의 숫자로 입력해 주세요. 잘못된 금액은 내보내지 않았습니다.");
   }
+  if (document.openRequirementMoneyNot === true && rawOpenMoneyAmount === undefined) {
+    warnings.push("GUI 열기 금액 반대 조건을 사용하려면 먼저 올바른 필요 금액을 입력해 주세요. 금액 조건은 내보내지 않았습니다.");
+  }
   const openRequirementLines: string[] = [];
   if (rawOpenPermission) {
     const hasWhitespace = [...rawOpenPermission].some((character) =>
@@ -1789,7 +1792,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
   if (rawOpenMoneyAmount !== undefined) {
     openRequirementLines.push(
       "    mgui_open_money:",
-      '      type: "has money"',
+      "      type: " + quoteYaml(document.openRequirementMoneyNot === true ? "!has money" : "has money"),
       "      amount: " + String(rawOpenMoneyAmount)
     );
   }
