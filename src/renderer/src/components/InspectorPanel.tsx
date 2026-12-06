@@ -2392,6 +2392,19 @@ function InspectorPanelComponent({
                 placeholder="GUI를 열기 위한 아이템이 부족합니다."
               />
             </Field>
+            <Field label="GUI 열기 조건 성공 명령어 (success_commands, 선택)">
+              <textarea
+                rows={3}
+                value={(document.openRequirementSuccessCommands ?? []).join("\n")}
+                maxLength={16384}
+                spellCheck={false}
+                placeholder={"[message] &aGUI 열기 조건을 통과했습니다.\n[console] say %player_name% opened the menu"}
+                onChange={(event) => onDocumentChange({
+                  openRequirementSuccessCommands: event.target.value.split(/[\\r\\n]+/).slice(0, 32)
+                })}
+              />
+            </Field>
+            <div className="inspector-tip">GUI 열기 조건 목록을 통과했을 때 실행할 DeluxeMenus 액션을 한 줄에 하나씩 입력합니다. 예: [message] &a통과했습니다. 기존 open_commands는 메뉴가 실제 열릴 때 실행되며, success_commands는 열기 조건을 통과했을 때 실행됩니다. 최대 32줄, 각 줄 512자까지 지원합니다.</div>
             <div className="inspector-tip">지정한 아이템 수량이 인벤토리에 있어야 합니다. GUI 열기 권한·필요 금액과 함께 설정하면 모든 조건을 만족해야 합니다. 아이템은 차감되지 않습니다.</div>
             <Field label="추가 GUI 열기 명령어 별칭 (선택)">
               <textarea
