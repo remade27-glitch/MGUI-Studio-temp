@@ -2043,7 +2043,15 @@ function InspectorPanelComponent({
                 }}
               />
             </Field>
-            <div className="inspector-tip">플레이어의 Vault 잔액이 설정한 금액 이상이어야 GUI를 열 수 있습니다. Vault와 Vault 호환 경제 플러그인이 필요하며, 금액을 차감하지 않고 잔액만 확인합니다. 아이템·권한 조건과 함께 설정하면 모든 조건을 만족해야 합니다.</div>
+            <label className="inspector-checkbox">
+              <input
+                type="checkbox"
+                checked={document.openRequirementMoneyNot === true}
+                onChange={(event) => onDocumentChange({ openRequirementMoneyNot: event.target.checked })}
+              />
+              보유 금액이 설정 금액 미만일 때만 GUI 열기 허용
+            </label>
+            <div className="inspector-tip">기본은 설정 금액 이상 보유해야 통과합니다. 체크하면 반대로 설정 금액보다 잔액이 적을 때 통과합니다. 잔액을 차감하지 않으며 Vault와 Vault 호환 경제 플러그인이 필요합니다.</div>
             <Field label="GUI 열기 필요 경험치 (선택)">
               <input
                 type="number"
