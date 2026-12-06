@@ -569,7 +569,7 @@ function App() {
     } else {
       setNotice("선택할 검색 결과가 없습니다.");
     }
-  }, [document.slots, itemLibrary, slotListSearch]);
+  }, [document.slots, itemLabels, itemLibrary, slotListSearch]);
 
 
 
