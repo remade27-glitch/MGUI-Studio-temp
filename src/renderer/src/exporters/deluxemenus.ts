@@ -949,6 +949,15 @@ function applySingleConfiguredClickRequirement(
   };
 }
 
+function sideSettingsLabel(side: GuiClickRequirementSide): string {
+  return ({
+    left: "좌클릭",
+    right: "우클릭",
+    shiftLeft: "쉬프트+좌클릭",
+    shiftRight: "쉬프트+우클릭"
+  } as const)[side];
+}
+
 function applyConfiguredClickRequirements(
   result: SlotClickExport,
   side: GuiClickRequirementSide,
@@ -992,23 +1001,43 @@ function applyConfiguredClickRequirements(
   });
 
   const minimum = Number(minimumRequirements);
-  if (Number.isInteger(minimum) && minimum >= 1 && minimum < configured.length) {
-    const sideKey = side === "shiftLeft" ? "shift_left_click_requirement" : side === "shiftRight" ? "shift_right_click_requirement" : side + "_click_requirement";
-    const sectionIndex = current.requirementLines.findIndex((line) => line.trim() === sideKey + ":");
-    if (sectionIndex >= 0) {
-      const lines = [...current.requirementLines];
-      lines.splice(sectionIndex + 1, 0, `      minimum_requirements: ${minimum}`);
-      for (let requirementIndex = configured.length - 1; requirementIndex >= 0; requirementIndex -= 1) {
-        const key = `        mgui_${side}_condition_${slot.slotIndex}_${requirementIndex + 1}:`;
-        const start = lines.indexOf(key);
-        if (start < 0) continue;
-        let end = start + 1;
-        while (end < lines.length && lines[end].startsWith("          ")) end += 1;
-        lines.splice(end, 0, "          optional: true");
-      }
-      current = { ...current, requirementLines: lines };
-    }
+  if (!Number.isInteger(minimum) || minimum < 1) return current;
+
+  // Invalid configured requirements are skipped above. Only count requirement
+  // blocks that were actually emitted when calculating the optional threshold.
+  const emittedRequirementIndices = configured
+    .map((_, index) => index)
+    .filter((index) =>
+      current.requirementLines.includes(
+        `        mgui_${side}_condition_${slot.slotIndex}_${index + 1}:`
+      )
+    );
+  const emittedCount = emittedRequirementIndices.length;
+  if (emittedCount === 0) return current;
+
+  if (minimum > emittedCount) {
+    warnings.push(
+      `슬롯 ${slot.slotIndex}: ${sideSettingsLabel(side)} 최소 통과 조건 ${minimum}개 중 실제로 내보낼 수 있는 조건은 ${emittedCount}개뿐입니다. 유효한 조건을 모두 필수 조건으로 내보냈습니다.`
+    );
+    return current;
   }
+  if (minimum >= emittedCount) return current;
+
+  const sideKey = side === "shiftLeft" ? "shift_left_click_requirement" : side === "shiftRight" ? "shift_right_click_requirement" : side + "_click_requirement";
+  const sectionIndex = current.requirementLines.findIndex((line) => line.trim() === sideKey + ":");
+  if (sectionIndex < 0) return current;
+
+  const lines = [...current.requirementLines];
+  lines.splice(sectionIndex + 1, 0, `      minimum_requirements: ${minimum}`);
+  for (const requirementIndex of [...emittedRequirementIndices].reverse()) {
+    const key = `        mgui_${side}_condition_${slot.slotIndex}_${requirementIndex + 1}:`;
+    const start = lines.indexOf(key);
+    if (start < 0) continue;
+    let end = start + 1;
+    while (end < lines.length && lines[end].startsWith("          ")) end += 1;
+    lines.splice(end, 0, "          optional: true");
+  }
+  current = { ...current, requirementLines: lines };
   return current;
 }
 
