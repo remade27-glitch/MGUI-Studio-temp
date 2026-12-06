@@ -1683,7 +1683,7 @@ function App() {
               </div>
               {document.canvas.hiddenSlotIndices.length > 0 && (
                 <details className="hidden-slot-manager">
-                  <summary>가린 슬롯 {${document.canvas.hiddenSlotIndices.length}}개 · 개별 복원</summary>
+                  <summary>가린 슬롯 {document.canvas.hiddenSlotIndices.length}개 · 개별 복원</summary>
                   <div className="hidden-slot-manager-body">
                   {document.canvas.hiddenSlotIndices.slice().sort((a, b) => a - b).map((index) => (
                     <button key={index} type="button" title={`${index}번 슬롯 복원`} onClick={() => toggleHiddenSlots([index])}>{index}</button>
