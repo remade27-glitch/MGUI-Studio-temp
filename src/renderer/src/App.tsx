@@ -611,6 +611,7 @@ function App() {
 
   const selectAllSlotsForBulk = useCallback(() => {
     const nextIds = document.slots.map((slot) => slot.id);
+    bulkSelectionAnchorIdRef.current = nextIds[0] ?? null;
     setBulkSelectedSlotIds(nextIds);
     if (document.slots.length > 0) {
       setSelectedTextId(null);
@@ -638,6 +639,7 @@ function App() {
       })
       .sort((left, right) => left.slotIndex - right.slotIndex);
 
+    bulkSelectionAnchorIdRef.current = matchingSlots[0]?.id ?? null;
     setBulkSelectedSlotIds(matchingSlots.map((slot) => slot.id));
     if (matchingSlots.length > 0) {
       setSelectedTextId(null);
@@ -655,6 +657,7 @@ function App() {
 
 
   const clearBulkSlotSelection = useCallback(() => {
+    bulkSelectionAnchorIdRef.current = null;
     setBulkSelectedSlotIds([]);
     setSelectedSlotId(null);
     setSelectedTextId(null);
@@ -2034,7 +2037,7 @@ function App() {
                       <input
                         type="checkbox"
                         checked={bulkSelectedSlotIds.includes(slot.id)}
-                        onChange={(event) => handleBulkSlotSelectionChange(slot.id, event.target.checked, event.shiftKey)}
+                        onClick={(event) => handleBulkSlotSelectionChange(slot.id, event.currentTarget.checked, event.shiftKey)}
                       />
                     </label>
                     <button className={`slot-list-item ${selectedSlotId === slot.id ? "selected" : ""}`} onClick={() => { setSelectedTextId(null); setSelectedObjectId(null); setSelectedSlotId(slot.id); }}>
