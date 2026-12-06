@@ -1863,7 +1863,10 @@ function InspectorPanelComponent({
             {document.refresh === true && <div className="inspector-tip">서버에서 지정한 초마다 GUI의 표시 조건을 다시 확인합니다. 너무 짧은 간격은 서버 부담을 높일 수 있으므로 기본 10초부터 조정하세요.</div>}
           </div>
           <div className="inspector-section">
-            <h3>GUI 기본 정보</h3>
+            <h3>GUI 문서 설정</h3>
+            <details className="inspector-accordion" open>
+              <summary><strong>기본 정보</strong><span>프로젝트 이름 · 창 제목 · 기본 열기 권한</span></summary>
+              <div className="inspector-accordion-body">
             <Field label="프로젝트 이름">
               <input value={document.name} onChange={(event) => onDocumentChange({ name: event.target.value })} />
             </Field>
@@ -1880,6 +1883,11 @@ function InspectorPanelComponent({
               />
             </Field>
             <div className="inspector-tip">이 권한을 가진 플레이어만 이 GUI를 열 수 있습니다. 비워 두면 누구나 열 수 있습니다. 아이템 표시 권한 및 클릭 권한과는 별도로 적용되며 DeluxeMenus open_requirement로 내보냅니다.</div>
+              </div>
+            </details>
+            <details className="inspector-accordion">
+              <summary><strong>GUI 열기 조건</strong><span>권한 · 아이템 · 경제 · 경험치 · 위치 · 플레이스홀더</span></summary>
+              <div className="inspector-accordion-body">
             <Field label="GUI 열기 복수 권한 목록 (선택)">
               <textarea
                 rows={4}
@@ -2375,6 +2383,11 @@ function InspectorPanelComponent({
             </Field>
             <div className="inspector-tip">플레이스홀더 결과가 선택한 자료형으로 변환 가능한지 검사합니다. 예: INT는 정수, DOUBLE은 실수, PLAYER는 플레이어 이름 또는 UUID, UUID는 UUID 형식인지 확인합니다. 자료형 검사를 사용하면 같은 플레이스홀더 입력값으로 is object 조건을 추가합니다.</div>
             <div className="inspector-tip">기본은 정확히 일치 비교입니다. 대소문자 무시는 완전 일치 비교에 적용됩니다. 포함 검사를 켜면 플레이스홀더 결과 안에 일치 값이 들어 있는지 확인하며, 이 검사는 대소문자를 구분합니다. PlaceholderAPI와 해당 플레이스홀더 확장 기능이 필요합니다.</div>
+              </div>
+            </details>
+            <details className="inspector-accordion">
+              <summary><strong>조건 통과 및 실패 처리</strong><span>필요 통과 개수 · 성공/실패 메시지와 명령어</span></summary>
+              <div className="inspector-accordion-body">
             <div className="inspector-section-title">복수 GUI 열기 조건 통과 설정</div>
             <Field label="여러 조건 중 최소 통과 개수 (선택)">
               <input
@@ -2467,6 +2480,11 @@ function InspectorPanelComponent({
             </Field>
             <div className="inspector-tip">특정 조건이 성공했을 때만 실행할 액션입니다. 실패 명령어와 마찬가지로 조건키|[액션] 형식이며, 전체 성공 명령어와 별개로 실행됩니다. 각 입력은 최대 64줄, 액션 한 줄은 512자까지 지원합니다.</div>
             <div className="inspector-tip">지정한 아이템 수량이 인벤토리에 있어야 합니다. GUI 열기 권한·필요 금액과 함께 설정하면 모든 조건을 만족해야 합니다. 아이템은 차감되지 않습니다.</div>
+              </div>
+            </details>
+            <details className="inspector-accordion">
+              <summary><strong>명령어 및 인수</strong><span>명령어 별칭 · 인수 · 입력값 검증</span></summary>
+              <div className="inspector-accordion-body">
             <Field label="추가 GUI 열기 명령어 별칭 (선택)">
               <textarea
                 rows={3}
@@ -2685,6 +2703,11 @@ function InspectorPanelComponent({
               DeluxeMenus 명령어 자동 등록 (register_command)
             </label>
             <div className="inspector-tip">켜면 서버 시작 시 DeluxeMenus가 명령어 등록을 시도해 탭 자동완성을 지원합니다. 설정 적용 후 서버를 재시작하세요. 다른 플러그인과 명령어가 겹치지 않는지 확인하세요.</div>
+              </div>
+            </details>
+            <details className="inspector-accordion">
+              <summary><strong>실행 및 화면 설정</strong><span>열기/닫기 동작 · 글꼴 · 인벤토리 크기</span></summary>
+              <div className="inspector-accordion-body">
             <Field label="GUI 열릴 때 실행 명령어 (선택)">
               <textarea
                 rows={3}
@@ -2727,6 +2750,8 @@ function InspectorPanelComponent({
               플레이어 인벤토리 포함
             </label>
             <div className="inspector-tip">켜면 체스트 아래에 플레이어 메인 인벤토리 27칸과 핫바 9칸이 표시됩니다. 끄면 슬롯과 제목은 숨기고 하단 프레임 7px만 남깁니다.</div>
+              </div>
+            </details>
           </div>
           <div className="inspector-section help-section">
             <h3>작업 안내</h3>
