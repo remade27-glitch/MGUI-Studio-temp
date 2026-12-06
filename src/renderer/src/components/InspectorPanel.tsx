@@ -2118,6 +2118,15 @@ function InspectorPanelComponent({
                 onChange={(event) => onDocumentChange({ openRequirementMetaValue: event.target.value })}
               />
             </Field>
+            <label className="inspector-checkbox">
+              <input
+                type="checkbox"
+                checked={document.openRequirementMetaNot === true}
+                onChange={(event) => onDocumentChange({ openRequirementMetaNot: event.target.checked })}
+              />
+              메타데이터 조건 반대로 검사 (값이 일치하지 않을 때만 GUI 열기 허용)
+            </label>
+            <div className="inspector-tip">체크하면 지정한 메타데이터 값과 일치하지 않을 때 통과합니다. 숫자 자료형은 기존처럼 설정값 이상인지 비교한 결과를 반대로 적용합니다.</div>
             <div className="inspector-tip">플레이어의 Persistent Data Container(PDC)에 지정한 키와 값이 있어야 GUI를 열 수 있습니다. 숫자 자료형은 설정값 이상인지 검사합니다. 서버 1.14 이상에서 사용할 수 있으며, 플러그인이나 스크립트가 해당 메타데이터를 먼저 저장해야 합니다.</div>
             <Field label="GUI 열기 기준 월드 (선택)">
               <input
