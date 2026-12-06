@@ -563,8 +563,12 @@ export interface GuiDocument {
   openRequirementDenyMessage?: string;
   /** Additional actions executed when the GUI-open requirement list fails. */
   openRequirementDenyCommands?: string[];
+  /** Per-requirement failure actions in "requirementKey|[action]" format. */
+  openRequirementPerRuleDenyCommands?: string[];
   /** Actions executed when the GUI-open requirement list succeeds. */
   openRequirementSuccessCommands?: string[];
+  /** Per-requirement success actions in "requirementKey|[action]" format. */
+  openRequirementPerRuleSuccessCommands?: string[];
   /** Minimum number of configured GUI-open requirements that must pass. */
   openRequirementMinimum?: number;
   /** Stop checking remaining optional GUI-open requirements once the minimum is met. */
@@ -1251,8 +1255,14 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     openRequirementDenyCommands: Array.isArray(data.openRequirementDenyCommands)
       ? data.openRequirementDenyCommands.filter((entry): entry is string => typeof entry === "string").slice(0, 32).map((entry) => entry.slice(0, 512))
       : [],
+    openRequirementPerRuleDenyCommands: Array.isArray(data.openRequirementPerRuleDenyCommands)
+      ? data.openRequirementPerRuleDenyCommands.filter((entry): entry is string => typeof entry === "string").slice(0, 64).map((entry) => entry.slice(0, 768))
+      : [],
     openRequirementSuccessCommands: Array.isArray(data.openRequirementSuccessCommands)
       ? data.openRequirementSuccessCommands.filter((entry): entry is string => typeof entry === "string").slice(0, 32).map((entry) => entry.slice(0, 512))
+      : [],
+    openRequirementPerRuleSuccessCommands: Array.isArray(data.openRequirementPerRuleSuccessCommands)
+      ? data.openRequirementPerRuleSuccessCommands.filter((entry): entry is string => typeof entry === "string").slice(0, 64).map((entry) => entry.slice(0, 768))
       : [],
     openCommands: Array.isArray(data.openCommands) ? data.openCommands.filter((entry): entry is string => typeof entry === "string").slice(0, 32).map((entry) => entry.slice(0, 512)) : [],
     closeCommands: Array.isArray(data.closeCommands) ? data.closeCommands.filter((entry): entry is string => typeof entry === "string").slice(0, 32).map((entry) => entry.slice(0, 512)) : [],
