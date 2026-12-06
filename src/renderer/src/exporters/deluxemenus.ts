@@ -2524,6 +2524,21 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       });
     });
 
+    const configuredBasePriority = slot.priority !== undefined &&
+      Number.isInteger(Number(slot.priority)) &&
+      Number(slot.priority) >= 0 &&
+      Number(slot.priority) <= 2147483647
+      ? Number(slot.priority)
+      : 1;
+    const lastAlternatePriority = alternateExports.reduce(
+      (maximum, alternate) => Math.max(maximum, alternate.index),
+      -1
+    );
+    const effectiveBasePriority = Math.max(configuredBasePriority, lastAlternatePriority + 1);
+    if (effectiveBasePriority !== configuredBasePriority) {
+      warnings.push(`슬롯 ${slot.slotIndex}: 대체 아이템과 우선순위가 겹치지 않도록 기본 아이템 우선순위를 ${effectiveBasePriority}로 조정했습니다.`);
+    }
+
     lines.push(`  ${quoteYaml("slot_" + slot.slotIndex)}:`);
     lines.push(`    material: ${quoteYaml(material.value)}`);
     const rawAdditionalSlots = typeof slot.additionalSlots === "string" ? slot.additionalSlots.trim() : "";
@@ -2564,11 +2579,12 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     }
     if (slot.priority !== undefined) {
       const priority = Number(slot.priority);
-      if (Number.isInteger(priority) && priority >= 0 && priority <= 2147483647) {
-        lines.push(`    priority: ${priority}`);
-      } else {
-        warnings.push(`슬롯 ${slot.slotIndex}: 표시 우선순위는 0~2,147,483,647 사이의 정수여야 하므로 제외했습니다.`);
+      if (!Number.isInteger(priority) || priority < 0 || priority > 2147483647) {
+        warnings.push(`슬롯 ${slot.slotIndex}: 표시 우선순위는 0~2,147,483,647 사이의 정수여야 하므로 기본값 1을 사용했습니다.`);
       }
+    }
+    if (slot.priority !== undefined || effectiveBasePriority !== 1) {
+      lines.push(`    priority: ${effectiveBasePriority}`);
     }
     if (isPlaceholderUpdateEnabled(slot)) lines.push("    update: true");
     const dynamicAmount = dynamicAmounts.get(slot.id);
