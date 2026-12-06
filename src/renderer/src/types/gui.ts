@@ -559,6 +559,10 @@ export interface GuiDocument {
   openRequirementPlaceholderComparator?: ">" | ">=" | "==" | "!=" | "<=" | "<";
   /** Message shown when GUI open requirements are not met. */
   openRequirementDenyMessage?: string;
+  /** Minimum number of configured GUI-open requirements that must pass. */
+  openRequirementMinimum?: number;
+  /** Stop checking remaining optional GUI-open requirements once the minimum is met. */
+  openRequirementStopAtSuccess?: boolean;
   /** Additional aliases accepted by DeluxeMenus open_command. */
   openCommandAliases?: string[];
   /** Positional argument placeholder names for the DeluxeMenus command. */
