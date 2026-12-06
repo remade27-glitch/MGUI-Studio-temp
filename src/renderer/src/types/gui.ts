@@ -525,6 +525,8 @@ export interface GuiDocument {
   openRequirementNearZ?: number;
   /** Maximum distance from the configured location to open this GUI. */
   openRequirementNearDistance?: number;
+  /** When true, pass only if the player is outside the configured proximity radius. */
+  openRequirementNearNot?: boolean;
   /** JavaScript expression that must return true to allow this GUI to open. */
   openRequirementJavascriptExpression?: string;
   /** List of permissions checked when opening this GUI. */
