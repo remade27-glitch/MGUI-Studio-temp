@@ -1429,8 +1429,11 @@ function InspectorPanelComponent({
             />
             {activeTab === "basic" && (
               <>
+                <details className="inspector-accordion slot-accordion" open>
+                  <summary><div className="inspector-accordion-heading"><strong>1. 슬롯 위치와 수량</strong><span>아이템이 표시될 칸과 개수를 정합니다.</span></div></summary>
+                  <div className="inspector-accordion-body">
                 <div className="inspector-section">
-                  <h3>1. 아이템을 놓을 위치와 수량</h3>
+                  <h3>슬롯 위치와 수량</h3>
                   <p className="inspector-section-description">게임 인벤토리의 몇 번 칸에 아이템을 놓을지 정합니다. 캔버스에서 슬롯을 드래그해도 위치를 바꿀 수 있습니다.</p>
                   <div className="field-grid two-columns">
                     <Field label="인벤토리 슬롯 번호">
@@ -1474,13 +1477,21 @@ function InspectorPanelComponent({
                   </Field>
                   <div className="inspector-tip">같은 인벤토리 슬롯에 여러 아이템이 겹칠 때 표시 순서를 정합니다. 숫자가 작을수록 먼저 확인하며 0이 가장 높은 우선순위입니다. 값을 비워 두면 DeluxeMenus 기본 동작을 사용합니다.</div>
                 </div>
+                  </div>
+                </details>
+                <details className="inspector-accordion slot-accordion" open>
+                  <summary><div className="inspector-accordion-heading"><strong>2. 아이템 종류와 이름</strong><span>무슨 아이템인지 선택하고 게임에 표시될 이름과 설명을 꾸밉니다.</span></div></summary>
+                  <div className="inspector-accordion-body">
                 <div className="inspector-section">
-                  <h3>2. 어떤 아이템으로 보이게 할까요?</h3>
+                  <h3>아이템 종류</h3>
                   <p className="inspector-section-description">Material은 게임 아이템 종류입니다. 예를 들어 DIAMOND를 입력하면 다이아몬드가 표시됩니다. 아래의 이름과 설명으로 메뉴에서 보일 문구를 꾸밀 수 있습니다.</p>
                   <Field label="아이템 Material">
                     <input value={slot.material} placeholder="minecraft:diamond 또는 head-%player_name%" onChange={(event) => onSlotChange({ material: event.target.value })} />
                   </Field>
                   <div className="inspector-tip">바닐라 Material 외에도 DeluxeMenus 커스텀 형식을 사용할 수 있습니다. 예: head-%player_name%, head-플레이어이름, texture-텍스처ID, hdb-12345, itemsadder-namespace:name, oraxen-item_id, nexo-item_id, mmoitems-type:item_id, executableitems-item_id, placeholder-%player_item_in_hand%, main_hand, off_hand, armor_helmet, armor_chestplate, armor_leggings, armor_boots. 해당 아이템 플러그인과 DeluxeMenus 버전이 형식을 지원해야 합니다.</div>
+                  <details className="inspector-accordion slot-accordion">
+                    <summary><div className="inspector-accordion-heading"><strong>3. 특수 아이템 속성</strong><span>NBT, 광원, 방어구 장식, 배너·방패처럼 특정 아이템에만 필요한 설정입니다.</span></div></summary>
+                    <div className="inspector-accordion-body">
                   <div className="inspector-section">
                     <h3>사용자 지정 NBT 태그</h3>
                     <Field label="문자열 태그 (한 줄에 하나 · 키:값)">
@@ -1530,6 +1541,8 @@ function InspectorPanelComponent({
                     </Field>
                     <div className="inspector-tip">배너와 방패에 문양을 추가합니다. 예: WHITE;CREEPER. 바탕색을 선택하면 RED;BASE처럼 banner_meta 목록에 함께 출력됩니다. 최대 20개까지 입력할 수 있습니다.</div>
                   </div>
+                    </div>
+                  </details>
                   <Field label="아이템 RGB 색상 (선택)">
                     <input type="color" value={slot.rgb ?? "#FFFFFF"} onChange={(event) => onSlotChange({ rgb: event.target.value.toUpperCase() })} />
                   </Field>
@@ -1587,6 +1600,9 @@ function InspectorPanelComponent({
                     </Field>
                     <div className="inspector-tip">문자열·소수·참/거짓·RGB 색상값을 순서대로 저장합니다. 각 항목은 최대 20개까지 입력할 수 있습니다. Minecraft 1.21.4 이상에서 사용하세요.</div>
                   </div>
+                  <details className="inspector-accordion slot-accordion">
+                    <summary><div className="inspector-accordion-heading"><strong>4. 내구도와 파괴 설정</strong><span>손상도와 파괴 불가 여부를 지정합니다.</span></div></summary>
+                    <div className="inspector-accordion-body">
                   <Field label="아이템 손상도 (Damage)">
                     <input
                       type="number"
@@ -1612,6 +1628,11 @@ function InspectorPanelComponent({
                     아이템 파괴 불가
                   </label>
                   <div className="inspector-tip">체크하면 아이템에 파괴 불가 속성이 적용되어 내구도 손상이 표시되지 않습니다. 툴팁 문구를 숨기려면 HIDE_UNBREAKABLE도 별도로 선택하세요.</div>
+                    </div>
+                  </details>
+                  <details className="inspector-accordion slot-accordion">
+                    <summary><div className="inspector-accordion-heading"><strong>5. 마우스를 올렸을 때 보이는 정보</strong><span>아이템 이름·설명과 툴팁 표시 여부를 정합니다.</span></div></summary>
+                    <div className="inspector-accordion-body">
                   <label className="inspector-checkbox">
                     <input type="checkbox" checked={slot.hideTooltip === true} onChange={(event) => onSlotChange({ hideTooltip: event.target.checked })} />
                     아이템 툴팁 전체 숨기기 (1.20.5+)
@@ -1669,6 +1690,11 @@ function InspectorPanelComponent({
                     플레이스홀더 자동 갱신
                   </label>
                   <div className="inspector-tip">표시 이름과 Lore에 입력한 플레이스홀더 값을 메뉴 갱신 주기에 맞춰 다시 계산합니다. GUI 기본 정보에서 갱신 간격을 설정하세요. PlaceholderAPI 플레이스홀더를 사용한다면 PlaceholderAPI와 해당 확장 플러그인이 필요합니다.</div>
+                    </div>
+                  </details>
+                  <details className="inspector-accordion slot-accordion">
+                    <summary><div className="inspector-accordion-heading"><strong>6. 효과와 인챈트</strong><span>포션 효과, 인챈트, 반짝임을 설정합니다.</span></div></summary>
+                    <div className="inspector-accordion-body">
                   <div className="inspector-item-enchantments">
                     <h4>포션 효과 설정</h4>
                     <Field label="효과 목록 (한 줄에 하나씩 · 효과명;지속시간;증폭값)">
@@ -1692,6 +1718,11 @@ function InspectorPanelComponent({
                     </label>
                     <div className="inspector-tip">인챈트는 실제 아이템에 적용됩니다. 반짝임만 켜면 인챈트 효과 없이 빛나는 외형을 표시합니다. 반짝임 강제 옵션은 Minecraft 1.20.5+ 환경에서 지원됩니다.</div>
                   </div>
+                    </div>
+                  </details>
+                  <details className="inspector-accordion slot-accordion">
+                    <summary><div className="inspector-accordion-heading"><strong>7. 툴팁에서 숨길 정보</strong><span>공격력, 인챈트 등 마우스를 올렸을 때 표시되는 세부 정보를 숨깁니다.</span></div></summary>
+                    <div className="inspector-accordion-body">
                   <div className="inspector-item-flags">
                     <h4>아이템 툴팁 정보 숨기기</h4>
                     {GUI_ITEM_FLAGS.map((flag: GuiItemFlag) => {
@@ -1726,6 +1757,8 @@ function InspectorPanelComponent({
                     })}
                     <div className="inspector-tip">선택한 정보만 게임 내 아이템 툴팁에서 숨깁니다. 직접 작성한 Lore 문구는 숨겨지지 않습니다.</div>
                   </div>
+                    </div>
+                  </details>
                 </div>
               </>
             )}
@@ -1794,6 +1827,9 @@ function InspectorPanelComponent({
               <div className="inspector-section">
                 <h3>아이템 표시 조건과 추가 설정</h3>
                 <p className="inspector-section-description">특정 권한을 가진 플레이어에게만 아이템을 보여주거나, 조건에 따라 다른 아이템을 표시할 수 있습니다. 관련 설정이 없다면 기본값 그대로 두어도 됩니다.</p>
+                <details className="inspector-accordion slot-accordion">
+                  <summary><div className="inspector-accordion-heading"><strong>아이템 외형과 툴팁 스타일</strong><span>리소스팩에서 만든 사용자 지정 툴팁을 연결할 때 사용합니다.</span></div></summary>
+                  <div className="inspector-accordion-body">
                 <div className="inspector-subsection">
                   <h4>아이템 외형 및 툴팁</h4>
                   <Field label="아이템 툴팁 스타일 키 (Minecraft 1.21.2+)">
@@ -1807,6 +1843,11 @@ function InspectorPanelComponent({
                   </Field>
                   <div className="inspector-tip">리소스팩에 정의된 툴팁 스타일의 네임스페이스 키를 입력합니다. 예: mypack:custom_tooltip. 빈칸이면 기본 툴팁 스타일을 사용합니다.</div>
                 </div>
+                  </div>
+                </details>
+                <details className="inspector-accordion slot-accordion" open>
+                  <summary><div className="inspector-accordion-heading"><strong>누가 이 아이템을 볼 수 있나요?</strong><span>권한이나 조건에 따라 슬롯 아이템을 표시하거나 숨깁니다.</span></div></summary>
+                  <div className="inspector-accordion-body">
                 <Field label="기본 권한 제한 방식">
                   <select
                     value={slot.viewPermissionMode ?? "has"}
@@ -1847,11 +1888,18 @@ function InspectorPanelComponent({
                   onMinimumRequirementsChange={(minimum) => onSlotChange({ viewRequirementMinimums: minimum })}
                 />
                 <div className="inspector-tip">추가 표시 조건은 기본 권한 조건과 함께 검사됩니다. 추가 조건 여러 개는 모두 만족하거나, 지정한 개수 이상 만족하도록 설정할 수 있습니다. DeluxeMenus의 view_requirement로 내보냅니다.</div>
+                </div>
+                </details>
+                <details className="inspector-accordion slot-accordion">
+                  <summary><div className="inspector-accordion-heading"><strong>조건에 따라 다른 아이템 표시</strong><span>플레이어 상태에 따라 같은 슬롯에 다른 아이템을 보여주고 싶을 때 사용합니다.</span></div></summary>
+                  <div className="inspector-accordion-body">
                 <AlternateItemEditor
                   slot={slot}
                   onChange={(alternateItems) => onSlotChange({ alternateItems })}
                 />
                 {specificFields(document.kind, slot.extra, updateExtra) ?? <p className="muted-copy">이 GUI 종류에는 별도 고급 속성이 없습니다.</p>}
+                  </div>
+                </details>
               </div>
               </>
             )}
