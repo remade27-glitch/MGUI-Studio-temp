@@ -1974,10 +1974,33 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
       );
     }
   }
+  const rawOpenRequirementMinimum = document.openRequirementMinimum;
+  const openRequirementBlockCount = openRequirementLines.filter((line) => /^    [A-Za-z0-9_-]+:$/.test(line)).length;
+  const validOpenRequirementMinimum = rawOpenRequirementMinimum !== undefined &&
+    Number.isInteger(rawOpenRequirementMinimum) &&
+    rawOpenRequirementMinimum >= 1 &&
+    rawOpenRequirementMinimum <= openRequirementBlockCount;
+  if (rawOpenRequirementMinimum !== undefined && !validOpenRequirementMinimum) {
+    warnings.push(openRequirementBlockCount === 0
+      ? "GUI 열기 최소 통과 개수를 설정하려면 먼저 GUI 열기 조건을 하나 이상 입력해 주세요."
+      : `GUI 열기 최소 통과 개수는 1~${openRequirementBlockCount} 사이의 정수여야 합니다. 기존처럼 모든 조건을 필수로 내보냈습니다.`);
+  }
+  if (document.openRequirementStopAtSuccess === true && !validOpenRequirementMinimum) {
+    warnings.push("GUI 열기 조건 조기 중단을 사용하려면 유효한 최소 통과 개수를 먼저 설정해 주세요.");
+  }
   if (openRequirementLines.length > 0) {
+    const exportedOpenRequirementLines = validOpenRequirementMinimum
+      ? openRequirementLines.flatMap((line) =>
+          /^    [A-Za-z0-9_-]+:$/.test(line) ? [line, "      optional: true"] : [line]
+        )
+      : openRequirementLines;
     lines.push("open_requirement:");
+    if (validOpenRequirementMinimum) {
+      lines.push("  minimum_requirements: " + String(rawOpenRequirementMinimum));
+      if (document.openRequirementStopAtSuccess === true) lines.push("  stop_at_success: true");
+    }
     lines.push("  requirements:");
-    lines.push(...openRequirementLines);
+    lines.push(...exportedOpenRequirementLines);
     lines.push("  deny_commands:");
     const rawOpenDenyMessage = typeof document.openRequirementDenyMessage === "string"
       ? document.openRequirementDenyMessage.trim()
