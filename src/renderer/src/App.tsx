@@ -539,7 +539,7 @@ function App() {
     const position = defaultSlotPosition(nextIndex, document.rows, document.canvas.showPlayerInventory);
     const duplicated: GuiSlot = {
       ...copied,
-      id: createId(),
+      id: createId("slot"),
       slotIndex: nextIndex,
       x: position.x,
       y: position.y,
