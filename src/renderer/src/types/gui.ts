@@ -1246,6 +1246,9 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     updateInterval: Number.isFinite(Number(data.updateInterval)) ? Math.max(1, Math.min(3600, Math.round(Number(data.updateInterval)))) : 10,
     refresh: data.refresh === true,
     refreshInterval: Number.isFinite(Number(data.refreshInterval)) ? Math.max(1, Math.min(3600, Math.round(Number(data.refreshInterval)))) : 10,
+    openRequirementSuccessCommands: Array.isArray(data.openRequirementSuccessCommands)
+      ? data.openRequirementSuccessCommands.filter((entry): entry is string => typeof entry === "string").slice(0, 32).map((entry) => entry.slice(0, 512))
+      : [],
     openCommands: Array.isArray(data.openCommands) ? data.openCommands.filter((entry): entry is string => typeof entry === "string").slice(0, 32).map((entry) => entry.slice(0, 512)) : [],
     closeCommands: Array.isArray(data.closeCommands) ? data.closeCommands.filter((entry): entry is string => typeof entry === "string").slice(0, 32).map((entry) => entry.slice(0, 512)) : [],
     canvas: { ...data.canvas, showPlayerInventory, titleFontFamily, titleBold, titleShadow, hiddenSlotIndices },
