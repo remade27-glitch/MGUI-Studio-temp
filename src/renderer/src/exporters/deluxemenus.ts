@@ -2036,8 +2036,40 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     } else {
       lines.push("    - " + quoteYaml("[message] " + openDenyMessage));
     }
-  } else if (typeof document.openRequirementDenyMessage === "string" && document.openRequirementDenyMessage.trim()) {
-    warnings.push("GUI 열기 조건 실패 메시지는 GUI 열기 조건을 하나 이상 설정했을 때만 내보냅니다.");
+
+    const rawOpenSuccessCommands = Array.isArray(document.openRequirementSuccessCommands)
+      ? document.openRequirementSuccessCommands
+      : [];
+    const validOpenSuccessCommands: string[] = [];
+    for (const rawCommand of rawOpenSuccessCommands) {
+      const command = typeof rawCommand === "string" ? rawCommand.trim() : "";
+      if (!command) continue;
+      const closingBracket = command.indexOf("]");
+      if (!command.startsWith("[") || closingBracket < 2) {
+        warnings.push("GUI 열기 성공 명령어는 [message] 내용처럼 DeluxeMenus 액션 형식으로 입력해 주세요. 잘못된 줄은 제외했습니다.");
+        continue;
+      }
+      if (command.length > 512) {
+        warnings.push("GUI 열기 성공 명령어는 한 줄 512자 이내로 입력해 주세요. 긴 줄은 제외했습니다.");
+        continue;
+      }
+      if (validOpenSuccessCommands.length >= 32) {
+        warnings.push("GUI 열기 성공 명령어는 최대 32줄까지만 내보냅니다.");
+        break;
+      }
+      validOpenSuccessCommands.push(command);
+    }
+    if (validOpenSuccessCommands.length > 0) {
+      lines.push("  success_commands:");
+      for (const command of validOpenSuccessCommands) {
+        lines.push("    - " + quoteYaml(command));
+      }
+    }
+  } else if (
+    (typeof document.openRequirementDenyMessage === "string" && document.openRequirementDenyMessage.trim()) ||
+    (Array.isArray(document.openRequirementSuccessCommands) && document.openRequirementSuccessCommands.some((command) => typeof command === "string" && command.trim()))
+  ) {
+    warnings.push("GUI 열기 조건 실패·성공 명령어는 GUI 열기 조건을 하나 이상 설정했을 때만 내보냅니다.");
   }
 
 
