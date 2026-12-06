@@ -499,6 +499,8 @@ export interface GuiDocument {
   openRequirementItemOffhand?: boolean;
   /** Minimum Vault balance required to open this GUI. */
   openRequirementMoneyAmount?: number;
+  /** Optional PlaceholderAPI value used instead of a fixed Vault balance amount. */
+  openRequirementMoneyPlaceholder?: string;
   /** When true, pass only if the player's balance is below the configured amount. */
   openRequirementMoneyNot?: boolean;
   /** Minimum experience points or levels required to open this GUI. */
