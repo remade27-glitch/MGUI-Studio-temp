@@ -503,6 +503,8 @@ export interface GuiDocument {
   openRequirementMoneyNot?: boolean;
   /** Minimum experience points or levels required to open this GUI. */
   openRequirementExpAmount?: number;
+  /** When true, pass only if the player's experience is below the configured amount. */
+  openRequirementExpNot?: boolean;
   /** When true, the experience requirement checks levels instead of points. */
   openRequirementExpLevel?: boolean;
   /** Persistent metadata key required to open this GUI (DeluxeMenus 1.14+). */
