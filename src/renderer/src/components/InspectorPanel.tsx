@@ -1908,10 +1908,11 @@ function InspectorPanelComponent({
                 value={document.openRequirementItemMaterial ?? ""}
                 maxLength={128}
                 spellCheck={false}
-                placeholder="예: DIAMOND"
+                placeholder="예: DIAMOND, %myserver_key_material%, {required_item}"
                 onChange={(event) => onDocumentChange({ openRequirementItemMaterial: event.target.value })}
               />
             </Field>
+            <div className="inspector-tip">{"고정 Material 이름뿐 아니라 PlaceholderAPI 값(예: %myserver_key_material%) 또는 GUI 명령어 인수(예: {required_item})도 입력할 수 있습니다. 동적 값은 서버에서 유효한 Material 이름으로 해석되어야 합니다."}</div>
             <label className="inspector-checkbox">
               <input
                 type="checkbox"
