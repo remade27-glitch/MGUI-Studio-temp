@@ -542,6 +542,35 @@ function App() {
     }
   }, [document.slots]);
 
+  const selectFilteredSlotsForBulk = useCallback(() => {
+    const query = slotListSearch.trim().toLocaleLowerCase();
+    const matchingSlots = document.slots
+      .filter((slot) => {
+        const localizedName = itemLabels[slot.material]
+          ?? itemLibrary.find((item) => item.material === slot.material)?.label
+          ?? slot.material;
+        const searchableText = [
+          String(slot.slotIndex),
+          slot.material,
+          localizedName,
+          slot.displayName,
+          ...(slot.lore ?? [])
+        ].join(" ").toLocaleLowerCase();
+        return !query || searchableText.includes(query);
+      })
+      .sort((left, right) => left.slotIndex - right.slotIndex);
+
+    setBulkSelectedSlotIds(matchingSlots.map((slot) => slot.id));
+    if (matchingSlots.length > 0) {
+      setSelectedTextId(null);
+      setSelectedObjectId(null);
+      setSelectedSlotId(matchingSlots[0].id);
+      setNotice(`검색 결과 ${matchingSlots.length}개 슬롯을 선택했습니다.`);
+    } else {
+      setNotice("선택할 검색 결과가 없습니다.");
+    }
+  }, [document.slots, itemLibrary, slotListSearch]);
+
 
 
   const clearBulkSlotSelection = useCallback(() => {
@@ -940,18 +969,7 @@ function App() {
       .sort((left, right) => left.slotIndex - right.slotIndex);
   }, [document.slots, itemLabels, itemLibrary, slotListSearch]);
 
-  const selectFilteredSlotsForBulk = useCallback(() => {
-    const filteredIds = filteredSlotList.map((slot) => slot.id);
-    setBulkSelectedSlotIds(filteredIds);
-    if (filteredSlotList.length > 0) {
-      setSelectedTextId(null);
-      setSelectedObjectId(null);
-      setSelectedSlotId(filteredSlotList[0].id);
-      setNotice(`검색 결과 ${filteredSlotList.length}개 슬롯을 선택했습니다.`);
-    } else {
-      setNotice("선택할 검색 결과가 없습니다.");
-    }
-  }, [filteredSlotList]);
+
 
 
   const loadMinecraftItemCatalogue = async () => {
