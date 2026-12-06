@@ -1231,3 +1231,154 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .inspector-panel [data-search-visible="false"] {
   display: none !important;
 }
+
+
+/* Project validation dialog */
+.validation-toolbar-button {
+  border-color: #6c806f;
+  color: #c4e0ca;
+  background: #26342b;
+}
+.validation-toolbar-button:hover {
+  border-color: #8fae96;
+  background: #304437;
+}
+.validation-dialog-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1200;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(5, 8, 13, .78);
+  backdrop-filter: blur(3px);
+}
+.validation-dialog {
+  display: flex;
+  flex-direction: column;
+  width: min(760px, 94vw);
+  max-height: min(82vh, 760px);
+  overflow: hidden;
+  border: 1px solid #47535f;
+  border-radius: 8px;
+  background: #1a2028;
+  color: #e5eaf0;
+  box-shadow: 0 24px 80px rgba(0,0,0,.55);
+}
+.validation-dialog-header,
+.validation-dialog-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 16px;
+  border-bottom: 1px solid #343e49;
+}
+.validation-dialog-header > div { min-width: 0; }
+.validation-dialog-header h2 {
+  margin: 0 0 4px;
+  color: #e8edf2;
+  font-size: 15px;
+}
+.validation-dialog-header p {
+  margin: 0;
+  color: #aab5c0;
+  font-size: 10px;
+}
+.validation-summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #343e49;
+}
+.validation-summary > div {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 48px;
+  padding: 8px 11px;
+  border: 1px solid #3d4853;
+  border-radius: 5px;
+  background: #222a33;
+}
+.validation-summary strong {
+  font-size: 20px;
+  font-variant-numeric: tabular-nums;
+}
+.validation-summary span { color: #b9c3cc; font-size: 10px; }
+.validation-summary .has-errors strong { color: #f08f8f; }
+.validation-summary .has-warnings strong { color: #e4bd78; }
+.validation-summary .is-clear strong { color: #9dcea9; }
+.validation-dialog-body {
+  min-height: 130px;
+  overflow: auto;
+  padding: 13px 16px;
+}
+.validation-empty {
+  display: grid;
+  gap: 7px;
+  padding: 20px 8px;
+  text-align: center;
+}
+.validation-empty strong { color: #b6dfbf; font-size: 13px; }
+.validation-empty p {
+  max-width: 500px;
+  margin: 0 auto;
+  color: #aeb8c2;
+  font-size: 10px;
+  line-height: 1.7;
+}
+.validation-issue-list { display: grid; gap: 7px; }
+.validation-issue {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px;
+  border: 1px solid #414b56;
+  border-left-width: 3px;
+  border-radius: 5px;
+  background: #222a33;
+}
+.validation-issue.error { border-left-color: #d87878; }
+.validation-issue.warning { border-left-color: #c69d5e; }
+.validation-issue-main { min-width: 0; display: grid; gap: 4px; }
+.validation-issue-heading { display: flex; align-items: center; gap: 7px; }
+.validation-issue-heading strong { color: #e3e8ed; font-size: 11px; }
+.validation-severity {
+  flex: 0 0 auto;
+  padding: 2px 5px;
+  border-radius: 3px;
+  background: #4a3032;
+  color: #f0aaaa;
+  font-size: 9px;
+  font-weight: 700;
+}
+.validation-issue.warning .validation-severity {
+  background: #453a29;
+  color: #e9c78e;
+}
+.validation-issue p {
+  margin: 0;
+  color: #bfc8d1;
+  font-size: 10px;
+  line-height: 1.55;
+}
+.validation-issue small { color: #8996a3; font-size: 9px; }
+.validation-dialog-footer {
+  border-top: 1px solid #343e49;
+  border-bottom: 0;
+}
+.validation-dialog-footer > span {
+  color: #8996a3;
+  font-size: 9px;
+  line-height: 1.5;
+}
+.validation-dialog-footer > div { display: flex; gap: 7px; flex: 0 0 auto; }
+@media (max-width: 900px) {
+  .validation-dialog-backdrop { padding: 10px; }
+  .validation-dialog-footer { align-items: flex-start; flex-direction: column; }
+  .validation-dialog-footer > div { align-self: flex-end; }
+}
