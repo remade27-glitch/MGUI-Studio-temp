@@ -30,6 +30,15 @@ function Field({ label, children, className = "" }: { label: string; children: R
   );
 }
 
+function InspectorGuide({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="inspector-guide">
+      <strong>{title}</strong>
+      <p>{children}</p>
+    </div>
+  );
+}
+
 function PlaceholderUpdateIntervalSettings({
   value,
   onChange
@@ -1396,11 +1405,24 @@ function InspectorPanelComponent({
           </div>
           {itemRenderNotes[slot.material] && <div className="inspector-item-note">{itemRenderNotes[slot.material]}</div>}
           <div className="inspector-tabs" role="tablist" aria-label="슬롯 속성">
-            <button className={activeTab === "basic" ? "active" : ""} onClick={() => setActiveTab("basic")}>기본 정보</button>
-            <button className={activeTab === "actions" ? "active" : ""} onClick={() => setActiveTab("actions")}>클릭 액션</button>
-            <button className={activeTab === "advanced" ? "active" : ""} onClick={() => setActiveTab("advanced")}>고급 속성</button>
+            <button className={activeTab === "basic" ? "active" : ""} onClick={() => setActiveTab("basic")}>아이템 설정</button>
+            <button className={activeTab === "actions" ? "active" : ""} onClick={() => setActiveTab("actions")}>클릭했을 때</button>
+            <button className={activeTab === "advanced" ? "active" : ""} onClick={() => setActiveTab("advanced")}>표시 조건·추가 설정</button>
           </div>
           <div className="inspector-scroll">
+            {activeTab === "basic" ? (
+              <InspectorGuide title="아이템을 슬롯에 배치하고 모양을 정하는 곳입니다.">
+                먼저 슬롯 번호와 아이템 종류(Material)를 정하세요. 그다음 이름과 설명을 꾸미면 기본 설정은 끝납니다. 나머지 항목은 특별한 아이템을 만들 때만 사용해도 됩니다.
+              </InspectorGuide>
+            ) : activeTab === "actions" ? (
+              <InspectorGuide title="플레이어가 이 아이템을 클릭했을 때 할 일을 정합니다.">
+                좌클릭·우클릭 등 클릭 방식을 고르고 실행할 동작을 선택하세요. 동작에 필요한 명령어나 문구를 입력하고, 특정 조건에서만 실행하려면 아래 조건 설정을 추가합니다.
+              </InspectorGuide>
+            ) : (
+              <InspectorGuide title="아이템을 누구에게 보여줄지와 특별한 표시 방식을 정합니다.">
+                권한이나 플레이어 상태에 따라 아이템을 숨기거나 표시할 수 있습니다. 조건부 아이템과 종류별 추가 속성도 이곳에서 설정합니다. 처음에는 비워 두어도 됩니다.
+              </InspectorGuide>
+            )}
             <PlaceholderUpdateIntervalSettings
               value={document.updateInterval ?? 10}
               onChange={(value) => onDocumentChange({ updateInterval: value })}
@@ -1408,7 +1430,8 @@ function InspectorPanelComponent({
             {activeTab === "basic" && (
               <>
                 <div className="inspector-section">
-                  <h3>슬롯 배치</h3>
+                  <h3>1. 아이템을 놓을 위치와 수량</h3>
+                  <p className="inspector-section-description">게임 인벤토리의 몇 번 칸에 아이템을 놓을지 정합니다. 캔버스에서 슬롯을 드래그해도 위치를 바꿀 수 있습니다.</p>
                   <div className="field-grid two-columns">
                     <Field label="인벤토리 슬롯 번호">
                       <input type="number" min={0} max={53} value={slot.slotIndex} onChange={(event) => onSlotIndexChange(Number(event.target.value))} />
@@ -1452,7 +1475,8 @@ function InspectorPanelComponent({
                   <div className="inspector-tip">같은 인벤토리 슬롯에 여러 아이템이 겹칠 때 표시 순서를 정합니다. 숫자가 작을수록 먼저 확인하며 0이 가장 높은 우선순위입니다. 값을 비워 두면 DeluxeMenus 기본 동작을 사용합니다.</div>
                 </div>
                 <div className="inspector-section">
-                  <h3>아이템 표시</h3>
+                  <h3>2. 어떤 아이템으로 보이게 할까요?</h3>
+                  <p className="inspector-section-description">Material은 게임 아이템 종류입니다. 예를 들어 DIAMOND를 입력하면 다이아몬드가 표시됩니다. 아래의 이름과 설명으로 메뉴에서 보일 문구를 꾸밀 수 있습니다.</p>
                   <Field label="아이템 Material">
                     <input value={slot.material} placeholder="minecraft:diamond 또는 head-%player_name%" onChange={(event) => onSlotChange({ material: event.target.value })} />
                   </Field>
@@ -1708,7 +1732,8 @@ function InspectorPanelComponent({
 
             {activeTab === "actions" && (
               <div className="inspector-section">
-                <h3>클릭했을 때 실행할 동작</h3>
+                <h3>클릭하면 실행할 동작</h3>
+                <p className="inspector-section-description">플레이어가 이 슬롯을 눌렀을 때 실행할 기능입니다. 예를 들어 메시지 표시, 명령어 실행, 다른 GUI 열기 등을 설정할 수 있습니다. 동작 종류를 선택한 뒤 나타나는 입력칸을 채워 주세요.</p>
                 <ClickActionFields
                   leftType={slot.leftClickActionType ?? slot.actionType}
                   leftValue={slot.leftClickActionValue ?? slot.actionValue}
@@ -1767,7 +1792,8 @@ function InspectorPanelComponent({
             {activeTab === "advanced" && (
               <>
               <div className="inspector-section">
-                <h3>{document.kind === "shop" ? "상점 속성" : `${document.kind} 추가 속성`}</h3>
+                <h3>아이템 표시 조건과 추가 설정</h3>
+                <p className="inspector-section-description">특정 권한을 가진 플레이어에게만 아이템을 보여주거나, 조건에 따라 다른 아이템을 표시할 수 있습니다. 관련 설정이 없다면 기본값 그대로 두어도 됩니다.</p>
                 <div className="inspector-subsection">
                   <h4>아이템 외형 및 툴팁</h4>
                   <Field label="아이템 툴팁 스타일 키 (Minecraft 1.21.2+)">
@@ -1863,9 +1889,12 @@ function InspectorPanelComponent({
             {document.refresh === true && <div className="inspector-tip">서버에서 지정한 초마다 GUI의 표시 조건을 다시 확인합니다. 너무 짧은 간격은 서버 부담을 높일 수 있으므로 기본 10초부터 조정하세요.</div>}
           </div>
           <div className="inspector-section">
-            <h3>GUI 문서 설정</h3>
+            <h3>GUI 전체 설정</h3>
+            <InspectorGuide title="현재 편집 중인 GUI 전체에 적용되는 설정입니다.">
+              아래 항목은 슬롯 하나가 아니라 메뉴 전체에 적용됩니다. 처음에는 프로젝트 이름과 게임 안에 보일 제목만 정하고, 접근 제한이나 명령어가 필요할 때 해당 구역을 펼쳐 설정하세요.
+            </InspectorGuide>
             <details className="inspector-accordion" open>
-              <summary><strong>기본 정보</strong><span>프로젝트 이름 · 창 제목 · 기본 열기 권한</span></summary>
+              <summary><div className="inspector-accordion-heading"><strong>1. 메뉴 이름과 기본 정보</strong><span>프로젝트 이름, 게임 안에 표시될 제목, 기본 열기 권한을 정합니다.</span></div></summary>
               <div className="inspector-accordion-body">
             <Field label="프로젝트 이름">
               <input value={document.name} onChange={(event) => onDocumentChange({ name: event.target.value })} />
@@ -1886,7 +1915,7 @@ function InspectorPanelComponent({
               </div>
             </details>
             <details className="inspector-accordion">
-              <summary><strong>GUI 열기 조건</strong><span>권한 · 아이템 · 경제 · 경험치 · 위치 · 플레이스홀더</span></summary>
+              <summary><div className="inspector-accordion-heading"><strong>2. 누가 이 메뉴를 열 수 있나요?</strong><span>아이템·돈·경험치·권한·위치 등을 검사합니다. 제한이 필요 없으면 비워 두세요.</span></div></summary>
               <div className="inspector-accordion-body">
             <Field label="GUI 열기 복수 권한 목록 (선택)">
               <textarea
@@ -2386,7 +2415,7 @@ function InspectorPanelComponent({
               </div>
             </details>
             <details className="inspector-accordion">
-              <summary><strong>조건 통과 및 실패 처리</strong><span>필요 통과 개수 · 성공/실패 메시지와 명령어</span></summary>
+              <summary><div className="inspector-accordion-heading"><strong>3. 조건을 통과했을 때와 실패했을 때</strong><span>필요한 통과 개수와 플레이어에게 보여줄 안내, 실행할 동작을 정합니다.</span></div></summary>
               <div className="inspector-accordion-body">
             <div className="inspector-section-title">복수 GUI 열기 조건 통과 설정</div>
             <Field label="여러 조건 중 최소 통과 개수 (선택)">
@@ -2483,7 +2512,7 @@ function InspectorPanelComponent({
               </div>
             </details>
             <details className="inspector-accordion">
-              <summary><strong>명령어 및 인수</strong><span>명령어 별칭 · 인수 · 입력값 검증</span></summary>
+              <summary><div className="inspector-accordion-heading"><strong>4. 메뉴 명령어와 입력값</strong><span>추가 명령어와 /shop player page처럼 명령어 뒤에 받는 값을 설정합니다.</span></div></summary>
               <div className="inspector-accordion-body">
             <Field label="추가 GUI 열기 명령어 별칭 (선택)">
               <textarea
@@ -2706,7 +2735,7 @@ function InspectorPanelComponent({
               </div>
             </details>
             <details className="inspector-accordion">
-              <summary><strong>실행 및 화면 설정</strong><span>열기/닫기 동작 · 글꼴 · 인벤토리 크기</span></summary>
+              <summary><div className="inspector-accordion-heading"><strong>5. 화면 모양과 열기·닫기 동작</strong><span>메뉴를 열거나 닫을 때 할 일, 제목 글꼴, 인벤토리 크기를 정합니다.</span></div></summary>
               <div className="inspector-accordion-body">
             <Field label="GUI 열릴 때 실행 명령어 (선택)">
               <textarea
