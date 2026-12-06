@@ -211,6 +211,7 @@ function App() {
   const [itemSearch, setItemSearch] = useState("");
   const [itemCategory, setItemCategory] = useState<ItemCategory>("전체");
   const [activeMaterial, setActiveMaterial] = useState<string | null>(null);
+  const [bulkAmountInput, setBulkAmountInput] = useState("1");
   const [activeTool, setActiveTool] = useState<CanvasTool>("select");
   const [showSlotNumbers, setShowSlotNumbers] = useState(false);
   const [showHiddenSlotGuides, setShowHiddenSlotGuides] = useState(true);
@@ -751,6 +752,30 @@ function App() {
     setNotice(`${itemLabel}을(를) 선택한 슬롯 ${selectedSlots.length}개에 적용했습니다. 다른 슬롯 설정은 유지됩니다.`);
   }, [activeMaterial, bulkSelectedSlotIds, document.slots, itemLabels, itemLibrary]);
 
+
+  const applyAmountToBulkSelectedSlots = useCallback(() => {
+    const amount = Number(bulkAmountInput);
+    if (!Number.isInteger(amount) || amount < 1 || amount > 64) {
+      setNotice("아이템 수량은 1~64 사이의 정수로 입력해 주세요.");
+      return;
+    }
+
+    const selectedIds = new Set(bulkSelectedSlotIds);
+    const selectedSlots = document.slots.filter((slot) => selectedIds.has(slot.id));
+    if (selectedSlots.length === 0 || selectedSlots.length !== selectedIds.size) {
+      setNotice("선택 목록과 현재 슬롯이 일치하지 않습니다. 선택을 해제하고 다시 시도해 주세요.");
+      return;
+    }
+
+    setDocument((current) => ({
+      ...current,
+      slots: current.slots.map((slot) =>
+        selectedIds.has(slot.id) ? { ...slot, amount, dynamicAmount: undefined } : slot
+      ),
+      updatedAt: new Date().toISOString()
+    }));
+    setNotice(`수량 ${amount}개를 선택한 슬롯 ${selectedSlots.length}개에 적용했습니다. 기존 동적 수량 설정은 해제했습니다.`);
+  }, [bulkAmountInput, bulkSelectedSlotIds, document.slots]);
 
   const duplicateSelectedSlot = useCallback(() => {
     const source = document.slots.find((slot) => slot.id === selectedSlotId);
@@ -1501,6 +1526,38 @@ function App() {
                     : "아이템 탭에서 아이템을 선택하세요"}
                 </button>
                 <span className="slot-bulk-material-note">왼쪽 아이템 탭에서 아이템을 고른 뒤 적용하세요. 다른 슬롯 설정은 유지됩니다.</span>
+              </div>
+              <div className="slot-bulk-material slot-bulk-amount">
+                <div className="slot-bulk-material-heading">
+                  <strong>아이템 수량 일괄 변경</strong>
+                  <span>1~64개</span>
+                </div>
+                <div className="slot-bulk-amount-controls">
+                  <label htmlFor="bulk-slot-amount">수량</label>
+                  <input
+                    id="bulk-slot-amount"
+                    className="slot-bulk-amount-input"
+                    type="number"
+                    min={1}
+                    max={64}
+                    step={1}
+                    value={bulkAmountInput}
+                    onChange={(event) => setBulkAmountInput(event.target.value)}
+                    aria-label="선택 슬롯에 적용할 아이템 수량"
+                  />
+                  <button
+                    type="button"
+                    className="toolbar-button slot-bulk-apply"
+                    onClick={applyAmountToBulkSelectedSlots}
+                    disabled={
+                      bulkSelectedSlotIds.length === 0
+                      || !/^\\d+$/.test(bulkAmountInput)
+                      || Number(bulkAmountInput) < 1
+                      || Number(bulkAmountInput) > 64
+                    }
+                  >선택 슬롯 {bulkSelectedSlotIds.length}개 수량 적용</button>
+                </div>
+                <span className="slot-bulk-material-note">고정 수량을 적용합니다. 동적 수량(Placeholder) 설정이 있던 슬롯은 해제됩니다.</span>
               </div>
               <div className="slot-list">
                 {document.slots.length === 0 ? (
