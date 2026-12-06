@@ -270,6 +270,28 @@ function ClickRequirementCard({
           <Field label={requirement.type === "does_not_have_item" ? "미보유 확인 수량" : "필요 아이템 수량"}>
             <input type="number" min={1} max={2304} step={1} value={requirement.amount} onChange={(event) => update({ amount: Number(event.target.value) })} />
           </Field>
+          <Field label="아이템 이름 검사 (선택)">
+            <input value={requirement.itemName ?? ""} onChange={(event) => update({ itemName: event.target.value })} placeholder="예: &b도감 열쇠" />
+          </Field>
+          <label className="inspector-checkbox">
+            <input type="checkbox" checked={requirement.itemNameContains === true} onChange={(event) => update({ itemNameContains: event.target.checked })} />
+            이름 전체 일치 대신 포함 여부 검사
+          </label>
+          <label className="inspector-checkbox">
+            <input type="checkbox" checked={requirement.itemNameIgnoreCase === true} onChange={(event) => update({ itemNameIgnoreCase: event.target.checked })} />
+            아이템 이름 대소문자 무시
+          </label>
+          <Field label="아이템 Lore 검사 (한 줄에 하나씩, 선택)">
+            <textarea rows={3} value={(requirement.itemLore ?? []).join("\n")} onChange={(event) => update({ itemLore: event.target.value.split(/\r?\n/).slice(0, 32) })} placeholder={"예: &7도감 전용 열쇠\n&e우클릭하여 사용"} />
+          </Field>
+          <label className="inspector-checkbox">
+            <input type="checkbox" checked={requirement.itemLoreContains === true} onChange={(event) => update({ itemLoreContains: event.target.checked })} />
+            Lore 전체 일치 대신 포함 여부 검사
+          </label>
+          <label className="inspector-checkbox">
+            <input type="checkbox" checked={requirement.itemStrict === true} onChange={(event) => update({ itemStrict: event.target.checked })} />
+            아이템 세부 정보 엄격하게 검사 (strict)
+          </label>
         </>
       )}
       {(requirement.type === "string_equals" || requirement.type === "string_equals_ignorecase" || requirement.type === "string_contains") && (
