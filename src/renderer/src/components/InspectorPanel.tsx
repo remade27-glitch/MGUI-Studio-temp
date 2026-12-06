@@ -2077,7 +2077,15 @@ function InspectorPanelComponent({
               />
               경험치 포인트가 아닌 레벨로 검사
             </label>
-            <div className="inspector-tip">입력한 경험치 포인트 또는 레벨 이상을 보유해야 GUI를 열 수 있습니다. 경험치를 차감하지 않고 보유량만 확인합니다. 체크하면 레벨 기준으로 검사하며, 체크하지 않으면 경험치 포인트 기준입니다.</div>
+            <label className="inspector-checkbox">
+              <input
+                type="checkbox"
+                checked={document.openRequirementExpNot === true}
+                onChange={(event) => onDocumentChange({ openRequirementExpNot: event.target.checked })}
+              />
+              보유 경험치가 설정 수치 미만일 때만 GUI 열기 허용
+            </label>
+            <div className="inspector-tip">기본은 입력한 경험치 포인트 또는 레벨 이상을 보유해야 통과합니다. 반대 조건을 체크하면 설정한 수치보다 적게 보유했을 때 통과합니다. 경험치는 차감하지 않습니다.</div>
             <Field label="GUI 열기 필요 메타데이터 키 (선택)">
               <input
                 value={document.openRequirementMetaKey ?? ""}
