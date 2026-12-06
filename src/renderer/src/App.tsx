@@ -28,6 +28,7 @@ import {
 type LeftTab = "items" | "objects" | "slots" | "presets";
 type CanvasTool = "select" | "place" | "text" | "merge" | "button" | "hide-slots";
 type ItemCategory = "전체" | MinecraftItemCategory;
+type BulkClickSide = "left" | "right" | "shiftLeft" | "shiftRight" | "middle";
 
 const ITEM_CATEGORIES: ItemCategory[] = ["전체", "광물", "블록", "도구", "무기", "방어구", "음식", "재료", "레드스톤", "기타"];
 
@@ -81,6 +82,14 @@ const BULK_CLICK_ACTION_GROUPS: Array<{ label: string; options: Array<{ value: A
       { value: "upgrade", label: "강화 (외부 플러그인 필요)" }
     ]
   }
+];
+
+const BULK_CLICK_SIDE_OPTIONS: Array<{ value: BulkClickSide; label: string }> = [
+  { value: "left", label: "좌클릭" },
+  { value: "right", label: "우클릭" },
+  { value: "shiftLeft", label: "Shift + 좌클릭" },
+  { value: "shiftRight", label: "Shift + 우클릭" },
+  { value: "middle", label: "가운데 클릭" }
 ];
 
 const BULK_ACTIONS_WITHOUT_VALUE: ActionType[] = [
@@ -271,8 +280,9 @@ function App() {
   const [bulkAmountInput, setBulkAmountInput] = useState("1");
   const [bulkDisplayNameInput, setBulkDisplayNameInput] = useState("");
   const [bulkLoreInput, setBulkLoreInput] = useState("");
-  const [bulkLeftClickType, setBulkLeftClickType] = useState<ActionType>("none");
-  const [bulkLeftClickValue, setBulkLeftClickValue] = useState("");
+  const [bulkClickSide, setBulkClickSide] = useState<BulkClickSide>("left");
+  const [bulkActionType, setBulkActionType] = useState<ActionType>("none");
+  const [bulkActionValue, setBulkActionValue] = useState("");
   const [activeTool, setActiveTool] = useState<CanvasTool>("select");
   const [showSlotNumbers, setShowSlotNumbers] = useState(false);
   const [showHiddenSlotGuides, setShowHiddenSlotGuides] = useState(true);
@@ -883,7 +893,7 @@ function App() {
     );
   }, [bulkLoreInput, bulkSelectedSlotIds, document.slots]);
 
-  const applyLeftClickActionToBulkSelectedSlots = useCallback(() => {
+  const applyClickActionToBulkSelectedSlots = useCallback(() => {
     const selectedIds = new Set(bulkSelectedSlotIds);
     const selectedSlots = document.slots.filter((slot) => selectedIds.has(slot.id));
     if (selectedSlots.length === 0 || selectedSlots.length !== selectedIds.size) {
@@ -891,28 +901,37 @@ function App() {
       return;
     }
 
-    const actionValue = BULK_ACTIONS_WITHOUT_VALUE.includes(bulkLeftClickType)
+    const actionValue = BULK_ACTIONS_WITHOUT_VALUE.includes(bulkActionType)
       ? ""
-      : bulkLeftClickValue;
+      : bulkActionValue;
+    const actionPatch: Partial<GuiSlot> = bulkClickSide === "left"
+      ? { leftClickActionType: bulkActionType, leftClickActionValue: actionValue }
+      : bulkClickSide === "right"
+        ? { rightClickActionType: bulkActionType, rightClickActionValue: actionValue }
+        : bulkClickSide === "shiftLeft"
+          ? { shiftLeftClickActionType: bulkActionType, shiftLeftClickActionValue: actionValue }
+          : bulkClickSide === "shiftRight"
+            ? { shiftRightClickActionType: bulkActionType, shiftRightClickActionValue: actionValue }
+            : { middleClickActionType: bulkActionType, middleClickActionValue: actionValue };
+
     setDocument((current) => ({
       ...current,
       slots: current.slots.map((slot) =>
-        selectedIds.has(slot.id)
-          ? { ...slot, leftClickActionType: bulkLeftClickType, leftClickActionValue: actionValue }
-          : slot
+        selectedIds.has(slot.id) ? { ...slot, ...actionPatch } : slot
       ),
       updatedAt: new Date().toISOString()
     }));
 
     const actionLabel = BULK_CLICK_ACTION_GROUPS
       .flatMap((group) => group.options)
-      .find((option) => option.value === bulkLeftClickType)?.label ?? "좌클릭 동작";
+      .find((option) => option.value === bulkActionType)?.label ?? "클릭 동작";
+    const sideLabel = BULK_CLICK_SIDE_OPTIONS.find((option) => option.value === bulkClickSide)?.label ?? "클릭";
     setNotice(
-      bulkLeftClickType === "none"
-        ? `선택 슬롯 ${selectedSlots.length}개의 좌클릭 동작을 해제했습니다.`
-        : `${actionLabel} 동작을 선택 슬롯 ${selectedSlots.length}개에 적용했습니다.`
+      bulkActionType === "none"
+        ? `선택 슬롯 ${selectedSlots.length}개의 ${sideLabel} 동작을 해제했습니다.`
+        : `${sideLabel}에 ${actionLabel} 동작을 선택 슬롯 ${selectedSlots.length}개에 적용했습니다.`
     );
-  }, [bulkLeftClickType, bulkLeftClickValue, bulkSelectedSlotIds, document.slots]);
+  }, [bulkActionType, bulkActionValue, bulkClickSide, bulkSelectedSlotIds, document.slots]);
 
   const duplicateSelectedSlot = useCallback(() => {
     const source = document.slots.find((slot) => slot.id === selectedSlotId);
@@ -1748,19 +1767,32 @@ function App() {
               </div>
               <div className="slot-bulk-material slot-bulk-action">
                 <div className="slot-bulk-material-heading">
-                  <strong>좌클릭 동작 일괄 변경</strong>
+                  <strong>클릭 동작 일괄 변경</strong>
                   <span>선택 슬롯에 공통 적용</span>
                 </div>
+                <label className="slot-bulk-action-field">
+                  <span>적용할 클릭 종류</span>
+                  <select
+                    className="slot-bulk-action-select"
+                    value={bulkClickSide}
+                    onChange={(event) => setBulkClickSide(event.target.value as BulkClickSide)}
+                    aria-label="일괄 적용할 클릭 종류"
+                  >
+                    {BULK_CLICK_SIDE_OPTIONS.map((option) => (
+                      <option key={option.value} value={option.value}>{option.label}</option>
+                    ))}
+                  </select>
+                </label>
                 <label className="slot-bulk-action-field">
                   <span>실행할 동작</span>
                   <select
                     className="slot-bulk-action-select"
-                    value={bulkLeftClickType}
+                    value={bulkActionType}
                     onChange={(event) => {
-                      setBulkLeftClickType(event.target.value as ActionType);
-                      setBulkLeftClickValue("");
+                      setBulkActionType(event.target.value as ActionType);
+                      setBulkActionValue("");
                     }}
-                    aria-label="일괄 적용할 좌클릭 동작"
+                    aria-label="일괄 적용할 클릭 동작"
                   >
                     {BULK_CLICK_ACTION_GROUPS.map((group) => (
                       <optgroup key={group.label} label={group.label}>
@@ -1771,10 +1803,10 @@ function App() {
                     ))}
                   </select>
                 </label>
-                {BULK_ACTIONS_WITHOUT_VALUE.includes(bulkLeftClickType) ? (
+                {BULK_ACTIONS_WITHOUT_VALUE.includes(bulkActionType) ? (
                   <span className="slot-bulk-material-note">
-                    {bulkLeftClickType === "none"
-                      ? "적용하면 선택한 슬롯의 기존 좌클릭 동작이 해제됩니다."
+                    {bulkActionType === "none"
+                      ? `적용하면 선택한 슬롯의 ${BULK_CLICK_SIDE_OPTIONS.find((option) => option.value === bulkClickSide)?.label ?? "클릭"} 동작이 해제됩니다.`
                       : "이 동작은 별도의 입력값이 필요하지 않습니다."}
                   </span>
                 ) : (
@@ -1784,33 +1816,33 @@ function App() {
                       className="slot-bulk-action-value"
                       rows={2}
                       maxLength={2048}
-                      value={bulkLeftClickValue}
-                      onChange={(event) => setBulkLeftClickValue(event.target.value)}
+                      value={bulkActionValue}
+                      onChange={(event) => setBulkActionValue(event.target.value)}
                       placeholder={
-                        bulkLeftClickType === "player_command" ? "예: warp spawn"
-                        : bulkLeftClickType === "console_command" ? "예: give %player_name% diamond 1"
-                        : bulkLeftClickType === "open_gui" ? "예: shop_main"
-                        : bulkLeftClickType === "next_page" ? "예: shop_page_2"
-                        : bulkLeftClickType === "previous_page" ? "예: shop_page_1"
-                        : bulkLeftClickType === "give_item" ? "예: DIAMOND 3"
-                        : bulkLeftClickType === "give_experience" ? "예: 100 points 또는 5 levels"
-                        : bulkLeftClickType === "teleport_player" ? "예: 100 64 -20"
+                        bulkActionType === "player_command" ? "예: warp spawn"
+                        : bulkActionType === "console_command" ? "예: give %player_name% diamond 1"
+                        : bulkActionType === "open_gui" ? "예: shop_main"
+                        : bulkActionType === "next_page" ? "예: shop_page_2"
+                        : bulkActionType === "previous_page" ? "예: shop_page_1"
+                        : bulkActionType === "give_item" ? "예: DIAMOND 3"
+                        : bulkActionType === "give_experience" ? "예: 100 points 또는 5 levels"
+                        : bulkActionType === "teleport_player" ? "예: 100 64 -20"
                         : "선택한 동작에 필요한 값을 입력하세요."
                       }
-                      aria-label="일괄 적용할 좌클릭 동작 실행 값"
+                      aria-label="일괄 적용할 클릭 동작 실행 값"
                     />
                   </label>
                 )}
                 <button
                   type="button"
                   className="toolbar-button block slot-bulk-apply"
-                  onClick={applyLeftClickActionToBulkSelectedSlots}
+                  onClick={applyClickActionToBulkSelectedSlots}
                   disabled={
                     bulkSelectedSlotIds.length === 0
-                    || (!BULK_ACTIONS_WITHOUT_VALUE.includes(bulkLeftClickType) && !bulkLeftClickValue.trim())
+                    || (!BULK_ACTIONS_WITHOUT_VALUE.includes(bulkActionType) && !bulkActionValue.trim())
                   }
-                >선택 슬롯 {bulkSelectedSlotIds.length}개에 좌클릭 동작 적용</button>
-                <span className="slot-bulk-material-note">우클릭·Shift 클릭·가운데 클릭 동작과 기존 클릭 권한 및 조건은 변경하지 않습니다.</span>
+                >선택 슬롯 {bulkSelectedSlotIds.length}개에 클릭 동작 적용</button>
+                <span className="slot-bulk-material-note">선택한 클릭 종류만 변경하며, 나머지 클릭 동작과 권한·실행 조건은 유지합니다.</span>
               </div>
               </div>
               </details>
