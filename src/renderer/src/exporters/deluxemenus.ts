@@ -1805,10 +1805,13 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
   if (document.openRequirementExpAmount !== undefined && rawOpenExpAmount === undefined) {
     warnings.push("GUI 열기 필요 경험치는 1 이상 2,147,483,647 이하의 정수로 입력해 주세요. 잘못된 경험치 조건은 내보내지 않았습니다.");
   }
+  if (document.openRequirementExpNot === true && rawOpenExpAmount === undefined) {
+    warnings.push("GUI 열기 경험치 반대 조건을 사용하려면 먼저 올바른 필요 경험치를 입력해 주세요. 경험치 조건은 내보내지 않았습니다.");
+  }
   if (rawOpenExpAmount !== undefined) {
     openRequirementLines.push(
       "    mgui_open_exp:",
-      '      type: "has exp"',
+      "      type: " + quoteYaml(document.openRequirementExpNot === true ? "!has exp" : "has exp"),
       "      amount: " + String(rawOpenExpAmount),
       "      level: " + (document.openRequirementExpLevel === true ? "true" : "false")
     );
