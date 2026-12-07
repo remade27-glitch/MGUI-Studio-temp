@@ -457,6 +457,15 @@ export interface GuiButtonObject extends GuiDesignObjectBase {
   shiftRightClickActionValue?: string;
   middleClickActionType?: ActionType;
   middleClickActionValue?: string;
+  /** Optional permissions required for each button click direction. */
+  leftClickPermission?: string;
+  rightClickPermission?: string;
+  shiftLeftClickPermission?: string;
+  shiftRightClickPermission?: string;
+  middleClickPermission?: string;
+  /** Optional click requirements owned by this button. */
+  clickRequirements?: Partial<Record<GuiClickRequirementSide, GuiClickRequirement[]>>;
+  clickRequirementMinimums?: Partial<Record<GuiClickRequirementSide, number>>;
   actionType: ActionType;
   actionValue: string;
   slotIndices: number[];
@@ -1179,6 +1188,13 @@ export function validateGuiDocument(value: unknown): GuiDocument {
       shiftLeftClickActionValue: typeof item.shiftLeftClickActionValue === "string" ? safeText(item.shiftLeftClickActionValue, "") : undefined,
       shiftRightClickActionType: typeof item.shiftRightClickActionType === "string" ? item.shiftRightClickActionType as ActionType : undefined,
       shiftRightClickActionValue: typeof item.shiftRightClickActionValue === "string" ? safeText(item.shiftRightClickActionValue, "") : undefined,
+      leftClickPermission: typeof item.leftClickPermission === "string" ? item.leftClickPermission.slice(0, 128) : undefined,
+      rightClickPermission: typeof item.rightClickPermission === "string" ? item.rightClickPermission.slice(0, 128) : undefined,
+      shiftLeftClickPermission: typeof item.shiftLeftClickPermission === "string" ? item.shiftLeftClickPermission.slice(0, 128) : undefined,
+      shiftRightClickPermission: typeof item.shiftRightClickPermission === "string" ? item.shiftRightClickPermission.slice(0, 128) : undefined,
+      middleClickPermission: typeof item.middleClickPermission === "string" ? item.middleClickPermission.slice(0, 128) : undefined,
+      clickRequirements: normalizeGuiClickRequirements(item.clickRequirements),
+      clickRequirementMinimums: normalizeGuiClickRequirementMinimums(item.clickRequirementMinimums),
       slotIndices: Array.isArray(item.slotIndices) ? [...new Set(item.slotIndices.filter((index): index is number => Number.isInteger(index) && index >= 0 && index < 54))].slice(0, 54) : []
     }];
     const dataUrl = typeof item.dataUrl === "string" && item.dataUrl.startsWith("data:image/") && item.dataUrl.length <= 8_000_000 ? item.dataUrl : "";
