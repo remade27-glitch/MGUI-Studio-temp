@@ -1471,6 +1471,7 @@ function InspectorPanelComponent({
               </div>
               <div className="inspector-section">
                 <h3>버튼 클릭 액션</h3>
+                <p className="inspector-section-description">버튼 자체의 클릭 동작과 권한·실행 조건을 설정합니다. 이 설정은 버튼에 연결한 슬롯으로 함께 내보냅니다.</p>
                 <ClickActionFields
                   leftType={designObject.leftClickActionType ?? designObject.actionType}
                   leftValue={designObject.leftClickActionValue ?? designObject.actionValue}
@@ -1482,6 +1483,37 @@ function InspectorPanelComponent({
                   shiftRightValue={designObject.shiftRightClickActionValue ?? ""}
                   middleType={designObject.middleClickActionType ?? "none"}
                   middleValue={designObject.middleClickActionValue ?? ""}
+                  showClickPermission
+                  leftPermission={designObject.leftClickPermission ?? ""}
+                  rightPermission={designObject.rightClickPermission ?? ""}
+                  shiftLeftPermission={designObject.shiftLeftClickPermission ?? ""}
+                  shiftRightPermission={designObject.shiftRightClickPermission ?? ""}
+                  middlePermission={designObject.middleClickPermission ?? ""}
+                  clickRequirements={designObject.clickRequirements ?? {}}
+                  clickRequirementMinimums={designObject.clickRequirementMinimums ?? {}}
+                  onPermissionChange={(side, value) => onDesignObjectChange(
+                    side === "left"
+                      ? { leftClickPermission: value }
+                      : side === "right"
+                        ? { rightClickPermission: value }
+                        : side === "shiftLeft"
+                          ? { shiftLeftClickPermission: value }
+                          : side === "shiftRight"
+                            ? { shiftRightClickPermission: value }
+                            : { middleClickPermission: value }
+                  )}
+                  onRequirementChange={(side, requirements) => {
+                    const next = { ...(designObject.clickRequirements ?? {}) };
+                    if (requirements.length > 0) next[side] = requirements;
+                    else delete next[side];
+                    onDesignObjectChange({ clickRequirements: next });
+                  }}
+                  onRequirementMinimumChange={(side, minimum) => {
+                    const next = { ...(designObject.clickRequirementMinimums ?? {}) };
+                    if (minimum > 0) next[side] = minimum;
+                    else delete next[side];
+                    onDesignObjectChange({ clickRequirementMinimums: next });
+                  }}
                   onChange={(side, patch) => onDesignObjectChange(side === "left"
                     ? { leftClickActionType: patch.type, leftClickActionValue: patch.value }
                     : side === "right"
