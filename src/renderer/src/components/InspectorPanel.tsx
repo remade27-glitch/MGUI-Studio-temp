@@ -1429,7 +1429,7 @@ function InspectorPanelComponent({
                 <h3>버튼 디자인</h3>
                 <Field label="버튼 외형"><select value={designObject.buttonStyle} onChange={(event) => onDesignObjectChange({ buttonStyle: event.target.value as typeof designObject.buttonStyle })}><option value="minecraft">Minecraft 기본 입체형</option><option value="flat">평면형</option><option value="outline">테두리형</option></select></Field>
                 <Field label="미리보기 상태"><select value={designObject.visualState} onChange={(event) => onDesignObjectChange({ visualState: event.target.value as typeof designObject.visualState })}><option value="normal">일반</option><option value="disabled">비활성 표시</option></select></Field>
-                <div className="inspector-tip">비활성 상태로 설정하면 DeluxeMenus YAML 내보내기에서 이 버튼에 연결된 슬롯의 모든 클릭 동작을 차단합니다. 버튼의 외형 자체는 리소스팩 작업이 별도로 필요합니다.</div>
+                <div className="inspector-tip">비활성 상태로 설정하면 DeluxeMenus YAML 내보내기에서 이 버튼의 클릭 동작을 차단합니다. 연결된 슬롯 자체에 별도 클릭 동작이 있으면 슬롯 동작이 우선 유지됩니다. 버튼 외형은 별도 리소스팩 작업이 필요합니다.</div>
                 <Field label="버튼 텍스트"><input value={designObject.label} onChange={(event) => onDesignObjectChange({ label: event.target.value })} /></Field>
                 <div className="field-grid two-columns">
                   <Field label="배경색"><input type="color" value={designObject.backgroundColor} onChange={(event) => onDesignObjectChange({ backgroundColor: event.target.value })} /></Field>
