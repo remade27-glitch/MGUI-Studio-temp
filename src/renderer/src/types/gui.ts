@@ -903,7 +903,7 @@ function normalizeGuiViewRequirements(value: unknown): GuiClickRequirement[] {
 function normalizeGuiClickRequirements(value: unknown): GuiSlot["clickRequirements"] {
   if (!value || typeof value !== "object") return {};
   const raw = value as Record<string, unknown>;
-  const sides: GuiClickRequirementSide[] = ["left", "right", "shiftLeft", "shiftRight"];
+  const sides: GuiClickRequirementSide[] = ["left", "right", "shiftLeft", "shiftRight", "middle"];
   const types: GuiClickRequirementType[] = ["has_permission", "does_not_have_permission", "has_money", "does_not_have_money", "has_item", "does_not_have_item", "has_exp", "does_not_have_exp", "string_equals", "string_equals_ignorecase", "string_contains", "compare", "has_ephemeral_cooldown", "does_not_have_ephemeral_cooldown"];
   const comparators: GuiClickRequirementComparator[] = ["==", "!=", ">", ">=", "<", "<="];
   const normalized: NonNullable<GuiSlot["clickRequirements"]> = {};
