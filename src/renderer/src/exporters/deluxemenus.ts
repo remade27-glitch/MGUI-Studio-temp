@@ -1171,14 +1171,24 @@ function sellClickExport(
 function disabledButtonClickExport(
   slot: GuiSlot,
   buttonLinks: GuiButtonObject[],
+  side: ClickSide,
   warnings: string[]
 ): SlotClickExport | null {
-  const disabledButtons = buttonLinks.filter((button) => button.visualState === "disabled");
+  const disabledButtons = buttonLinks.filter((button) =>
+    button.visualState === "disabled" && getActionForSide(button, side).type !== "none"
+  );
   if (disabledButtons.length === 0) return null;
 
+  const sideLabel = ({
+    left: "좌클릭",
+    right: "우클릭",
+    shiftLeft: "쉬프트+좌클릭",
+    shiftRight: "쉬프트+우클릭",
+    middle: "가운데 클릭"
+  } as const)[side];
   const buttonNames = disabledButtons.map((button) => `'${button.name}'`).join(", ");
   warnings.push(
-    `디자인 버튼 ${buttonNames}: 비활성 상태이므로 연결된 슬롯 ${slot.slotIndex}의 모든 클릭 동작을 내보내지 않았습니다.`
+    `디자인 버튼 ${buttonNames}: 비활성 상태이므로 연결된 슬롯 ${slot.slotIndex}의 ${sideLabel} 버튼 동작을 내보내지 않았습니다. 슬롯 자체에 지정한 클릭 동작은 기존 우선순위에 따라 유지됩니다.`
   );
   return { ...emptyClickExport(), blocked: true };
 }
@@ -1190,10 +1200,14 @@ function getSlotClickExport(
   warnings: string[],
   isShop: boolean
 ): SlotClickExport {
-  const disabledExport = disabledButtonClickExport(slot, buttonLinks, warnings);
-  if (disabledExport) return disabledExport;
-
   const slotAction = getActionForSide(slot, side);
+  // A real item-slot action retains its established precedence over linked
+  // design-button actions. Only suppress the design button when the slot has
+  // no action for this click direction.
+  if (slotAction.type === "none") {
+    const disabledExport = disabledButtonClickExport(slot, buttonLinks, side, warnings);
+    if (disabledExport) return disabledExport;
+  }
   if (side === "middle" && slotAction.type !== "none") {
     warnMiddleClickCompatibility(slot.slotIndex, warnings);
   }
@@ -2982,9 +2996,6 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
         baseRequirements?: GuiClickRequirement[],
         baseMinimum?: number
       ): SlotClickExport => {
-        const disabledExport = disabledButtonClickExport(slot, linkedButtons, warnings);
-        if (disabledExport) return disabledExport;
-
         const variantPermission = side === "left" ? variant.leftClickPermission
           : side === "right" ? variant.rightClickPermission
           : side === "shiftLeft" ? variant.shiftLeftClickPermission
