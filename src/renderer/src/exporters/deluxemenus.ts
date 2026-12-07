@@ -243,6 +243,24 @@ function commandLines(type: ActionType, value: string): { commands: string[]; re
       return lines.length
         ? { commands: lines.map((line) => quoteCommand("[console]", removeSlash(line))) }
         : { commands: [], reason: "콘솔 명령어 값이 비어 있습니다." };
+    case "custom_actions": {
+      if (lines.length === 0) {
+        return { commands: [], reason: "직접 지정 액션을 한 줄 이상 입력해 주세요." };
+      }
+      if (lines.length > 32) {
+        return { commands: [], reason: "직접 지정 액션은 한 클릭 방식에 최대 32줄까지 입력할 수 있습니다." };
+      }
+      const invalidLine = lines.find((line) =>
+        line.length > 512 || !/^\\[[a-zA-Z0-9_:-]{1,64}\\](?:\\s|$)/.test(line)
+      );
+      if (invalidLine) {
+        return {
+          commands: [],
+          reason: "직접 지정 액션은 각 줄을 [console] 명령어처럼 입력해야 하며 한 줄 512자 이내여야 합니다. 잘못된 줄이 있어 전체 액션을 내보내지 않았습니다."
+        };
+      }
+      return { commands: lines.map((line) => quoteYaml(line)) };
+    }
     case "open_gui":
       return trimmed
         ? { commands: [quoteCommand("[openguimenu]", trimmed)] }
