@@ -130,7 +130,7 @@ function ClickRequirementEditor({
   onMinimumRequirementsChange: (value: number) => void;
   context?: "click" | "view";
 }) {
-  const sideLabel = side === "left" ? "좌클릭" : side === "right" ? "우클릭" : side === "shiftLeft" ? "쉬프트+좌클릭" : "쉬프트+우클릭";
+  const sideLabel = side === "left" ? "좌클릭" : side === "right" ? "우클릭" : side === "shiftLeft" ? "쉬프트+좌클릭" : side === "shiftRight" ? "쉬프트+우클릭" : "가운데 클릭";
   const updateAt = (index: number, next: GuiClickRequirement | null) => {
     const updated = [...requirements];
     if (next) updated[index] = next;
@@ -1055,15 +1055,13 @@ function ClickActionFields({
               </Field>
               <div className="inspector-tip">이 권한이 있는 플레이어만 이 클릭 동작을 실행할 수 있습니다. 예: myserver.shop.use. 비워 두면 권한 제한이 없습니다.</div>
               {side === "middle" && <div className="inspector-tip">가운데 클릭은 Minecraft 조작 방식이나 서버 버전에 따라 동작이 제한될 수 있습니다.</div>}
-              {side !== "middle" && (
-                <ClickRequirementEditor
-                  side={side}
-                  requirements={clickRequirements[side] ?? []}
-                  minimumRequirements={clickRequirementMinimums[side] ?? (clickRequirements[side]?.length ?? 0)}
-                  onChange={(requirements) => onRequirementChange?.(side, requirements)}
-                  onMinimumRequirementsChange={(minimum) => onRequirementMinimumChange?.(side, minimum)}
-                />
-              )}
+              <ClickRequirementEditor
+                side={side}
+                requirements={clickRequirements[side] ?? []}
+                minimumRequirements={clickRequirementMinimums[side] ?? (clickRequirements[side]?.length ?? 0)}
+                onChange={(requirements) => onRequirementChange?.(side, requirements)}
+                onMinimumRequirementsChange={(minimum) => onRequirementMinimumChange?.(side, minimum)}
+              />
             </div>
           </details>
         )}
