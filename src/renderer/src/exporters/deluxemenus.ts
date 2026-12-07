@@ -752,7 +752,8 @@ function applySingleConfiguredClickRequirement(
     left: { yamlKey: "left_click_requirement", label: "좌클릭" },
     right: { yamlKey: "right_click_requirement", label: "우클릭" },
     shiftLeft: { yamlKey: "shift_left_click_requirement", label: "쉬프트+좌클릭" },
-    shiftRight: { yamlKey: "shift_right_click_requirement", label: "쉬프트+우클릭" }
+    shiftRight: { yamlKey: "shift_right_click_requirement", label: "쉬프트+우클릭" },
+    middle: { yamlKey: "middle_click_requirement", label: "가운데 클릭" }
   }[side];
 
   if (result.commands.length === 0) {
@@ -965,7 +966,8 @@ function sideSettingsLabel(side: GuiClickRequirementSide): string {
     left: "좌클릭",
     right: "우클릭",
     shiftLeft: "쉬프트+좌클릭",
-    shiftRight: "쉬프트+우클릭"
+    shiftRight: "쉬프트+우클릭",
+    middle: "가운데 클릭"
   } as const)[side];
 }
 
@@ -1074,7 +1076,7 @@ function clickRequirementsForButton(
   button: GuiButtonObject | undefined,
   side: ClickSide
 ): GuiClickRequirement[] {
-  if (!button || side === "middle") return [];
+  if (!button) return [];
   return Array.isArray(button.clickRequirements?.[side])
     ? button.clickRequirements![side]!.slice(0, 10)
     : [];
@@ -1118,8 +1120,6 @@ function applyClickRestrictions(
       "button"
     );
   }
-
-  if (side === "middle") return current;
 
   const normalizedSlotRequirements = Array.isArray(slotRequirements)
     ? slotRequirements.slice(0, 10)
@@ -2610,7 +2610,8 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     );
     const middleClick = applyClickRestrictions(
       getSlotClickExport(slot, linkedButtons, "middle", warnings, document.kind === "shop"),
-      "middle", slot, slot.middleClickPermission, undefined, undefined, warnings
+      "middle", slot, slot.middleClickPermission, slot.clickRequirements?.middle,
+      slot.clickRequirementMinimums?.middle, warnings
     );
     const leftCommands = leftClickWithCondition.commands;
     const rightCommands = rightClickWithCondition.commands;
@@ -3088,13 +3089,9 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
           : side === "shiftRight" ? variant.shiftRightClickPermission
           : variant.middleClickPermission;
         const effectivePermission = variantPermission ?? basePermission;
-        const requirementSide: GuiClickRequirementSide | null = side === "middle" ? null : side;
-        const effectiveRequirements = requirementSide
-          ? variant.clickRequirements?.[requirementSide] ?? baseRequirements
-          : undefined;
-        const effectiveMinimum = requirementSide
-          ? variant.clickRequirementMinimums?.[requirementSide] ?? baseMinimum
-          : undefined;
+        const requirementSide: GuiClickRequirementSide = side;
+        const effectiveRequirements = variant.clickRequirements?.[requirementSide] ?? baseRequirements;
+        const effectiveMinimum = variant.clickRequirementMinimums?.[requirementSide] ?? baseMinimum;
         const hasOverride =
           (side === "left" && variant.leftClickActionType !== undefined) ||
           (side === "right" && variant.rightClickActionType !== undefined) ||
@@ -3108,8 +3105,8 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
           side,
           slot,
           effectivePermission,
-          requirementSide ? effectiveRequirements : undefined,
-          requirementSide ? effectiveMinimum : undefined,
+          effectiveRequirements,
+          effectiveMinimum,
           warnings
         );
       };
@@ -3132,7 +3129,7 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
         },
         {
           key: "middle_click",
-          result: getVariantClick("middle", slot.middleClickPermission)
+          result: getVariantClick("middle", slot.middleClickPermission, slot.clickRequirements?.middle, slot.clickRequirementMinimums?.middle)
         }
       ];
       for (const entry of variantClicks) {
