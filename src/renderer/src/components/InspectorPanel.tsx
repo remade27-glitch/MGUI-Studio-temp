@@ -1471,7 +1471,7 @@ function InspectorPanelComponent({
               </div>
               <div className="inspector-section">
                 <h3>버튼 클릭 액션</h3>
-                <p className="inspector-section-description">버튼 자체의 클릭 동작과 권한·실행 조건을 설정합니다. 이 설정은 버튼에 연결한 슬롯으로 함께 내보냅니다.</p>
+                <p className="inspector-section-description">버튼 자체의 클릭 동작과 권한·실행 조건을 설정합니다. 이 설정은 버튼에 연결한 슬롯으로 함께 내보냅니다. 슬롯 조건과 버튼 조건을 모두 사용하는 경우 두 그룹 모두 '모든 조건 만족'으로 설정해야 하며, 일부 통과 설정이 섞이면 정확한 변환이 불가능해 해당 클릭 동작을 제외하고 경고합니다.</p>
                 <ClickActionFields
                   leftType={designObject.leftClickActionType ?? designObject.actionType}
                   leftValue={designObject.leftClickActionValue ?? designObject.actionValue}
