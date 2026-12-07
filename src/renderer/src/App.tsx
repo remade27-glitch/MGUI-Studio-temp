@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./App.css";
+import { DEFAULT_MINECRAFT_ITEMS, getMaterialFallbackIcon } from "./data/item-catalogue";
 import { CanvasStage } from "./components/CanvasStage";
 import { InspectorPanel } from "./components/InspectorPanel";
 import { DeluxeMenusExportDialog } from "./components/DeluxeMenusExportDialog";
@@ -307,7 +308,7 @@ function App() {
   const [showHiddenSlotGuides, setShowHiddenSlotGuides] = useState(true);
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [showAlignmentGuides, setShowAlignmentGuides] = useState(true);
-  const [itemLibrary, setItemLibrary] = useState<MinecraftItemCatalogueEntry[]>([]);
+  const [itemLibrary, setItemLibrary] = useState<MinecraftItemCatalogueEntry[]>(() => DEFAULT_MINECRAFT_ITEMS);
   const [itemTextures, setItemTextures] = useState<Record<string, string[]>>({});
   const [chestTexture, setChestTexture] = useState<{ dataUrl: string; width: number; height: number; path: string } | null>(null);
   const [itemLabels, setItemLabels] = useState<Record<string, string>>({});
@@ -1486,7 +1487,7 @@ function App() {
   const loadMinecraftItemCatalogue = async () => {
     if (loadingTextures) return;
     setLoadingTextures(true);
-    setNotice("선택한 Minecraft client.jar에서 전체 아이템 목록과 모델 연결 정보를 분석하고 있습니다...");
+    setNotice("선택한 Minecraft client.jar에서 실제 아이템 텍스처와 전체 목록을 가져오고 있습니다...");
     try {
       const result = await window.mgui.loadItemCatalogue();
       if (result.error) throw new Error(result.error);
@@ -1525,6 +1526,24 @@ function App() {
     } finally {
       setLoadingTextures(false);
     }
+  };
+
+  const restoreDefaultItemLibrary = () => {
+    catalogueRevisionRef.current += 1;
+    pendingTextureRequestsRef.current.clear();
+    setItemLibrary(DEFAULT_MINECRAFT_ITEMS);
+    setItemLabels({});
+    setItemTextures({});
+    setItemRenderNotes({});
+    setTextureLookupDone({});
+    setTextureSourceVersion("");
+    setCatalogueLoaded(false);
+    setChestTexture(null);
+    setActiveMaterial(null);
+    setDisplayLimit(INITIAL_ITEM_WINDOW);
+    setItemSearch("");
+    setItemCategory("전체");
+    setNotice("기본 아이템 라이브러리로 돌아왔습니다. 버전 JAR 없이 계속 제작할 수 있습니다.");
   };
 
   const selectPaletteItem = (material: string) => {
@@ -1785,13 +1804,18 @@ function App() {
 
           {leftTab === "items" && (
             <div className="left-panel-content">
-              <div className="panel-subheading"><strong>아이템 라이브러리</strong><span>{catalogueLoaded ? `${itemLibrary.length.toLocaleString()}개` : "버전 JAR 필요"}</span></div>
-              <button className="load-textures-button" onClick={loadMinecraftItemCatalogue} disabled={loadingTextures}>
-                {loadingTextures ? "Minecraft 아이템 리소스 분석 중..." : catalogueLoaded ? "다른 Minecraft 버전 불러오기" : "Minecraft 버전 아이템 전체 불러오기"}
-              </button>
+              <div className="panel-subheading"><strong>아이템 라이브러리</strong><span>기본 ${itemLibrary.length.toLocaleString()}개</span></div>
               <div className={`texture-source-status ${textureSourceVersion ? "loaded" : "not-loaded"}`}>
-                {textureSourceVersion ? `${textureSourceVersion} · ${itemLibrary.length.toLocaleString()}개 Material · 실제 아이콘 ${Object.keys(itemTextures).length.toLocaleString()}개 캐시` : "선택한 client.jar의 아이템 목록·모델·텍스처를 사용합니다."}
+                {textureSourceVersion ? `${textureSourceVersion} · ${itemLibrary.length.toLocaleString()}개 Material · 실제 아이콘 ${Object.keys(itemTextures).length.toLocaleString()}개 캐시` : "기본 아이템 목록을 바로 사용할 수 있습니다. 게임 버전 선택은 필요하지 않습니다."}
               </div>
+              <details className="item-library-advanced">
+                <summary>선택 기능 · 실제 Minecraft 아이콘 가져오기</summary>
+                <p>기본 목록으로 바로 제작할 수 있습니다. 특정 버전의 실제 아이템 그림과 전체 목록이 필요할 때만 client.jar를 선택하세요.</p>
+                <button className="load-textures-button" onClick={loadMinecraftItemCatalogue} disabled={loadingTextures}>
+                  {loadingTextures ? "실제 아이콘 분석 중..." : catalogueLoaded ? "다른 버전의 아이콘 가져오기" : "Minecraft client.jar 선택"}
+                </button>
+                {catalogueLoaded && <button className="restore-default-items-button" onClick={restoreDefaultItemLibrary}>기본 아이템 목록으로 돌아가기</button>}
+              </details>
               <input className="item-search" value={itemSearch} onChange={(event) => { setItemSearch(event.target.value); setDisplayLimit(INITIAL_ITEM_WINDOW); }} placeholder="아이템 이름 또는 Material ID 검색" />
               <div className="item-category-list">
                 {ITEM_CATEGORIES.map((category) => (
@@ -1817,7 +1841,7 @@ function App() {
                     <span className="item-card-icon">
                       {itemTextures[item.material]?.length
                         ? itemTextures[item.material].map((layer, index) => <img key={`${item.material}-${index}`} className="item-icon-image layered-item-icon" src={layer} alt={index === 0 ? getItemLabel(item.material) : ""} />)
-                        : <span className="item-icon-placeholder">{textureLookupDone[item.material] ? (item.renderKind === "special" ? "특수" : "없음") : "…"}</span>}
+                        : <span className="item-icon-fallback">{getMaterialFallbackIcon(item.material, item.category)}</span>}
                       {item.renderKind === "model-texture" && <span className="item-render-badge">모델</span>}
                       {item.renderKind === "tinted-sprite" && <span className="item-render-badge tint">색상</span>}
                       {item.renderKind === "special" && <span className="item-render-badge">특수</span>}
@@ -1825,8 +1849,7 @@ function App() {
                     <span>{getItemLabel(item.material)}</span>
                   </button>
                 ))}
-                {!catalogueLoaded && <div className="empty-list">Minecraft 버전 JAR을 불러오면 해당 버전의 전체 아이템 목록이 표시됩니다.</div>}
-                {catalogueLoaded && filteredItems.length === 0 && <div className="empty-list">검색 결과가 없습니다.</div>}
+                {filteredItems.length === 0 && <div className="empty-list">검색 결과가 없습니다.</div>}
                 {catalogueLoaded && displayLimit < filteredItems.length && <div className="item-list-more">아래로 스크롤하면 나머지 {filteredItems.length - displayLimit}개 아이템을 불러옵니다.</div>}
               </div>
               <div className="selected-item-dock">
