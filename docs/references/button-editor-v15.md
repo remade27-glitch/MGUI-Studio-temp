@@ -14,5 +14,5 @@
 ## 호환성
 - 기존 JSON의 buttonStyle / visualState 누락값은 `minecraft` / `normal`로 보정합니다.
 - 프로젝트 schemaVersion은 변경하지 않았습니다.
-- 버튼 액션은 공통 프로젝트 데이터에 저장됩니다. 특정 플러그인의 실제 YAML 출력이나 게임 내 동작을 구현한 것은 아닙니다.
+- 디자인 버튼의 클릭 동작·권한·지원되는 추가 조건은 DeluxeMenus YAML로 변환됩니다. 실제 서버에서의 동작은 사용하는 DeluxeMenus 및 Minecraft 버전으로 별도 확인해야 합니다.
 - 슬롯 연결은 상자 GUI 상단 인벤토리만 대상으로 하며 플레이어 인벤토리 36칸은 포함하지 않습니다.
