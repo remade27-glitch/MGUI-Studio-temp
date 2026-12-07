@@ -251,7 +251,7 @@ function commandLines(type: ActionType, value: string): { commands: string[]; re
         return { commands: [], reason: "직접 지정 액션은 한 클릭 방식에 최대 32줄까지 입력할 수 있습니다." };
       }
       const invalidLine = lines.find((line) =>
-        line.length > 512 || !/^\\[[a-zA-Z0-9_:-]{1,64}\\](?:\\s|$)/.test(line)
+        line.length > 512 || !/^\[[a-zA-Z0-9_:-]{1,64}\](?:\s|$)/.test(line)
       );
       if (invalidLine) {
         return {
