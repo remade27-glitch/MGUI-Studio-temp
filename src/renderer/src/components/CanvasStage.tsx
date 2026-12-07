@@ -1,4 +1,5 @@
 import { memo, useCallback, useEffect, useRef, type DragEvent as ReactDragEvent, type PointerEvent } from "react";
+import { getMaterialFallbackIcon } from "../data/item-catalogue";
 import { COMPACT_GUI_FOOTER_HEIGHT, getCustomFontFamilyName, type GuiCustomFont, type GuiDesignObject, type GuiFontFamily, type GuiSlot, type GuiVerticalAlign } from "../types/gui";
 
 type Point = { x: number; y: number };
@@ -304,13 +305,22 @@ function drawItemIcon(
   tint: string | undefined,
   cache: Map<string, HTMLImageElement>,
   tintedCache: Map<string, HTMLCanvasElement>,
-  onImageReady: () => void
+  onImageReady: () => void,
+  fallbackIcon: string
 ) {
   if (!textureUrls || textureUrls.length === 0) {
-    context.save(); context.fillStyle = "#30252a"; context.fillRect(x, y, 16, 16);
-    context.strokeStyle = "#b66c79"; context.lineWidth = 1; context.strokeRect(x + 0.5, y + 0.5, 15, 15);
-    context.fillStyle = "#f0b4bd"; context.font = `bold 10px ${FONT_STACK}`; context.textAlign = "center"; context.textBaseline = "middle";
-    context.fillText("?", x + 8, y + 8); context.restore(); return;
+    context.save();
+    context.fillStyle = "#252b34";
+    context.fillRect(x, y, 16, 16);
+    context.strokeStyle = "#657386";
+    context.lineWidth = 1;
+    context.strokeRect(x + 0.5, y + 0.5, 15, 15);
+    context.font = '12px "Segoe UI Emoji", "Apple Color Emoji", sans-serif';
+    context.textAlign = "center";
+    context.textBaseline = "middle";
+    context.fillText(fallbackIcon, x + 8, y + 8);
+    context.restore();
+    return;
   }
 
   const normalizedTint = typeof tint === "string" && /^#[0-9a-fA-F]{6}$/.test(tint)
@@ -657,7 +667,7 @@ function drawCanvas(
     const isDraggedSlot = drag?.kind === "slot" && drag.id === slot.id;
     const isSwapTarget = drag?.kind === "slot" && drag.targetIndex !== null && drag.targetIndex === slot.slotIndex && slot.id !== drag.id;
     const preview = isDraggedSlot ? drag.preview : isSwapTarget && drag?.kind === "slot" ? drag.origin : { x: slot.x, y: slot.y };
-    if (!hiddenSlots.has(slot.slotIndex) && slot.material && slot.material !== "minecraft:air") drawItemIcon(context, preview.x + 1, preview.y + 1, props.itemTextures[slot.material], slot.rgb, imageCache, tintedImageCache, onImageReady);
+    if (!hiddenSlots.has(slot.slotIndex) && slot.material && slot.material !== "minecraft:air") drawItemIcon(context, preview.x + 1, preview.y + 1, props.itemTextures[slot.material], slot.rgb, imageCache, tintedImageCache, onImageReady, getMaterialFallbackIcon(slot.material));
     if (!hiddenSlots.has(slot.slotIndex) && slot.amount > 1) {
       textContext.save(); textContext.font = `bold 8px ${FONT_STACK}`; textContext.textAlign = "right"; textContext.textBaseline = "bottom";
       textContext.lineWidth = 2; textContext.strokeStyle = "#202020"; textContext.strokeText(String(slot.amount), preview.x + 17, preview.y + 17);
