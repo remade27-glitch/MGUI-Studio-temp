@@ -28,7 +28,7 @@ import {
 } from "./types/gui";
 
 type LeftTab = "items" | "objects" | "slots" | "presets";
-type CanvasTool = "select" | "place" | "text" | "merge" | "button" | "hide-slots";
+type CanvasTool = "select" | "text" | "merge" | "button" | "hide-slots";
 type ItemCategory = "전체" | MinecraftItemCategory;
 type BulkClickSide = "left" | "right" | "shiftLeft" | "shiftRight" | "middle";
 type BulkEditorTab = "material" | "amount" | "name" | "lore" | "arrange" | "action" | "permission" | "condition";
@@ -448,7 +448,6 @@ function App() {
       return;
     }
     const slot = createSlot(slotIndex, document.kind, document.rows, document.canvas.showPlayerInventory);
-    if (activeMaterial) slot.material = activeMaterial;
     setSelectedTextId(null);
     setSelectedObjectId(null);
     setSelectedSlotId(slot.id);
@@ -462,7 +461,7 @@ function App() {
       };
     });
     setNotice(`${slotIndex}번 슬롯을 만들었습니다.`);
-  }, [activeMaterial, document.kind, document.rows, document.slots, document.canvas.showPlayerInventory]);
+  }, [document.kind, document.rows, document.slots, document.canvas.showPlayerInventory]);
 
   const placeItem = useCallback((slotIndex: number, material: string) => {
     const existing = document.slots.find((slot) => slot.slotIndex === slotIndex);
@@ -489,28 +488,6 @@ function App() {
     setSelectedTextId(null);
     const itemName = itemLibrary.find((item) => item.material === material)?.label ?? material;
     setNotice(`${slotIndex}번 슬롯에 ${itemName} 배치`);
-  }, [document.kind, document.rows, document.slots, document.canvas.showPlayerInventory, itemLibrary]);
-
-  const addMaterialToNextSlot = useCallback((material: string) => {
-    const used = new Set([...document.slots.map((slot) => slot.slotIndex), ...document.canvas.hiddenSlotIndices]);
-    let nextIndex = -1;
-    for (let index = 0; index < document.rows * 9; index += 1) {
-      if (!used.has(index)) { nextIndex = index; break; }
-    }
-    if (nextIndex < 0) {
-      setNotice("현재 인벤토리에 빈 슬롯이 없습니다. 행 수를 늘리거나 기존 슬롯을 삭제해 주세요.");
-      return;
-    }
-    const slot = createSlot(nextIndex, document.kind, document.rows, document.canvas.showPlayerInventory);
-    slot.material = material;
-    setDocument((current) => ({ ...current, slots: [...current.slots, slot], updatedAt: new Date().toISOString() }));
-    setSelectedTextId(null);
-    setSelectedObjectId(null);
-    setSelectedSlotId(slot.id);
-    setLeftTab("slots");
-    setActiveTool("select");
-    const itemName = itemLibrary.find((item) => item.material === material)?.label ?? material;
-    setNotice(`${itemName}을(를) ${nextIndex}번 슬롯에 추가했습니다.`);
   }, [document.kind, document.rows, document.slots, document.canvas.showPlayerInventory, itemLibrary]);
 
   const addSlot = useCallback(() => {
@@ -1555,8 +1532,8 @@ function App() {
     setSelectedObjectId(null);
     setSelectedSlotId(null);
     setActiveMaterial(material);
-    setActiveTool("place");
-    setNotice(`${getItemLabel(material)} 선택 · 캔버스의 빈 슬롯을 클릭해 배치하세요.`);
+    setActiveTool("select");
+    setNotice(`${getItemLabel(material)} 선택 · 캔버스의 원하는 슬롯으로 드래그해 배치하세요.`);
   };
 
   const createTextAt = useCallback((x: number, y: number) => {
@@ -1747,10 +1724,6 @@ function App() {
         <div className="toolbar-separator" />
         <div className="toolbar-group tool-switcher">
           <button className={`tool-button ${activeTool === "select" ? "active" : ""}`} onClick={() => setActiveTool("select")}>선택 / 이동</button>
-          <button className={`tool-button ${activeTool === "place" ? "active" : ""}`} onClick={() => {
-            if (!activeMaterial) { setLeftTab("items"); setNotice("먼저 왼쪽 아이템 팔레트에서 아이템을 선택해 주세요."); return; }
-            setSelectedTextId(null); setSelectedObjectId(null); setActiveTool("place");
-          }}>아이템 배치</button>
           <button className={`tool-button ${activeTool === "text" ? "active" : ""}`} onClick={() => { setSelectedSlotId(null); setSelectedObjectId(null); setActiveTool("text"); setNotice("텍스트 도구: GUI 캔버스에서 배치할 위치를 클릭하세요."); }}>텍스트 추가</button>
           <button className={`tool-button ${activeTool === "merge" ? "active" : ""}`} onClick={() => { setSelectedSlotId(null); setSelectedTextId(null); setSelectedObjectId(null); setActiveTool("merge"); setNotice("병합 도구: 인벤토리의 시작 슬롯부터 끝 슬롯까지 드래그하세요."); }}>슬롯 병합</button>
           <button className={`tool-button ${activeTool === "hide-slots" ? "active" : ""}`} onClick={() => { setSelectedTextId(null); setSelectedObjectId(null); setActiveTool("hide-slots"); setNotice("슬롯 가리기: 숨길 슬롯 범위를 드래그하세요. 다시 드래그하면 복원됩니다."); }}>슬롯 가리기</button>
@@ -1835,7 +1808,12 @@ function App() {
                 }}
               >
                 {filteredItems.slice(0, displayLimit).map((item) => (
-                  <button key={item.material} className={`item-card ${activeMaterial === item.material ? "selected" : ""}`} onClick={() => selectPaletteItem(item.material)} title={`${item.label} · ${item.material}${item.renderKind === "model-texture" ? " · 3D 모델의 대표 텍스처" : item.renderKind === "tinted-sprite" ? " · 런타임 색상 적용 가능" : item.renderKind === "special" ? " · 전용 특수 모델" : item.renderKind === "missing" ? " · 추출 가능한 PNG 레이어 없음" : ""}`}>
+                  <button key={item.material} className={`item-card ${activeMaterial === item.material ? "selected" : ""}`} draggable onClick={() => selectPaletteItem(item.material)} onDragStart={(event) => {
+                    event.dataTransfer.effectAllowed = "copy";
+                    event.dataTransfer.setData("application/x-mgui-material", item.material);
+                    event.dataTransfer.setData("text/plain", item.material);
+                    selectPaletteItem(item.material);
+                  }} title={`${item.label} · ${item.material}${item.renderKind === "model-texture" ? " · 3D 모델의 대표 텍스처" : item.renderKind === "tinted-sprite" ? " · 런타임 색상 적용 가능" : item.renderKind === "special" ? " · 전용 특수 모델" : item.renderKind === "missing" ? " · 추출 가능한 PNG 레이어 없음" : ""}`}>
                     <span className="item-card-icon">
                       {itemTextures[item.material]?.length
                         ? itemTextures[item.material].map((layer, index) => <img key={`${item.material}-${index}`} className="item-icon-image layered-item-icon" src={layer} alt={index === 0 ? getItemLabel(item.material) : ""} />)
@@ -1855,12 +1833,9 @@ function App() {
                 {activeMaterial ? (
                   <>
                     <span className="selected-item-name">선택됨 · {getItemLabel(activeMaterial)}</span>
-                    <div className="selected-item-actions">
-                      <button className="toolbar-button primary block" onClick={() => addMaterialToNextSlot(activeMaterial)}>빈 슬롯에 추가</button>
-                      <button className="toolbar-button block" onClick={() => setActiveTool("place")}>캔버스 클릭 배치</button>
-                    </div>
+                    <span className="muted-copy">이 아이템을 캔버스의 원하는 슬롯으로 드래그해 배치하세요.</span>
                   </>
-                ) : <span className="muted-copy">아이템을 선택해 슬롯에 배치하세요.</span>}
+                ) : <span className="muted-copy">아이템을 클릭하면 선택되고, 드래그하면 슬롯에 배치됩니다.</span>}
               </div>
             </div>
           )}
@@ -2366,7 +2341,7 @@ function App() {
           <div className="canvas-toolbar-row">
             <div className="canvas-document-tab"><span className="tab-indicator" />{document.title}</div>
             <div className="canvas-tools-hint">
-              {activeTool === "place" && activeMaterial ? `${getItemLabel(activeMaterial)} 배치 · ${activeMaterial}` : activeTool === "text" ? "텍스트 배치 · 캔버스를 클릭한 뒤 오른쪽에서 편집" : "실제 Minecraft GUI · 슬롯 / 병합 영역 / 버튼 / 텍스트 / 이미지 객체를 분리 편집"}
+              {activeMaterial ? `${getItemLabel(activeMaterial)} 선택됨 · 캔버스 슬롯으로 드래그하여 배치` : activeTool === "text" ? "텍스트 배치 · 캔버스를 클릭한 뒤 오른쪽에서 편집" : "실제 Minecraft GUI · 슬롯 / 병합 영역 / 버튼 / 텍스트 / 이미지 객체를 분리 편집"}
             </div>
           </div>
           <CanvasStage
@@ -2402,7 +2377,6 @@ function App() {
             onCreateDesignObject={createDrawnDesignObject}
             onMoveText={moveText}
             onMoveObject={moveDesignObject}
-            onCreateSlot={createAtIndex}
             onPlaceItem={placeItem}
             onMoveSlot={moveSlot}
             onToggleHiddenSlots={toggleHiddenSlots}
