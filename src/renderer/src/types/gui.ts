@@ -716,9 +716,9 @@ export interface LoadItemTexturesResult {
 export interface MguiElectronApi {
   saveJson: (request: { suggestedName: string; content: string }) => Promise<SaveJsonResult>;
   openJson: () => Promise<OpenJsonResult>;
-  /** Loads the full item registry from the user-selected local vanilla client JAR. */
+  /** Optional: loads a complete version-specific item registry from a selected local vanilla client JAR. */
   loadItemCatalogue: () => Promise<LoadItemCatalogueResult>;
-  /** Requests only a small batch of item textures from the cached JAR index. */
+  /** Optional: requests a small batch of item textures from the cached JAR index. */
   getItemTextures: (materials: string[], revision: number) => Promise<LoadItemTexturesResult>;
   getGuiTextures: (revision: number) => Promise<LoadGuiTexturesResult>;
 }
