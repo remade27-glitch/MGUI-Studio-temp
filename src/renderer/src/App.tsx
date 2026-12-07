@@ -42,6 +42,7 @@ const BULK_CLICK_ACTION_GROUPS: Array<{ label: string; options: Array<{ value: A
       { value: "none", label: "동작 없음" },
       { value: "player_command", label: "플레이어 명령어" },
       { value: "console_command", label: "콘솔 명령어" },
+      { value: "custom_actions", label: "여러 액션 순차 실행" },
       { value: "open_gui", label: "GUI 열기" },
       { value: "close_gui", label: "GUI 닫기" },
       { value: "refresh_gui", label: "현재 GUI 새로고침" },
@@ -930,6 +931,28 @@ function App() {
     const actionValue = BULK_ACTIONS_WITHOUT_VALUE.includes(bulkActionType)
       ? ""
       : bulkActionValue;
+
+    if (bulkActionType === "custom_actions") {
+      const actionLines = actionValue
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+      if (actionLines.length === 0) {
+        setNotice("순차 실행할 액션을 한 줄 이상 입력해 주세요.");
+        return;
+      }
+      if (actionLines.length > 32) {
+        setNotice("순차 실행 액션은 최대 32줄까지 적용할 수 있습니다.");
+        return;
+      }
+      const invalidLine = actionLines.find((line) =>
+        line.length > 512 || !/^\[[a-zA-Z0-9_:-]{1,64}\](?:\s|$)/.test(line)
+      );
+      if (invalidLine) {
+        setNotice("각 액션은 [message] 또는 [console] 형식으로 시작해야 하며 한 줄 512자 이내여야 합니다.");
+        return;
+      }
+    }
     const actionPatch: Partial<GuiSlot> = bulkClickSide === "left"
       ? { leftClickActionType: bulkActionType, leftClickActionValue: actionValue }
       : bulkClickSide === "right"
@@ -2127,13 +2150,14 @@ function App() {
                     <span>실행 값</span>
                     <textarea
                       className="slot-bulk-action-value"
-                      rows={2}
-                      maxLength={2048}
+                      rows={bulkActionType === "custom_actions" ? 6 : 2}
+                      maxLength={bulkActionType === "custom_actions" ? 16384 : 2048}
                       value={bulkActionValue}
                       onChange={(event) => setBulkActionValue(event.target.value)}
                       placeholder={
                         bulkActionType === "player_command" ? "예: warp spawn"
                         : bulkActionType === "console_command" ? "예: give %player_name% diamond 1"
+                        : bulkActionType === "custom_actions" ? "[message] &a안내 메시지\n[sound] ENTITY_PLAYER_LEVELUP 1 1\n[console] give %player_name% diamond 1\n[close]"
                         : bulkActionType === "open_gui" ? "예: shop_main"
                         : bulkActionType === "next_page" ? "예: shop_page_2"
                         : bulkActionType === "previous_page" ? "예: shop_page_1"
@@ -2155,7 +2179,11 @@ function App() {
                     || (!BULK_ACTIONS_WITHOUT_VALUE.includes(bulkActionType) && !bulkActionValue.trim())
                   }
                 >선택 슬롯 {bulkSelectedSlotIds.length}개에 클릭 동작 적용</button>
-                <span className="slot-bulk-material-note">선택한 클릭 종류만 변경하며, 나머지 클릭 동작과 권한·실행 조건은 유지합니다.</span>
+                <span className="slot-bulk-material-note">
+                  {bulkActionType === "custom_actions"
+                    ? "여러 액션을 한 줄에 하나씩 입력하면 순서대로 실행됩니다. 최대 32줄, 각 줄 512자까지 지원하며 선택한 모든 슬롯에 같은 순서로 적용합니다."
+                    : "선택한 클릭 종류만 변경하며, 나머지 클릭 동작과 권한·실행 조건은 유지합니다."}
+                </span>
               </div>
               <div className={`slot-bulk-material slot-bulk-permission ${bulkEditorTab === "permission" ? "" : "slot-bulk-editor-hidden"}`}>
                 <div className="slot-bulk-material-heading">
