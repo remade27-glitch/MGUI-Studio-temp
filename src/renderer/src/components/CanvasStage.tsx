@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useRef, type PointerEvent } from "react";
+import { memo, useCallback, useEffect, useRef, type DragEvent as ReactDragEvent, type PointerEvent } from "react";
 import { COMPACT_GUI_FOOTER_HEIGHT, getCustomFontFamilyName, type GuiCustomFont, type GuiDesignObject, type GuiFontFamily, type GuiSlot, type GuiVerticalAlign } from "../types/gui";
 
 type Point = { x: number; y: number };
@@ -21,7 +21,7 @@ type DrawObjectState = {
 };
 type HideSlotsState = { kind: "hide-slots"; pointerId: number; start: Point; current: Point };
 type DragState = SlotDragState | TextDragState | ObjectDragState | DrawObjectState | HideSlotsState;
-type CanvasTool = "select" | "place" | "text" | "merge" | "button" | "hide-slots";
+type CanvasTool = "select" | "text" | "merge" | "button" | "hide-slots";
 type GameTexture = { dataUrl: string; width: number; height: number; path: string } | null;
 
 interface CanvasStageProps {
@@ -53,7 +53,6 @@ interface CanvasStageProps {
   onSelectSlot: (slotId: string | null) => void;
   onSelectText: (textId: string | null) => void;
   onSelectObject: (objectId: string | null) => void;
-  onCreateSlot: (slotIndex: number) => void;
   onCreateText: (x: number, y: number) => void;
   onCreateDesignObject: (kind: "button" | "merged-field", rect: { x: number; y: number; width: number; height: number }, slotIndices: number[]) => void;
   onPlaceItem: (slotIndex: number, material: string) => void;
@@ -118,7 +117,7 @@ function getInventoryLayout(rows: number, showPlayerInventory: boolean) {
   };
 }
 
-function getCanvasPoint(event: PointerEvent<HTMLCanvasElement>): Point {
+function getCanvasPoint(event: { clientX: number; clientY: number; currentTarget: HTMLCanvasElement }): Point {
   const bounds = event.currentTarget.getBoundingClientRect();
   return { x: ((event.clientX - bounds.left) / bounds.width) * SIZE, y: ((event.clientY - bounds.top) / bounds.height) * SIZE };
 }
@@ -730,10 +729,6 @@ function drawCanvas(
   }
 
 
-  if (props.activeTool === "place" && props.activeMaterial) {
-    context.save(); context.strokeStyle = "rgba(34,116,190,.95)"; context.lineWidth = 1; context.setLineDash([3, 2]);
-    context.strokeRect(layout.gridX - 2, layout.gridY - 2, 9 * SLOT_SIZE + 4, props.rows * SLOT_SIZE + 4); context.restore();
-  }
   if (hoverSlotId) {
     const slot = props.slots.find((candidate) => candidate.id === hoverSlotId);
     if (slot) {
@@ -934,6 +929,23 @@ function CanvasStageComponent(props: CanvasStageProps) {
     imageCacheRef.current.clear(); tintedImageCacheRef.current.clear(); guiImageCacheRef.current.clear();
   }, []);
 
+  const handleCanvasDragOver = (event: ReactDragEvent<HTMLCanvasElement>) => {
+    if (!Array.from(event.dataTransfer.types).includes("application/x-mgui-material")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "copy";
+  };
+
+  const handleCanvasDrop = (event: ReactDragEvent<HTMLCanvasElement>) => {
+    const material = event.dataTransfer.getData("application/x-mgui-material").trim();
+    if (!material) return;
+    event.preventDefault();
+    const point = getCanvasPoint(event);
+    const slotIndex = findInventoryIndex(point, props.rows, props.showPlayerInventory);
+    if (slotIndex < 0) return;
+    if (props.hiddenSlotIndices.includes(slotIndex)) props.onToggleHiddenSlots([slotIndex]);
+    props.onPlaceItem(slotIndex, material);
+  };
+
   const handlePointerDown = (event: PointerEvent<HTMLCanvasElement>) => {
     if (event.button !== 0) return;
     const point = getCanvasPoint(event);
@@ -948,14 +960,6 @@ function CanvasStageComponent(props: CanvasStageProps) {
       return;
     }
     if (props.activeTool === "text") { props.onSelectSlot(null); props.onSelectObject(null); props.onCreateText(point.x, point.y); return; }
-    if (props.activeTool === "place" && props.activeMaterial) {
-      const gridIndex = findInventoryIndex(point, props.rows, props.showPlayerInventory);
-      if (gridIndex >= 0) {
-        if (props.hiddenSlotIndices.includes(gridIndex)) props.onToggleHiddenSlots([gridIndex]);
-        props.onPlaceItem(gridIndex, props.activeMaterial);
-      }
-      return;
-    }
     if (props.activeTool === "merge" || props.activeTool === "button") {
       props.onSelectSlot(null); props.onSelectText(null); props.onSelectObject(null);
       const startsInsideInventory = findInventoryIndex(point, props.rows, props.showPlayerInventory) >= 0;
@@ -1004,7 +1008,7 @@ function CanvasStageComponent(props: CanvasStageProps) {
         return;
       }
       const existing = props.slots.find((slot) => slot.slotIndex === gridIndex);
-      if (existing) props.onSelectSlot(existing.id); else props.onCreateSlot(gridIndex);
+      if (existing) props.onSelectSlot(existing.id);
     } else { props.onSelectText(null); props.onSelectSlot(null); props.onSelectObject(null); }
   };
 
@@ -1119,6 +1123,7 @@ function CanvasStageComponent(props: CanvasStageProps) {
         <div className="canvas-layer-stack" style={{ width: displayedSize, height: displayedSize }}>
           <canvas ref={canvasRef} className="canvas-base" width={SIZE} height={SIZE}
             onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={finishDrag} onPointerCancel={finishDrag}
+            onDragOver={handleCanvasDragOver} onDrop={handleCanvasDrop}
             onPointerLeave={() => { if (!dragRef.current && hoverSlotIdRef.current) { hoverSlotIdRef.current = null; scheduleRender(); } }}
             aria-label="Minecraft GUI design canvas" />
           <canvas ref={textCanvasRef} className="canvas-text" width={SIZE * TEXT_RENDER_SCALE} height={SIZE * TEXT_RENDER_SCALE} aria-hidden="true" />
