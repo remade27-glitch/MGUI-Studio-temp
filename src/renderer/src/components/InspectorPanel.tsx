@@ -210,7 +210,7 @@ function ClickRequirementCard({
     if (!requirement) return;
     onChange({ ...requirement, ...patch });
   };
-  const sideLabel = side === "left" ? "좌클릭" : side === "right" ? "우클릭" : side === "shiftLeft" ? "쉬프트+좌클릭" : "쉬프트+우클릭";
+  const sideLabel = side === "left" ? "좌클릭" : side === "right" ? "우클릭" : side === "shiftLeft" ? "쉬프트+좌클릭" : side === "shiftRight" ? "쉬프트+우클릭" : "가운데 클릭";
   const availableRequirementOptions = context === "view"
     ? requirementOptions.filter((option) => option.value !== "has_ephemeral_cooldown" && option.value !== "does_not_have_ephemeral_cooldown")
     : requirementOptions;
