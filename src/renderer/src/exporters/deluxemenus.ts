@@ -648,6 +648,8 @@ interface SlotClickExport {
   requirementLines: string[];
   /** True when a linked design button is disabled; suppresses all click output. */
   blocked?: boolean;
+  /** The design button that supplied the exported click action, when applicable. */
+  sourceButton?: GuiButtonObject;
 }
 
 function emptyClickExport(): SlotClickExport {
@@ -664,7 +666,8 @@ function applyClickPermissionRequirement(
   side: ClickSide,
   slot: GuiSlot,
   rawPermission: string | undefined,
-  warnings: string[]
+  warnings: string[],
+  permissionSource: "slot" | "button" = "slot"
 ): SlotClickExport {
   if (result.blocked) return result;
   const permission = typeof rawPermission === "string" ? rawPermission.trim() : "";
@@ -693,7 +696,9 @@ function applyClickPermissionRequirement(
     return result;
   }
 
-  const requirementName = `mgui_${sideSettings.permissionKey}_permission_${slot.slotIndex}`;
+  const requirementName = permissionSource === "button"
+    ? `mgui_${sideSettings.permissionKey}_button_permission_${slot.slotIndex}`
+    : `mgui_${sideSettings.permissionKey}_permission_${slot.slotIndex}`;
   const permissionLines = [
     `        ${requirementName}:`,
     '          type: "has permission"',
@@ -967,7 +972,8 @@ function applyConfiguredClickRequirements(
   slot: GuiSlot,
   requirements: GuiClickRequirement[] | undefined,
   warnings: string[],
-  minimumRequirements?: number
+  minimumRequirements?: number,
+  actionTarget?: GuiSlot | GuiButtonObject
 ): SlotClickExport {
   if (result.blocked) return result;
   const configured = Array.isArray(requirements) ? requirements.slice(0, 10) : [];
@@ -975,7 +981,7 @@ function applyConfiguredClickRequirements(
     // A cooldown-start action must never be exported without its matching gate.
     // This fallback also protects projects where the inspector condition was not
     // persisted for any reason.
-    const clickAction = getActionForSide(slot, side);
+    const clickAction = getActionForSide(actionTarget ?? slot, side);
     if (clickAction.type === "set_ephemeral_cooldown") {
       const cooldownId = clickAction.value.trim().split(/\s+/)[0] ?? "";
       if (/^[a-zA-Z0-9_.:-]{1,64}$/.test(cooldownId)) {
@@ -1048,6 +1054,103 @@ function applyConfiguredClickRequirements(
   }
   current = { ...current, requirementLines: lines };
   return current;
+}
+
+function clickPermissionForButton(
+  button: GuiButtonObject,
+  side: ClickSide
+): string | undefined {
+  if (side === "left") return button.leftClickPermission;
+  if (side === "right") return button.rightClickPermission;
+  if (side === "shiftLeft") return button.shiftLeftClickPermission;
+  if (side === "shiftRight") return button.shiftRightClickPermission;
+  return button.middleClickPermission;
+}
+
+function clickRequirementsForButton(
+  button: GuiButtonObject | undefined,
+  side: ClickSide
+): GuiClickRequirement[] {
+  if (!button || side === "middle") return [];
+  return Array.isArray(button.clickRequirements?.[side])
+    ? button.clickRequirements![side]!.slice(0, 10)
+    : [];
+}
+
+function minimumForRequirementGroup(
+  requirements: GuiClickRequirement[],
+  configuredMinimum: number | undefined
+): number {
+  if (requirements.length === 0) return 0;
+  const minimum = Number(configuredMinimum);
+  return Number.isInteger(minimum) && minimum >= 1 && minimum <= requirements.length
+    ? minimum
+    : requirements.length;
+}
+
+function applyClickRestrictions(
+  result: SlotClickExport,
+  side: ClickSide,
+  slot: GuiSlot,
+  slotPermission: string | undefined,
+  slotRequirements: GuiClickRequirement[] | undefined,
+  slotMinimum: number | undefined,
+  warnings: string[]
+): SlotClickExport {
+  let current = applyClickPermissionRequirement(
+    result,
+    side,
+    slot,
+    slotPermission,
+    warnings,
+    "slot"
+  );
+  if (result.sourceButton) {
+    current = applyClickPermissionRequirement(
+      current,
+      side,
+      slot,
+      clickPermissionForButton(result.sourceButton, side),
+      warnings,
+      "button"
+    );
+  }
+
+  if (side === "middle") return current;
+
+  const normalizedSlotRequirements = Array.isArray(slotRequirements)
+    ? slotRequirements.slice(0, 10)
+    : [];
+  const buttonRequirements = clickRequirementsForButton(result.sourceButton, side);
+  const combinedRequirements = [...normalizedSlotRequirements, ...buttonRequirements];
+  if (combinedRequirements.length === 0) {
+    return applyConfiguredClickRequirements(
+      current,
+      side,
+      slot,
+      combinedRequirements,
+      warnings,
+      undefined,
+      result.sourceButton ?? slot
+    );
+  }
+
+  const combinedMinimum =
+    minimumForRequirementGroup(normalizedSlotRequirements, slotMinimum) +
+    minimumForRequirementGroup(
+      buttonRequirements,
+      result.sourceButton?.clickRequirementMinimums?.[side]
+    );
+
+  return applyConfiguredClickRequirements(
+    current,
+    side,
+    slot,
+    combinedRequirements,
+    warnings,
+    combinedMinimum,
+    result.sourceButton ?? slot
+  );
 }
 
 
@@ -1243,7 +1346,7 @@ function getSlotClickExport(
     }
     const mapped = commandLines(action.type, action.value);
     if (mapped.reason) warnings.push(`버튼 '${button.name}' · 슬롯 ${slot.slotIndex}: ${mapped.reason}`);
-    return { commands: mapped.commands, requirementLines: [] };
+    return { commands: mapped.commands, requirementLines: [], sourceButton: button };
   }
   return emptyClickExport();
 }
@@ -2459,72 +2562,29 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
     }
 
     const linkedButtons = buttonLinks.get(slot.slotIndex) ?? [];
-    const leftClick = applyClickPermissionRequirement(
+    const leftClickWithCondition = applyClickRestrictions(
       getSlotClickExport(slot, linkedButtons, "left", warnings, document.kind === "shop"),
-      "left",
-      slot,
-      slot.leftClickPermission,
-      warnings
+      "left", slot, slot.leftClickPermission, slot.clickRequirements?.left,
+      slot.clickRequirementMinimums?.left, warnings
     );
-    const leftClickWithCondition = applyConfiguredClickRequirements(
-      leftClick,
-      "left",
-      slot,
-      slot.clickRequirements?.left,
-      warnings,
-      slot.clickRequirementMinimums?.left
-    );
-    const rightClick = applyClickPermissionRequirement(
+    const rightClickWithCondition = applyClickRestrictions(
       getSlotClickExport(slot, linkedButtons, "right", warnings, document.kind === "shop"),
-      "right",
-      slot,
-      slot.rightClickPermission,
-      warnings
+      "right", slot, slot.rightClickPermission, slot.clickRequirements?.right,
+      slot.clickRequirementMinimums?.right, warnings
     );
-    const rightClickWithCondition = applyConfiguredClickRequirements(
-      rightClick,
-      "right",
-      slot,
-      slot.clickRequirements?.right,
-      warnings,
-      slot.clickRequirementMinimums?.right
-    );
-    const shiftLeftClick = applyClickPermissionRequirement(
+    const shiftLeftClickWithCondition = applyClickRestrictions(
       getSlotClickExport(slot, linkedButtons, "shiftLeft", warnings, document.kind === "shop"),
-      "shiftLeft",
-      slot,
-      slot.shiftLeftClickPermission,
-      warnings
+      "shiftLeft", slot, slot.shiftLeftClickPermission, slot.clickRequirements?.shiftLeft,
+      slot.clickRequirementMinimums?.shiftLeft, warnings
     );
-    const shiftLeftClickWithCondition = applyConfiguredClickRequirements(
-      shiftLeftClick,
-      "shiftLeft",
-      slot,
-      slot.clickRequirements?.shiftLeft,
-      warnings,
-      slot.clickRequirementMinimums?.shiftLeft
-    );
-    const shiftRightClick = applyClickPermissionRequirement(
+    const shiftRightClickWithCondition = applyClickRestrictions(
       getSlotClickExport(slot, linkedButtons, "shiftRight", warnings, document.kind === "shop"),
-      "shiftRight",
-      slot,
-      slot.shiftRightClickPermission,
-      warnings
+      "shiftRight", slot, slot.shiftRightClickPermission, slot.clickRequirements?.shiftRight,
+      slot.clickRequirementMinimums?.shiftRight, warnings
     );
-    const shiftRightClickWithCondition = applyConfiguredClickRequirements(
-      shiftRightClick,
-      "shiftRight",
-      slot,
-      slot.clickRequirements?.shiftRight,
-      warnings,
-      slot.clickRequirementMinimums?.shiftRight
-    );
-    const middleClick = applyClickPermissionRequirement(
+    const middleClick = applyClickRestrictions(
       getSlotClickExport(slot, linkedButtons, "middle", warnings, document.kind === "shop"),
-      "middle",
-      slot,
-      slot.middleClickPermission,
-      warnings
+      "middle", slot, slot.middleClickPermission, undefined, undefined, warnings
     );
     const leftCommands = leftClickWithCondition.commands;
     const rightCommands = rightClickWithCondition.commands;
@@ -3016,19 +3076,16 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
           (side === "shiftRight" && variant.shiftRightClickActionType !== undefined) ||
           (side === "middle" && variant.middleClickActionType !== undefined);
         const clickButtons = hasOverride ? [] : linkedButtons;
-        let result = getSlotClickExport(variantSlot, clickButtons, side, warnings, document.kind === "shop");
-        result = applyClickPermissionRequirement(result, side, slot, effectivePermission, warnings);
-        if (requirementSide) {
-          result = applyConfiguredClickRequirements(
-            result,
-            requirementSide,
-            variantSlot,
-            effectiveRequirements,
-            warnings,
-            effectiveMinimum
-          );
-        }
-        return result;
+        const result = getSlotClickExport(variantSlot, clickButtons, side, warnings, document.kind === "shop");
+        return applyClickRestrictions(
+          result,
+          side,
+          slot,
+          effectivePermission,
+          requirementSide ? effectiveRequirements : undefined,
+          requirementSide ? effectiveMinimum : undefined,
+          warnings
+        );
       };
       const variantClicks: Array<{ key: string; result: SlotClickExport }> = [
         {
