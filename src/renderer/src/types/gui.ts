@@ -1048,6 +1048,8 @@ export function validateGuiDocument(value: unknown): GuiDocument {
     alternateItems: Array.isArray(slot.alternateItems)
       ? slot.alternateItems.slice(0, 10).map((variant) => ({
           ...variant,
+          clickRequirements: normalizeGuiClickRequirements(variant.clickRequirements),
+          clickRequirementMinimums: normalizeGuiClickRequirementMinimums(variant.clickRequirementMinimums),
           loreAppendMode: ["IGNORE", "OVERRIDE", "BOTTOM", "TOP"].includes(String(variant.loreAppendMode ?? "").toUpperCase()) ? String(variant.loreAppendMode).toUpperCase() as GuiLoreAppendMode : undefined,
           modelDataComponent: normalizeGuiCustomModelDataComponent(variant.modelDataComponent),
           tooltipStyle: typeof variant.tooltipStyle === "string" ? variant.tooltipStyle.trim().slice(0, 128) : undefined,
@@ -1188,6 +1190,8 @@ export function validateGuiDocument(value: unknown): GuiDocument {
       shiftLeftClickActionValue: typeof item.shiftLeftClickActionValue === "string" ? safeText(item.shiftLeftClickActionValue, "") : undefined,
       shiftRightClickActionType: typeof item.shiftRightClickActionType === "string" ? item.shiftRightClickActionType as ActionType : undefined,
       shiftRightClickActionValue: typeof item.shiftRightClickActionValue === "string" ? safeText(item.shiftRightClickActionValue, "") : undefined,
+      middleClickActionType: typeof item.middleClickActionType === "string" ? item.middleClickActionType as ActionType : undefined,
+      middleClickActionValue: typeof item.middleClickActionValue === "string" ? safeText(item.middleClickActionValue, "") : undefined,
       leftClickPermission: typeof item.leftClickPermission === "string" ? item.leftClickPermission.slice(0, 128) : undefined,
       rightClickPermission: typeof item.rightClickPermission === "string" ? item.rightClickPermission.slice(0, 128) : undefined,
       shiftLeftClickPermission: typeof item.shiftLeftClickPermission === "string" ? item.shiftLeftClickPermission.slice(0, 128) : undefined,
