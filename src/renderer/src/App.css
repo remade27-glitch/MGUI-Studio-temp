@@ -93,6 +93,54 @@ button:disabled { opacity: .4; cursor: not-allowed; }
 .texture-source-status { margin: 0 1px 8px; padding: 6px 7px; border-radius: 4px; font-size: 9px; line-height: 1.4; }
 .texture-source-status.not-loaded { color: #d2b78e; background: #332d24; border: 1px solid #62513a; }
 .texture-source-status.loaded { color: #a9d9bb; background: #20342a; border: 1px solid #3e6951; }
+.item-library-advanced {
+  flex: 0 0 auto;
+  margin: 0 0 8px;
+  border: 1px solid #3b4653;
+  border-radius: 5px;
+  background: #202731;
+  color: #d3dbe4;
+}
+.item-library-advanced > summary {
+  padding: 8px 9px;
+  color: #b8c9da;
+  font-size: 9px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.item-library-advanced > p {
+  margin: 0;
+  padding: 0 9px 8px;
+  color: #aab6c4;
+  font-size: 9px;
+  line-height: 1.55;
+}
+.item-library-advanced .load-textures-button { margin: 0 8px 8px; width: calc(100% - 16px); }
+.restore-default-items-button {
+  display: block;
+  width: calc(100% - 16px);
+  min-height: 28px;
+  margin: 0 8px 8px;
+  border: 1px solid #586779;
+  border-radius: 4px;
+  color: #dbe5ef;
+  background: #303b48;
+  font-size: 9px;
+  cursor: pointer;
+}
+.restore-default-items-button:hover { background: #394858; border-color: #8195aa; }
+.item-icon-fallback {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  color: #f4f6f8;
+  font-size: 21px;
+  line-height: 1;
+  text-shadow: 0 1px 2px rgba(0,0,0,.65);
+}
 .selected-item-dock { flex: 0 0 auto; padding: 9px 1px 0; border-top: 1px solid #343d49; }
 .selected-item-name { display: block; color: #b8d8f5; font-size: 9px; margin: 0 1px 7px; }
 .selected-item-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
