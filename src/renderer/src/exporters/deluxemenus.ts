@@ -646,6 +646,8 @@ type ClickSide = "left" | "right" | "shiftLeft" | "shiftRight" | "middle";
 interface SlotClickExport {
   commands: string[];
   requirementLines: string[];
+  /** True when a linked design button is disabled; suppresses all click output. */
+  blocked?: boolean;
 }
 
 function emptyClickExport(): SlotClickExport {
@@ -664,6 +666,7 @@ function applyClickPermissionRequirement(
   rawPermission: string | undefined,
   warnings: string[]
 ): SlotClickExport {
+  if (result.blocked) return result;
   const permission = typeof rawPermission === "string" ? rawPermission.trim() : "";
   if (!permission) return result;
   if (side === "middle") warnMiddleClickCompatibility(slot.slotIndex, warnings);
@@ -966,6 +969,7 @@ function applyConfiguredClickRequirements(
   warnings: string[],
   minimumRequirements?: number
 ): SlotClickExport {
+  if (result.blocked) return result;
   const configured = Array.isArray(requirements) ? requirements.slice(0, 10) : [];
   if (configured.length === 0) {
     // A cooldown-start action must never be exported without its matching gate.
@@ -1164,6 +1168,21 @@ function sellClickExport(
   return { commands, requirementLines };
 }
 
+function disabledButtonClickExport(
+  slot: GuiSlot,
+  buttonLinks: GuiButtonObject[],
+  warnings: string[]
+): SlotClickExport | null {
+  const disabledButtons = buttonLinks.filter((button) => button.visualState === "disabled");
+  if (disabledButtons.length === 0) return null;
+
+  const buttonNames = disabledButtons.map((button) => `'${button.name}'`).join(", ");
+  warnings.push(
+    `디자인 버튼 ${buttonNames}: 비활성 상태이므로 연결된 슬롯 ${slot.slotIndex}의 모든 클릭 동작을 내보내지 않았습니다.`
+  );
+  return { ...emptyClickExport(), blocked: true };
+}
+
 function getSlotClickExport(
   slot: GuiSlot,
   buttonLinks: GuiButtonObject[],
@@ -1171,6 +1190,9 @@ function getSlotClickExport(
   warnings: string[],
   isShop: boolean
 ): SlotClickExport {
+  const disabledExport = disabledButtonClickExport(slot, buttonLinks, warnings);
+  if (disabledExport) return disabledExport;
+
   const slotAction = getActionForSide(slot, side);
   if (side === "middle" && slotAction.type !== "none") {
     warnMiddleClickCompatibility(slot.slotIndex, warnings);
@@ -1206,9 +1228,6 @@ function getSlotClickExport(
       return emptyClickExport();
     }
     const mapped = commandLines(action.type, action.value);
-    if (button.visualState === "disabled") {
-      warnings.push(`버튼 '${button.name}': 비활성 표시는 편집기 미리보기 전용이며 DeluxeMenus의 클릭 차단 설정으로 변환되지 않습니다.`);
-    }
     if (mapped.reason) warnings.push(`버튼 '${button.name}' · 슬롯 ${slot.slotIndex}: ${mapped.reason}`);
     return { commands: mapped.commands, requirementLines: [] };
   }
@@ -2963,6 +2982,9 @@ export function generateDeluxeMenusYaml(document: GuiDocument, requestedOpenComm
         baseRequirements?: GuiClickRequirement[],
         baseMinimum?: number
       ): SlotClickExport => {
+        const disabledExport = disabledButtonClickExport(slot, linkedButtons, warnings);
+        if (disabledExport) return disabledExport;
+
         const variantPermission = side === "left" ? variant.leftClickPermission
           : side === "right" ? variant.rightClickPermission
           : side === "shiftLeft" ? variant.shiftLeftClickPermission
