@@ -26,6 +26,7 @@ export type ActionType =
   | "none"
   | "player_command"
   | "console_command"
+  | "custom_actions"
   | "open_gui"
   | "close_gui"
   | "next_page"
