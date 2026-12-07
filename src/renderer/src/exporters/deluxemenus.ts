@@ -646,7 +646,7 @@ type ClickSide = "left" | "right" | "shiftLeft" | "shiftRight" | "middle";
 interface SlotClickExport {
   commands: string[];
   requirementLines: string[];
-  /** True when a linked design button is disabled; suppresses all click output. */
+  /** True when this click direction must be suppressed instead of exporting partially. */
   blocked?: boolean;
   /** The design button that supplied the exported click action, when applicable. */
   sourceButton?: GuiButtonObject;
@@ -688,8 +688,11 @@ function applyClickPermissionRequirement(
     character.charCodeAt(0) === 13
   );
   if (hasWhitespace || permission.length > 128) {
-    warnings.push(`슬롯 ${slot.slotIndex}: ${sideSettings.label} 권한은 공백 없이 128자 이내로 입력해 주세요.`);
-    return result;
+    const sourceLabel = permissionSource === "button" ? "버튼 클릭 권한" : "클릭 권한";
+    warnings.push(
+      `슬롯 ${slot.slotIndex}: ${sideSettings.label} ${sourceLabel}은 공백 없이 128자 이내로 입력해야 하므로 해당 클릭 동작을 내보내지 않았습니다.`
+    );
+    return { ...result, commands: [], requirementLines: [], blocked: true };
   }
   if (result.commands.length === 0) {
     warnings.push(`슬롯 ${slot.slotIndex}: ${sideSettings.label} 권한이 입력됐지만 변환할 클릭 명령이 없어 권한 조건을 내보내지 않았습니다.`);
