@@ -92,7 +92,8 @@ const BULK_REQUIREMENT_SIDE_OPTIONS: Array<{ value: GuiClickRequirementSide; lab
   { value: "left", label: "좌클릭" },
   { value: "right", label: "우클릭" },
   { value: "shiftLeft", label: "쉬프트+좌클릭" },
-  { value: "shiftRight", label: "쉬프트+우클릭" }
+  { value: "shiftRight", label: "쉬프트+우클릭" },
+  { value: "middle", label: "가운데 클릭" }
 ];
 
 const BULK_CLICK_SIDE_OPTIONS: Array<{ value: BulkClickSide; label: string }> = [
