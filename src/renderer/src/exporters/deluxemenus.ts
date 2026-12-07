@@ -1135,13 +1135,36 @@ function applyClickRestrictions(
     );
   }
 
-  const combinedMinimum =
-    minimumForRequirementGroup(normalizedSlotRequirements, slotMinimum) +
-    minimumForRequirementGroup(
-      buttonRequirements,
-      result.sourceButton?.clickRequirementMinimums?.[side]
-    );
+  const slotMinimumCount = minimumForRequirementGroup(
+    normalizedSlotRequirements,
+    slotMinimum
+  );
+  const buttonMinimumCount = minimumForRequirementGroup(
+    buttonRequirements,
+    result.sourceButton?.clickRequirementMinimums?.[side]
+  );
+  const slotUsesPartialMinimum =
+    normalizedSlotRequirements.length > 0 &&
+    slotMinimumCount < normalizedSlotRequirements.length;
+  const buttonUsesPartialMinimum =
+    buttonRequirements.length > 0 &&
+    buttonMinimumCount < buttonRequirements.length;
 
+  // DeluxeMenus exposes one minimum_requirements value per click direction.
+  // Two independently configured partial groups cannot be represented as a
+  // single threshold without changing their meaning, so fail closed.
+  if (
+    normalizedSlotRequirements.length > 0 &&
+    buttonRequirements.length > 0 &&
+    (slotUsesPartialMinimum || buttonUsesPartialMinimum)
+  ) {
+    warnings.push(
+      `슬롯 ${slot.slotIndex}: 슬롯 자체 조건과 디자인 버튼 조건에서 각각 일부 통과 방식을 사용하고 있어 DeluxeMenus의 단일 최소 통과 설정으로 정확히 표현할 수 없습니다. 두 조건 그룹을 모두 '모든 조건 만족'으로 바꾸거나 한쪽 조건 그룹만 사용해 주세요. 해당 클릭 동작은 내보내지 않았습니다.`
+    );
+    return { ...current, commands: [], requirementLines: [] };
+  }
+
+  const combinedMinimum = slotMinimumCount + buttonMinimumCount;
   return applyConfiguredClickRequirements(
     current,
     side,
