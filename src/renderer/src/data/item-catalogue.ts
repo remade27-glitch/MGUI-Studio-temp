@@ -105,7 +105,7 @@ const ITEM_GROUPS: ReadonlyArray<{
       ["BARRIER", "방벽"], ["STRUCTURE_VOID", "구조물 공허"], ["KNOWLEDGE_BOOK", "지식의 책"],
       ["ANVIL", "모루"], ["ENCHANTING_TABLE", "마법 부여대"], ["BREWING_STAND", "양조기"],
       ["SMITHING_TABLE", "대장장이 작업대"], ["SMOKER", "훈연기"], ["BLAST_FURNACE", "용광로"],
-      ["ENDER_CHEST", "엔더 상자"], ["ENDER_DRAGON_HEAD", "엔더 드래곤 머리"], ["DRAGON_EGG", "드래곤 알"],
+      ["DRAGON_HEAD", "드래곤 머리"], ["DRAGON_EGG", "드래곤 알"],
       ["SHULKER_BOX", "셜커 상자"], ["BELL", "종"], ["BEACON", "신호기"], ["CONDUIT", "도관"],
       ["HEART_OF_THE_SEA", "바다의 심장"], ["MUSIC_DISC_13", "음반 13"], ["MUSIC_DISC_CAT", "음반 고양이"],
       ["TRIAL_KEY", "시련 열쇠"], ["OMINOUS_TRIAL_KEY", "불길한 시련 열쇠"]
