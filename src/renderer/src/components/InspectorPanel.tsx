@@ -800,6 +800,7 @@ function ClickActionFields({
     { value: "none", label: "동작 없음" },
     { value: "player_command", label: "플레이어 명령어" },
     { value: "console_command", label: "콘솔 명령어" },
+    { value: "custom_actions", label: "직접 지정 액션 여러 개" },
     { value: "open_gui", label: "GUI 열기" },
     { value: "close_gui", label: "GUI 닫기" },
     { value: "refresh_gui", label: "현재 GUI 새로고침" },
@@ -829,6 +830,7 @@ function ClickActionFields({
   ];
   const actionGroups: Array<{ label: string; values: ActionType[] }> = [
     { label: "기본 동작", values: ["none", "player_command", "console_command", "open_gui", "close_gui", "refresh_gui", "next_page", "previous_page"] },
+    { label: "고급 직접 액션", values: ["custom_actions"] },
     { label: "메시지 및 화면 연출", values: ["send_message", "broadcast_message", "actionbar_message", "show_title", "clear_title", "play_sound", "broadcast_world_sound", "play_particle"] },
     { label: "아이템·경제·경험치", values: ["buy", "sell", "give_money", "take_money", "give_item", "give_experience", "give_potion_effect", "clear_potion_effect"] },
     { label: "이동·쿨타임·플러그인 기능", values: ["teleport_player", "set_ephemeral_cooldown", "craft", "claim_reward", "upgrade"] }
@@ -1011,6 +1013,20 @@ function ClickActionFields({
             <textarea rows={3} value={value} onChange={(event) => onChange(side, { type, value: event.target.value })} placeholder="예: give %player_name% diamond 1" />
           </Field>
           <div className="inspector-tip">서버 콘솔 권한으로 실행하므로 플레이어 권한이 필요하지 않습니다. 플레이어 이름이나 상태를 명령어에 넣을 때는 설치된 PlaceholderAPI 확장에 맞는 플레이스홀더를 사용하세요.</div>
+        </>
+      ) : type === "custom_actions" ? (
+        <>
+          <Field label="직접 실행할 DeluxeMenus 액션 (한 줄에 하나씩)">
+            <textarea
+              rows={6}
+              maxLength={16384}
+              spellCheck={false}
+              value={value}
+              onChange={(event) => onChange(side, { type, value: event.target.value })}
+              placeholder={"[message] &a구매를 시작합니다!\n[sound] ENTITY_PLAYER_LEVELUP 1 1\n[console] eco give %player_name% 100\n[close]"}
+            />
+          </Field>
+          <div className="inspector-tip">각 줄에 DeluxeMenus 액션을 하나씩 입력합니다. 입력한 순서대로 실행됩니다. 예: [message] 안내 문구, [sound] ENTITY_PLAYER_LEVELUP 1 1, [console] give %player_name% diamond 1, [close]. 각 줄은 [액션] 형식으로 시작해야 하며 최대 32줄, 한 줄 512자까지 지원합니다. DeluxeMenus 또는 설치된 확장 플러그인이 지원하는 액션만 실제 서버에서 실행됩니다.</div>
         </>
       ) : type === "open_gui" ? (
         <>
