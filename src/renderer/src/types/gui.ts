@@ -86,7 +86,7 @@ export const GUI_BANNER_DYE_COLORS = [
 
 export type GuiBannerDyeColor = (typeof GUI_BANNER_DYE_COLORS)[number];
 
-export type GuiClickRequirementSide = "left" | "right" | "shiftLeft" | "shiftRight";
+export type GuiClickRequirementSide = "left" | "right" | "shiftLeft" | "shiftRight" | "middle";
 export type GuiClickRequirementType =
   | "has_permission"
   | "does_not_have_permission"
@@ -879,7 +879,7 @@ function normalizeGuiCustomModelDataComponent(value: unknown): GuiCustomModelDat
 function normalizeGuiClickRequirementMinimums(value: unknown): GuiSlot["clickRequirementMinimums"] {
   if (!value || typeof value !== "object") return {};
   const raw = value as Record<string, unknown>;
-  const sides: GuiClickRequirementSide[] = ["left", "right", "shiftLeft", "shiftRight"];
+  const sides: GuiClickRequirementSide[] = ["left", "right", "shiftLeft", "shiftRight", "middle"];
   const normalized: NonNullable<GuiSlot["clickRequirementMinimums"]> = {};
   for (const side of sides) {
     const amount = Number(raw[side]);
